@@ -1,0 +1,95 @@
+name: Vector Cero · programación
+
+on:
+  schedule:
+    # 11-15 UTC = 13:00-16:59 en Madrid en invierno (UTC+1) y en verano (UTC+2): sin mantenimiento anual.
+    # autopiloto.py decide con ZoneInfo("Europe/Madrid") qué toca; las horas sin tarea terminan en segundos.
+    - cron: "5 11-15 * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "auto = según la hora de Madrid; o forzar un formato"
+        type: choice
+        options: [auto, short, largo]
+        default: auto
+      subir:
+        description: "Publicar en YouTube (desmarcado = ensayo sin subir)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vector-cero
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODELO: gemini-3.5-flash-lite
+      GEMINI_MODELO_LITE: gemini-3.8-flash
+      GEMINI_RESPALDO: gemini-3.7-flash,gemini-3.1-flash-lite
+      PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: ¿Qué toca ahora? (hora de Madrid)
+        id: decidir
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.modo }}" != "auto" ]; then
+            echo "modos=${{ inputs.modo }}" >> "$GITHUB_OUTPUT"
+          else
+            python autopiloto.py --decidir
+          fi
+
+      - name: Dependencias (FFmpeg, Python, Chromium)
+        if: steps.decidir.outputs.modos != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Credenciales de YouTube
+        if: steps.decidir.outputs.modos != ''
+        env:
+          CLIENT_SECRETS_JSON: ${{ secrets.CLIENT_SECRETS_JSON }}
+          TOKEN_JSON: ${{ secrets.TOKEN_JSON }}
+        run: |
+          printf '%s' "$CLIENT_SECRETS_JSON" > client_secret.json
+          printf '%s' "$TOKEN_JSON" > token.json
+
+      - name: Generar y programar
+        if: steps.decidir.outputs.modos != ''
+        run: >
+          python autopiloto.py --ejecutar ${{ steps.decidir.outputs.modos }}
+          ${{ (github.event_name == 'workflow_dispatch' && !inputs.subir) && '--sin-subir' || '' }}
+
+      - name: Guardar historial en el repositorio
+        if: always() && steps.decidir.outputs.modos != ''
+        run: |
+          git config user.name "vector-cero-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historial.txt
+          if git diff --cached --quiet; then echo "Nada nuevo que guardar"; exit 0; fi
+          git commit -m "Autopiloto: historial ($(TZ=Europe/Madrid date +%F))"
+          for intento in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
+
+      - name: Videos generados (se guardan 7 días)
+        if: always() && steps.decidir.outputs.modos != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-${{ github.run_id }}
+          path: salida/**
+          retention-days: 7
+          if-no-files-found: ignore

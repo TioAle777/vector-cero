@@ -1,0 +1,13 @@
+# Secretos
+.env
+client_secret*.json
+token*.json
+
+# Generados
+salida/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

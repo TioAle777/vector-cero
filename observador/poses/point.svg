@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 1000" width="760" height="1000"><defs>
+ <linearGradient id="piel" gradientUnits="userSpaceOnUse" x1="120" y1="80" x2="640" y2="980">
+  <stop offset="0" stop-color="#FBF9F3"/><stop offset=".55" stop-color="#ECE8DE"/><stop offset="1" stop-color="#CFC9BC"/></linearGradient>
+ <linearGradient id="fondo" gradientUnits="userSpaceOnUse" x1="120" y1="80" x2="640" y2="980">
+  <stop offset="0" stop-color="#DAD5CA"/><stop offset="1" stop-color="#A9A398"/></linearGradient>
+ <radialGradient id="esfera" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="#FFFEFA"/>
+  <stop offset=".6" stop-color="#ECE8DE"/><stop offset="1" stop-color="#C9C3B5"/></radialGradient>
+ <filter id="vol" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+  <feOffset in="SourceAlpha" dx="-4" dy="2" result="a"/>
+  <feComposite in="SourceAlpha" in2="a" operator="out" result="borde"/>
+  <feGaussianBlur in="borde" stdDeviation="1.2" result="bordeB"/>
+  <feFlood flood-color="#FFC94D" flood-opacity=".7"/><feComposite in2="bordeB" operator="in" result="rim"/>
+  <feOffset in="SourceAlpha" dx="11" dy="-15" result="b"/>
+  <feComposite in="SourceAlpha" in2="b" operator="out" result="oc"/>
+  <feGaussianBlur in="oc" stdDeviation="9" result="ocB"/>
+  <feFlood flood-color="#3E3A33" flood-opacity=".55"/><feComposite in2="ocB" operator="in" result="sombra0"/>
+  <feComposite in="sombra0" in2="SourceAlpha" operator="in" result="sombra"/>
+  <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sombra"/><feMergeNode in="rim"/></feMerge>
+ </filter>
+ <filter id="difuso" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="10"/></filter>
+ <filter id="difuso2" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="3"/></filter>
+ <radialGradient id="brillo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F5C400" stop-opacity=".55"/>
+  <stop offset="1" stop-color="#F5C400" stop-opacity="0"/></radialGradient>
+</defs><ellipse cx="344" cy="926" rx="155" ry="20" fill="#000" opacity=".5" filter="url(#difuso)"/><ellipse cx="262" cy="922" rx="40" ry="8" fill="#000" opacity=".55" filter="url(#difuso2)"/><ellipse cx="385" cy="922" rx="40" ry="8" fill="#000" opacity=".55" filter="url(#difuso2)"/><g transform="translate(340.0,573.9)"><g filter="url(#vol)"><line x1="-69.2" y1="-186.6" x2="-85.6" y2="-69.8" stroke="url(#fondo)" stroke-width="46" stroke-linecap="round"/><line x1="-85.6" y1="-69.8" x2="-91.3" y2="38.1" stroke="url(#fondo)" stroke-width="38" stroke-linecap="round"/><circle cx="-91.3" cy="38.1" r="20" fill="url(#fondo)"/></g><g filter="url(#vol)"><line x1="-29.9" y1="2.1" x2="-53.3" y2="168.5" stroke="url(#fondo)" stroke-width="66" stroke-linecap="round"/><line x1="-53.3" y1="168.5" x2="-64.5" y2="328.1" stroke="url(#fondo)" stroke-width="52" stroke-linecap="round"/><line x1="-64.5" y1="328.1" x2="-94.5" y2="334.1" stroke="url(#fondo)" stroke-width="30" stroke-linecap="round"/></g><g filter="url(#vol)"><polygon points="37.1,-186.0 46.4,-138.6 32.5,-80.5 48.5,-23.4 -51.3,-16.5 -43.3,-75.2 -65.3,-130.8 -62.6,-179.1" fill="url(#piel)" stroke="url(#piel)" stroke-width="34" stroke-linejoin="round"/><line x1="-14.3" y1="-204.5" x2="-16.4" y2="-234.4" stroke="url(#piel)" stroke-width="34" stroke-linecap="round"/></g><g filter="url(#vol)"><line x1="29.9" y1="-2.1" x2="50.4" y2="164.7" stroke="url(#piel)" stroke-width="66" stroke-linecap="round"/><line x1="50.4" y1="164.7" x2="58.8" y2="324.4" stroke="url(#piel)" stroke-width="52" stroke-linecap="round"/><line x1="58.8" y1="324.4" x2="28.8" y2="330.4" stroke="url(#piel)" stroke-width="30" stroke-linecap="round"/></g><g filter="url(#vol)"><circle cx="-21.7" cy="-273.9" r="56" fill="url(#esfera)"/></g><g filter="url(#vol)"><line x1="42.5" y1="-194.4" x2="158.0" y2="-219.0" stroke="url(#piel)" stroke-width="46" stroke-linecap="round"/><line x1="158.0" y1="-219.0" x2="264.9" y2="-234.0" stroke="url(#piel)" stroke-width="38" stroke-linecap="round"/><circle cx="264.9" cy="-234.0" r="20" fill="url(#piel)"/><line x1="264.9" y1="-234.0" x2="294.6" y2="-238.2" stroke="url(#piel)" stroke-width="11" stroke-linecap="round"/></g></g></svg>
