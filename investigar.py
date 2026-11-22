@@ -15,6 +15,8 @@ import json
 import re
 import unicodedata
 import urllib.parse
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -23,8 +25,9 @@ from gemini import SinCuota, extraer_json, generar
 
 HISTORIAL = Path(__file__).parent / "historial.txt"
 MADRID = ZoneInfo("Europe/Madrid")
-UA = {"User-Agent": "VectorCeroDocumental/1.0 (documentales educativos; python urllib)"}
+UA = {"User-Agent": "DocumentalEducativo/1.0 (python-urllib)"}
 MIN_HECHOS = {"short": 6, "largo": 8}
+FASES = ("planteamiento", "obstaculo", "solucion", "impacto")  # hilo conductor del relato
 NICHOS = ("megaestructuras", "ingeniería oculta (infraestructuras invisibles que sostienen el mundo)",
           "geografía extrema", "economía física (cadenas de suministro, puertos, energía, materias primas)")
 
@@ -51,30 +54,50 @@ def registrar(modo, inv, titulo, video_id=None):
 
 # ------------------------------------------------------------------ Wikipedia
 def _get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
-        return json.load(r)
+    for intento in range(4):  # Wikipedia limita ráfagas con 429/503: esperar y reintentar
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or intento == 3:
+                raise
+            espera = int(e.headers.get("Retry-After") or 0) or 5 * (intento + 1)
+            print(f"  Wikipedia {e.code}: espero {espera}s")
+            time.sleep(min(espera, 60))
 
 
-def wikipedia(titulo, idioma="es"):
-    """(título real, url, texto plano) del artículo, siguiendo redirecciones; None si no existe."""
-    q = urllib.parse.urlencode({"action": "query", "prop": "extracts|langlinks", "explaintext": 1, "redirects": 1,
-                                "titles": titulo, "format": "json", "lllang": "en" if idioma == "es" else "es"})
-    pag = next(iter(_get(f"https://{idioma}.wikipedia.org/w/api.php?{q}")["query"]["pages"].values()))
+def wikipedia(titulo, idioma="es", buscar=False):
+    """(título real, url, texto plano, título en el otro idioma); None si no existe.
+
+    buscar=True resuelve el mejor artículo con el buscador de Wikipedia (Gemini a veces propone títulos aproximados)."""
+    base = {"action": "query", "prop": "extracts|langlinks", "explaintext": 1, "redirects": 1, "format": "json",
+            "lllang": "en" if idioma == "es" else "es"}
+    base.update({"generator": "search", "gsrsearch": titulo, "gsrlimit": 1} if buscar else {"titles": titulo})
+    paginas = (_get(f"https://{idioma}.wikipedia.org/w/api.php?{urllib.parse.urlencode(base)}").get("query") or {}).get("pages")
+    pag = next(iter(paginas.values())) if paginas else {}
     if "missing" in pag or not pag.get("extract"):
         return None
     t = pag["title"]
+    significativas = lambda s: {w for w in re.findall(r"[a-z0-9]{4,}", _plano(s))} - {"para", "sobre", "entre", "desde", "como"}
+    if buscar and not significativas(t) & significativas(titulo):
+        print(f"  Búsqueda «{titulo}» -> «{t}»: no coincide, descartado")
+        return None  # el buscador devuelve cualquier cosa ante una frase creativa (p. ej. «Mario Kart»)
     en = (pag.get("langlinks") or [{}])[0].get("*")
     return t, f"https://{idioma}.wikipedia.org/wiki/{urllib.parse.quote(t.replace(' ', '_'))}", pag["extract"], en
 
 
 def fuentes_de(titulo):
     """Texto de Wikipedia es (+ en si existe), recortado sin secciones de referencias."""
-    es = wikipedia(titulo, "es")
+    es = wikipedia(titulo, "es") or wikipedia(titulo, "es", buscar=True)
     if not es:
         return None
     docs = [{"titulo": f"Wikipedia (es): {es[0]}", "url": es[1], "texto": es[2]}]
     if es[3]:
-        en = wikipedia(es[3], "en")
+        try:
+            en = wikipedia(es[3], "en")
+        except urllib.error.URLError as e:  # la versión inglesa es un extra: seguir solo con la española
+            print(f"  Wikipedia (en) no disponible ({e}); sigo con la española")
+            en = None
         if en:
             docs.append({"titulo": f"Wikipedia (en): {en[0]}", "url": en[1], "texto": en[2]})
     for d in docs:
@@ -107,6 +130,8 @@ P_TEMAS = """Eres el documentalista jefe del canal de YouTube "Vector Cero" (Esp
 Propón 8 temas CONCRETOS y sorprendentes (una obra, lugar, infraestructura o sistema real), cada uno con un artículo
 existente en la Wikipedia en español. Variedad: no más de 2 del mismo nicho. Prohibido repetir estos temas ya publicados:
 {usados}
+"wikipedia_es" es el NOMBRE PROPIO real del artículo (ej. "Canal de Panamá", "Presa de las Tres Gargantas", "Puerto de Róterdam"),
+nunca una frase creativa ni una descripción.
 Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "título exacto del artículo", "angulo": "la pregunta que engancha, SIN cifras"}}]"""
 
 P_HECHOS = """Eres investigador de "Vector Cero". Del TEXTO FUENTE extrae entre 10 y 14 hechos verificables y sorprendentes
@@ -114,7 +139,11 @@ sobre "{tema}" (ángulo: {angulo}): cifras, fechas, dimensiones, costes, récord
 REGLAS ESTRICTAS: usa SOLO información que aparece literalmente en el texto fuente; copia cada cifra y fecha tal cual;
 no conviertas unidades, no redondees, no calcules; cada hecho en español de España, una frase corta.
 "cita" = la frase literal del texto fuente (en su idioma original) que demuestra el hecho.
-Devuelve SOLO JSON: {{"hechos": [{{"dato": "...", "cita": "...", "fuente": "Wikipedia (es) o Wikipedia (en)"}}]}}
+Además, identifica el HILO NARRATIVO real de la historia según la fuente (sin cifras, una frase por fase):
+planteamiento (qué se quería lograr o qué hace único al tema), obstáculo (el problema de ingeniería, geografía o historia),
+solución (cómo se resolvió), impacto (qué cambió en el mundo real). Asigna cada hecho a la fase que mejor sirve.
+Devuelve SOLO JSON: {{"arco": {{"planteamiento": "...", "obstaculo": "...", "solucion": "...", "impacto": "..."}},
+"hechos": [{{"dato": "...", "cita": "...", "fuente": "Wikipedia (es) o Wikipedia (en)", "fase": "planteamiento|obstaculo|solucion|impacto"}}]}}
 TEXTO FUENTE:
 {texto}"""
 
@@ -136,7 +165,7 @@ def _candidatos():
 
 
 def investigar(modo="largo", tema=None):
-    """Devuelve {tema, angulo, hechos:[{dato, fuente, url}], fuentes:[{titulo,url}]} con hechos verificados."""
+    """Devuelve {tema, angulo, arco, hechos:[{dato, fuente, url, fase}], fuentes:[{titulo,url}]} con hechos verificados."""
     candidatos = [{"tema": tema, "wikipedia_es": tema, "angulo": "lo que casi nadie sabe"}] if tema else _candidatos()
     for c in candidatos:
         docs = fuentes_de(c["wikipedia_es"])
@@ -145,7 +174,9 @@ def investigar(modo="largo", tema=None):
             continue
         texto = "\n\n".join(f"### {d['titulo']}\n{d['texto']}" for d in docs)
         r, _, modelo = generar(P_HECHOS.format(tema=c["tema"], angulo=c.get("angulo", ""), texto=texto), json_mode=True, temperatura=0.3)
-        hechos = [h for h in extraer_json(r).get("hechos", []) if h.get("dato") and h.get("cita")]
+        bruto = extraer_json(r)
+        arco = {k: str(v) for k, v in (bruto.get("arco") or {}).items() if k in FASES}
+        hechos = [h for h in bruto.get("hechos", []) if h.get("dato") and h.get("cita")]
         # 1.ª criba mecánica: la cita debe existir en la fuente
         plano = _plano(texto)
         hechos = [h for h in hechos if _plano(h["cita"])[:80] in plano]
@@ -165,7 +196,9 @@ def investigar(modo="largo", tema=None):
             for h in finales:
                 h["url"] = url.get(h.get("fuente", "").split(":")[0], docs[0]["url"])
             # el título del artículo (no el apodo creativo) es lo que identifica el tema en historial.txt
-            return {"tema": docs[0]["titulo"].split(": ", 1)[1], "angulo": c.get("angulo", ""), "hechos": finales,
+            orden = {f: i for i, f in enumerate(FASES)}  # hechos ordenados por fase del relato
+            finales.sort(key=lambda h: orden.get(h.get("fase"), len(FASES)))
+            return {"tema": docs[0]["titulo"].split(": ", 1)[1], "angulo": c.get("angulo", ""), "arco": arco, "hechos": finales,
                     "fuentes": [{"titulo": d["titulo"], "url": d["url"]} for d in docs]}
     raise RuntimeError("Ningún tema candidato superó la verificación")
 

@@ -1,7 +1,8 @@
-"""Orquestador: investigación verificada -> guion por escenas -> voz -> plan visual -> render 60 fps -> metadatos -> YouTube.
+"""Orquestador: investigación verificada -> relato continuo -> UNA toma de voz -> plan visual -> render 60 fps -> YouTube.
 
-python crear_video.py --modo largo              genera sin subir (salida/largo/)
+python crear_video.py --modo largo              genera y registra en historial.txt sin subir (salida/largo/)
 python crear_video.py --modo short --subir      genera y programa en YouTube
+python crear_video.py --modo short --prueba     prueba local: no sube ni escribe historial.txt (salida/prueba/)
 python crear_video.py --modo largo --tema "Presa de las Tres Gargantas"
 """
 import argparse
@@ -16,116 +17,151 @@ from zoneinfo import ZoneInfo
 import motor_cinematic as motor
 import voz
 from gemini import extraer_json, generar
-from investigar import investigar, registrar
+from investigar import FASES, investigar, registrar
 
 RAIZ = Path(__file__).parent
 MADRID = ZoneInfo("Europe/Madrid")
-CONFIG = {  # duración final admitida (s) y palabras iniciales (medido: ~1,75 palabras/s con cifras y pausas)
-    "largo": {"dur": (60.0, 80.0), "palabras": 135},  # los modelos lite se quedan cortos: pedir de más
-    "short": {"dur": (60.0, 65.0), "palabras": 106},
+CONFIG = {  # duración final admitida (s) y palabras iniciales (medido en toma continua: ~2,7 palabras/s)
+    "largo": {"dur": (60.0, 80.0), "palabras": 185},
+    "short": {"dur": (60.0, 65.0), "palabras": 165},
 }
 POSES = list(motor.observador.POSES)
 OBJETOS = motor.OBJETOS
 
-P_GUION = """Eres el guionista de "Vector Cero", canal español (es-ES) de mini-documentales animados estilo cinematográfico minimalista.
-Escribe la narración de un video {formato} sobre «{tema}» (ángulo: {angulo}) de unas {n} palabras en total.
-ESTILO: voz documental en español de España, frases cortas, tensión y curiosidad. SIN intro ni outro: nada de saludos,
-"en este video", "suscríbete" ni despedidas. La primera frase es un gancho que plantea un misterio; la última cierra la idea con fuerza.
-DATOS: usa SOLO estos hechos verificados (no añadas cifras, fechas ni nombres que no estén aquí; las cifras en dígitos, tal cual):
+P_GUION = """Eres el guionista de "Vector Cero", canal español (es-ES) de mini-documentales animados de estilo cinematográfico.
+Escribe la narración de un video {formato} sobre «{tema}» de unas {n} palabras.
+
+HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
+1. Planteamiento: {planteamiento}
+2. Obstáculo: {obstaculo}
+3. Cómo se resolvió: {solucion}
+4. Impacto real: {impacto}
+Abre con un gancho que plantee el misterio en la primera frase y cierra con una frase que dé sentido a todo el relato.
+
+Escribe el relato en 4 bloques ("relato" en el JSON), uno por fase, de 2 a 3 frases cada uno, que se leerán seguidos
+sin pausa como un único párrafo: la última frase de cada bloque prepara el siguiente. En cada fase usa los hechos marcados
+con esa fase. Dentro de cada fase, orden cronológico.
+
+ESTILO: voz de documental real en español de España, como un narrador que cuenta una historia de corrido.
+- Frases completas de 12 a 28 palabras, enlazadas con naturalidad: cada frase retoma algo de la anterior.
+  Varía los enlaces; no repitas la misma muletilla.
+- NO escribas "una frase = un dato": cada frase cuenta qué pasó, por qué importa o qué significa, y apoya en
+  como mucho un dato.
+- PROHIBIDO: frases telegráficas o sueltas de menos de 8 palabras, frases de más de 32 palabras, listas de datos,
+  varias cifras seguidas en la misma frase, fragmentos sin verbo, saludos, "en este video", "suscríbete" y despedidas.
+- Cifras en dígitos al estilo de España (27,4 · 316.907), copiadas tal cual de los hechos.
+
+DATOS: usa SOLO estos hechos verificados (no añadas cifras, fechas ni nombres que no estén aquí); no hace falta usarlos todos:
 {hechos}
-ESCENAS: divide la narración en fragmentos consecutivos (cada uno se verá 1,5-3 s en pantalla):
-- las 3 primeras escenas de 3-5 palabras; el resto de 5-8 palabras. Entre {e_min} y {e_max} escenas.
-- cada "texto" tiene sentido por sí mismo (una frase o cláusula completa): nunca cortes a mitad de sintagma ("Un gran gigante de").
-- "clave": UNA palabra (o una cifra con su unidad) que aparezca literalmente en el "texto" de esa escena: un sustantivo o cifra con peso.
-  Nunca adverbios, verbos auxiliares ni palabras vacías ("hoy", "siempre", "oficialmente", "necesarios").
-- cifras al estilo de España: decimales con coma (27,4) y millares con punto (316.907).
-- "tipo": "figura" (el Observador Marfil, humanoide sin rostro, actúa), "cifra" (número gigante), "mapa" (mapa topográfico con ruta),
-  "esquema" (2-4 nodos conectados) u "objeto" (objeto vectorial grande). Alterna: "figura" como mucho en 1 de cada 3 escenas y nunca seguidas.
-  Usa "cifra" cuando la clave sea un número.
-- "escenario": uno de {escenarios}; nunca el mismo dos escenas seguidas.
-- "pose" (si figura): uno de {poses}. "objeto" (si objeto): uno de {objetos}. "nodos" (si esquema): 2-4 rótulos de 1-2 palabras.
-- "color": "amarillo" por defecto; "verde" solo para crecimiento/éxito, "rojo" solo para peligro/pérdida, "azul" solo para agua/frío.
-- "etiqueta" opcional: rótulo técnico breve en mayúsculas (ej. "PANAMÁ · 1914"), solo en 2-4 escenas.
-METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz, sin clickbait falso), "descripcion" (2-3 frases),
-"etiquetas" (8-12), "miniatura": {{"texto": "2-4 palabras impactantes", "resaltar": "una de esas palabras",
-"escenario": "...", "tipo": "objeto|figura", "objeto": "...", "pose": "..."}}.
+FIDELIDAD: respeta la cronología real de las fechas y NO inventes relaciones de causa-efecto entre hechos que los datos
+no relacionen explícitamente. Si dos hechos no están conectados, enlázalos por contraste o por tema, nunca por causa.
+
+VISUALES: después elige entre {v_min} y {v_max} palabras clave de la narración, en el orden en que se dicen,
+separadas entre sí por al menos 5 palabras. Cada una cambiará el plano justo cuando el narrador la pronuncie.
+- "clave": copia EXACTA de una palabra (o cifra con su unidad) de la narración: sustantivo o cifra con peso,
+  nunca adverbios, verbos auxiliares ni palabras vacías.
+- "tipo": "figura" (el Observador Marfil, humanoide sin rostro, actúa; como mucho 1 de cada 3), "cifra" (si la clave es número),
+  "mapa" (lugar o ruta), "esquema" (proceso con 2-4 "nodos" de 1-2 palabras) u "objeto".
+- "escenario": uno de {escenarios}, nunca igual al anterior. "pose": uno de {poses}. "objeto": uno de {objetos}.
+- "color": "amarillo" por defecto; "verde" solo crecimiento/éxito, "rojo" solo peligro/pérdida, "azul" solo agua/frío.
+- "etiqueta" opcional (2-4 visuales): rótulo técnico breve en mayúsculas, ej. "PANAMÁ · 1914".
+
+METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-3 frases), "etiquetas" (8-12),
+"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas", "escenario": "...", "tipo": "objeto|figura", "objeto": "...", "pose": "..."}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}},
-"escenas": [{{"texto": "", "clave": "", "tipo": "", "escenario": "", "pose": "", "objeto": "", "nodos": [], "color": "amarillo", "etiqueta": ""}}]}}"""
+"relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
+"visuales": [{{"clave": "", "tipo": "", "escenario": "", "pose": "", "objeto": "", "nodos": [], "color": "amarillo", "etiqueta": ""}}]}}"""
 
-P_REESCALAR = """Ajusta la narración de cada escena de este guion de Vector Cero al número EXACTO de palabras indicado.
-Para alargar: explica qué significa el dato o añade otro hecho de la lista. Para acortar: quita relleno.
-No inventes datos; usa solo estos hechos verificados:
+P_REESCALAR = """Reescribe esta narración de Vector Cero para que tenga {n} palabras (ahora tiene {actual}).
+Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental
+y estas palabras clave EXACTAS en este mismo orden: {claves}.
+Cada frase debe tener entre 12 y 28 palabras. Para alargar: AÑADE frases nuevas completas con otros hechos de la lista
+(no estires las frases existentes). Para acortar: elimina relleno o la frase menos importante.
+Respeta la cronología y no inventes relaciones de causa-efecto. No inventes datos; solo estos hechos verificados:
 {hechos}
-Conserva cada "clave" dentro de su texto. Escenas:
-{escenas}
-Devuelve SOLO JSON: {{"textos": ["texto escena 1", "texto escena 2", ...]}} con exactamente {n} textos."""
+NARRACIÓN:
+{narracion}
+Devuelve SOLO JSON: {{"narracion": "..."}}"""
 
 
-def palabras(guion):
-    return sum(len(e["texto"].split()) for e in guion["escenas"])
+def palabras(g):
+    return len(g["narracion"].split())
 
 
 def _hechos(inv):
-    return "\n".join(f"- {h['dato']}" for h in inv["hechos"])
+    return "\n".join(f"- [{h.get('fase', '')}] {h['dato']}" for h in inv["hechos"])
+
+
+def frases_malas(texto, minimo=6, maximo=34):
+    """Frases telegráficas (voz entrecortada) o interminables (voz sin aire): ambas suenan artificiales."""
+    return [f for f in re.split(r"(?<=[.!?])\s+", texto.strip()) if f and not minimo <= len(f.split()) <= maximo]
 
 
 def escribir_guion(inv, modo):
     n = CONFIG[modo]["palabras"]
+    arco = inv.get("arco") or {}
     for intento in range(3):
         r, _, modelo = generar(P_GUION.format(
-            formato="horizontal de 60-80 s" if modo == "largo" else "vertical (Short) de 60-65 s", tema=inv["tema"],
-            angulo=inv.get("angulo", ""), n=n, hechos=_hechos(inv), e_min=n // 7, e_max=n // 5,
-            escenarios=", ".join(motor.ESCENARIOS), poses=", ".join(POSES), objetos=", ".join(OBJETOS)),
-            json_mode=True, temperatura=0.75)
+            formato="horizontal de 60-80 s" if modo == "largo" else "vertical (Short) de 60-65 s", tema=inv["tema"], n=n,
+            planteamiento=arco.get("planteamiento", inv.get("angulo", "")), obstaculo=arco.get("obstaculo", "-"),
+            solucion=arco.get("solucion", "-"), impacto=arco.get("impacto", "-"), hechos=_hechos(inv),
+            v_min=n // 8, v_max=n // 6, escenarios=", ".join(motor.ESCENARIOS), poses=", ".join(POSES),
+            objetos=", ".join(OBJETOS)), json_mode=True, temperatura=0.7)
         g = extraer_json(r)
-        g["escenas"] = [e for e in g.get("escenas", []) if str(e.get("texto", "")).strip()]
-        if g.get("titulo") and len(g["escenas"]) >= 12:
-            print(f"  Guion: {len(g['escenas'])} escenas, {palabras(g)} palabras ({modelo})")
+        relato = g.get("relato") if isinstance(g.get("relato"), dict) else {}
+        bloques = [" ".join(str(relato.get(f, "")).split()) for f in FASES]
+        g["narracion"] = " ".join(b for b in bloques if b)  # un único texto continuo para una única toma de voz
+        if not all(bloques):
+            print(f"  Guion rechazado (intento {intento + 1}): faltan fases {[f for f, b in zip(FASES, bloques) if not b]}")
+            continue
+        g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
+        malas = frases_malas(g["narracion"])
+        if g.get("titulo") and palabras(g) >= n * 0.6 and len(g["visuales"]) >= 8 and len(malas) <= 1:  # los huecos se rellenan solos
+            print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales ({modelo})")
             return g
-        print(f"  Guion incompleto (intento {intento + 1}), repito")
-    raise RuntimeError("Gemini no devolvió un guion válido")
+        print(f"  Guion rechazado (intento {intento + 1}): {palabras(g)} palabras, {len(g['visuales'])} visuales, "
+              f"frases fuera de 6-34 palabras: {[len(f.split()) for f in malas]}")
+    raise RuntimeError("Gemini no devolvió un relato continuo válido")
 
 
 def reescalar(g, inv, n):
-    """Lleva la narración a ~n palabras con objetivos por escena (los modelos lite ignoran un total global)."""
+    """Ajusta la longitud de la narración entera conservando el relato y las claves (en orden)."""
     actual = palabras(g)
-    metas = [max(3, round(len(e["texto"].split()) * n / actual)) for e in g["escenas"]]
-    lista = "\n".join(f"Escena {i + 1}: ahora {len(e['texto'].split())} palabras, DEBE tener {m} "
-                      f"(clave «{e.get('clave', '')}»). Texto: {e['texto']}" for i, (m, e) in enumerate(zip(metas, g["escenas"])))
-    r, _, _ = generar(P_REESCALAR.format(hechos=_hechos(inv), escenas=lista, n=len(metas)), json_mode=True, temperatura=0.4)
-    nuevos = extraer_json(r)
-    nuevos = nuevos.get("textos", []) if isinstance(nuevos, dict) else nuevos
-    if len(nuevos) == len(g["escenas"]):
-        for e, t in zip(g["escenas"], nuevos):
-            if str(t).strip():
-                e["texto"] = str(t).strip()
+    r, _, _ = generar(P_REESCALAR.format(n=n, actual=actual, claves=", ".join(f"«{v['clave']}»" for v in g["visuales"]),
+                                         hechos=_hechos(inv), narracion=g["narracion"]), json_mode=True, temperatura=0.4)
+    nueva = " ".join(str(extraer_json(r).get("narracion", "")).split())
+    malas = frases_malas(nueva)
+    if len(nueva.split()) >= actual * 0.5 and len(malas) <= 1:
+        g["narracion"] = nueva
+    else:  # se queda la versión anterior: mejor ajustar tempo o reintentar que aceptar frases rotas
+        print(f"  Reescritura descartada: frases de {[len(f.split()) for f in malas]} palabras")
     print(f"  Reescalado: {actual} -> {palabras(g)} palabras (objetivo {n})")
     return g
 
 
 def cifras_juntas(g):
-    """'463 000' -> '463.000': un solo token para la voz, el cronometraje y la palabra clave (no se parte entre escenas)."""
-    junta = lambda t: re.sub(r"(?<=\d)\.(?=\d{1,2}\b)", ",",  # decimal ingl\u00e9s 0.36 -> 0,36
-                             re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}\b)", ".", str(t)))
-    for e in g["escenas"]:
-        e["texto"], e["clave"] = junta(e["texto"]), junta(e.get("clave", ""))
+    """'463 000' -> '463.000' y '0.36' -> '0,36': un solo token para la voz, el cronometraje y la palabra clave."""
+    junta = lambda t: re.sub(r"(?<=\d)\.(?=\d{1,2}\b)", ",",  # decimal inglés 0.36 -> 0,36
+                             re.sub(r"(?<=\d)[   ](?=\d{3}\b)", ".", str(t)))
+    g["narracion"] = junta(g["narracion"])
+    for v in g["visuales"]:
+        v["clave"] = junta(v["clave"])
     return g
 
 
 def locucion(g, inv, modo, tmp):
-    """Narra y encaja la duración final en el rango del formato. Devuelve (guion, palabras_tts, duración, audio_m4a)."""
+    """UNA toma continua de toda la narración, encajada en la duración del formato (reescribiendo, nunca troceando)."""
     dmin, dmax = CONFIG[modo]["dur"]
     mp3 = tmp / "voz.mp3"
     for intento in range(4):
         cifras_juntas(g)
-        pal = voz.narrar(" ".join(e["texto"] for e in g["escenas"]), mp3)
+        pal = voz.narrar(g["narracion"], mp3)
         total = pal[-1][1] + voz.COLA
-        print(f"  Locución: {total:.1f}s (objetivo {dmin:.0f}-{dmax:.0f}s)")
+        print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s)")
         if dmin <= total <= dmax:
             break
-        destino = min(max(total, dmin + 1), dmax - 1)
-        factor = total / destino
-        if 0.92 <= factor <= 1.08:  # cerca: acelerar/frenar la voz sin cambiar el tono
+        factor = total / min(max(total, dmin + 1), dmax - 1)
+        if 0.94 <= factor <= 1.06:  # cerca: acelerar/frenar la pista entera sin cambiar el tono
             voz.cambiar_tempo(mp3, factor, tmp / "voz_tempo.mp3")
             shutil.move(tmp / "voz_tempo.mp3", mp3)
             pal = [(a / factor, b / factor, w) for a, b, w in pal]
@@ -151,28 +187,35 @@ def descripcion(g, inv, modo):
             + (" #Shorts" if modo == "short" else ""))
 
 
-def crear(modo, subir=False, tema=None):
+def crear(modo, subir=False, tema=None, prueba=False):
     hoy = dt.datetime.now(MADRID).date()
-    print(f"== Vector Cero · {modo} · {hoy}")
+    print(f"== Vector Cero · {modo} · {hoy}{' · PRUEBA' if prueba else ''}")
     inv = investigar(modo, tema)
     g = escribir_guion(inv, modo)
-    out = RAIZ / "salida" / modo
+    out = RAIZ / "salida" / ("prueba" if prueba else modo)
     tmp = out / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     g, pal, dur, audio = locucion(g, inv, modo, tmp)
     print(f"  Voz final: {dur:.2f}s, {voz.lufs(audio):.1f} LUFS")
-    plan = motor.planificar(g["escenas"], pal, dur)
-    base = out / f"{hoy}_{slug(g['titulo'])}"
-    (tmp / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    plan = motor.planificar(g["narracion"], g["visuales"], pal, dur)
+    durs = [e["fin"] - e["ini"] for e in plan]
+    print(f"  Plan: {len(plan)} planos de {min(durs):.2f}-{max(durs):.2f}s sobre la voz continua")
+    base = out / f"{hoy}_{modo}_{slug(g['titulo'])}"
     video = motor.renderizar(plan, modo, base.with_suffix(".mp4"), audio=audio)
     meta = {"modo": modo, "tema": inv["tema"], "titulo": g["titulo"][:100], "descripcion": descripcion(g, inv, modo),
-            "etiquetas": g.get("etiquetas", []), "fuentes": inv["fuentes"], "hechos": inv["hechos"], "duracion": dur}
+            "etiquetas": g.get("etiquetas", []), "fuentes": inv["fuentes"], "hechos": inv["hechos"], "duracion": dur,
+            "narracion": g["narracion"], "arco": inv.get("arco", {})}
     if modo == "largo":
-        m = {"texto": g["titulo"], "escenario": "paisaje", "tipo": "objeto", "objeto": "engranaje", **(g.get("miniatura") or {})}
+        m = {"texto": g["titulo"], "escenario": "paisaje", "tipo": "objeto", "objeto": "engranaje",
+             **{k: v for k, v in (g.get("miniatura") or {}).items() if v}}
         meta["miniatura"] = str(motor.miniatura(m, base.with_name(base.name + "_miniatura.jpg")))
     base.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    shutil.copy(tmp / "voz.m4a", base.with_name(base.name + "_voz.m4a"))  # para escuchar la toma sola
+    base.with_name(base.name + "_plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"  Video: {video}")
-    if subir:
+    if prueba:
+        pass  # ni YouTube ni historial.txt: el tema sigue disponible
+    elif subir:
         from subir_youtube import subir as subir_yt
         subir_yt(video)  # registra en historial.txt con el enlace
     else:
@@ -181,14 +224,18 @@ def crear(modo, subir=False, tema=None):
     return video
 
 
+assert cifras_juntas({"narracion": "Pesa 463 000 t, 22 500 MW y 0.36 m", "visuales": [{"clave": "463 000"}]}) == \
+    {"narracion": "Pesa 463.000 t, 22.500 MW y 0,36 m", "visuales": [{"clave": "463.000"}]}
+assert frases_malas("Un gran gigante. Sube lento hacia la cima. Y así, durante cien años, el canal movió el comercio. "
+                    + "Y " * 35 + "fin.") == ["Un gran gigante.", "Sube lento hacia la cima.", ("Y " * 35 + "fin.")]
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modo", choices=list(CONFIG), default="largo")
     ap.add_argument("--subir", action="store_true")
+    ap.add_argument("--prueba", action="store_true", help="no sube ni escribe historial.txt")
     ap.add_argument("--tema")
     a = ap.parse_args()
-    crear(a.modo, a.subir, a.tema)
-
-
-assert cifras_juntas({"escenas": [{"texto": "Pesa 463 000 t, 22 500 MW y 0.36 m", "clave": "463 000"}]})["escenas"][0] == \
-    {"texto": "Pesa 463.000 t, 22.500 MW y 0,36 m", "clave": "463.000"}
+    if a.prueba and a.subir:
+        ap.error("--prueba y --subir son incompatibles")
+    crear(a.modo, a.subir, a.tema, a.prueba)

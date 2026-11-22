@@ -1,6 +1,8 @@
 """Voz documental: Edge-TTS (es-ES-AlvaroNeural) con tiempos por palabra, recorte final y normalización a -14 LUFS.
 
-Sin intro ni outro: el audio termina como máximo COLA segundos después del final de la última palabra.
+UNA sola toma continua: el guion completo entra de una vez en Edge-TTS (nunca un audio por escena ni pausas
+añadidas), así la entonación fluye como en un documental real. Las escenas se sincronizan después con los
+WordBoundary de esa única pista. Sin intro ni outro: el audio termina como máximo COLA s tras la última palabra.
 """
 import asyncio
 import json
@@ -14,7 +16,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 VOZ = os.getenv("TTS_VOZ", "es-ES-AlvaroNeural")
-RATE = os.getenv("TTS_RATE", "+6%")
+RATE = os.getenv("TTS_RATE", "+5%")
 LUFS = float(os.getenv("LUFS_OBJETIVO", "-14"))
 COLA = 0.35  # < 0,4 s exigidos tras la última palabra
 
@@ -32,7 +34,8 @@ async def _tts(texto, mp3):
 
 
 def narrar(texto, mp3):
-    """Genera la locución y devuelve [(inicio_s, fin_s, palabra)]."""
+    """Narra el guion COMPLETO en una sola toma y devuelve [(inicio_s, fin_s, palabra)] de esa pista."""
+    texto = " ".join(texto.split())  # un único párrafo: sin saltos de línea que Edge convierta en pausas largas
     for intento in range(4):  # el servicio de Edge corta a veces (NoAudioReceived / red): reintentar
         try:
             palabras = asyncio.run(_tts(texto, mp3))

@@ -29,8 +29,11 @@ CAMARAS = ["dolly", "panl", "grua", "retro", "panr"]
 VACIAS = set("""cuando porque aunque mientras entonces tambien donde desde hasta sobre entre contra durante
 para pero como esto esta este estos estas aquel ellos ellas nosotros tiene tienen puede pueden hacer hace cada todo
 toda todos todas otro otra otros otras mismo misma solo siempre nunca ahora antes despues sino segun hoy aqui alli
-necesario necesarios necesaria necesarias gran grande grandes muy mas menos""".split())
-MAX_ESC, MIN_ESC, GANCHO, MAX_GANCHO = 3.0, 1.3, 5.0, 2.0
+necesario necesarios necesaria necesarias gran grande grandes muy mas menos mediante traves dicho dicha dichos
+aquel aquella aquellos aquellas comenzo avanzo culmino logro lograron hacia tras ante bajo""".split())
+MIN_ESC, MAX_ESC = 1.8, 3.0   # cada plano dura 1,8-3 s
+MIN_RELLENO = 1.5              # tolerancia al partir huecos de 3,0-3,6 s (no caben dos planos de 1,8)
+ANTICIPO = 0.12                # el plano entra un instante antes de que suene su palabra clave
 
 
 # ------------------------------------------------------------------ cronometraje
@@ -54,88 +57,118 @@ def tiempos_tokens(tokens, palabras):
     return out
 
 
-def _destacada(tokens):
-    """Palabra clave de un trozo sin clave propia: la cifra si la hay; si no, la palabra más larga."""
-    limpias = [t.strip(".,;:¡!¿?«»\"()") for t in tokens]
-    nums = [t for t in limpias if re.search(r"\d", t)]
-    utiles = [t for t in limpias if norm(t) not in VACIAS] or limpias
-    return (nums[0] if nums else max(utiles, key=len)).upper()
+def _limpia(t):
+    return t.strip(".,;:¡!¿?«»\"()")
 
 
-def planificar(escenas, palabras, dur):
-    """escenas del guion [{texto, clave, tipo, ...}] -> escenas con ini/fin/tclave/palabras listas para renderizar."""
-    toks = [e["texto"].split() for e in escenas]
-    planos = [t for ts in toks for t in ts]
-    tt = tiempos_tokens(planos, palabras)
-    piezas, k = [], 0  # cada pieza: escena base + lista de (token, tiempo)
-    for e, ts in zip(escenas, toks):
-        piezas.append({**e, "_t": list(zip(ts, tt[k:k + len(ts)]))})
-        k += len(ts)
-    piezas = [p for p in piezas if p["_t"]]
+def _debil(clave):
+    n = norm(clave)
+    return not re.search(r"\d", clave) and (not n or n in VACIAS or n.endswith("mente") or len(n) < 3)
 
-    def ini(i):
-        return 0.0 if i == 0 else piezas[i]["_t"][0][1]
 
-    def fin(i):
-        return dur if i == len(piezas) - 1 else ini(i + 1)
+def _fuerte(token):
+    """Palabra que aguanta un plano: cifra, o palabra de 5+ letras que no sea vacía."""
+    return bool(re.search(r"\d", token)) or (len(norm(token)) >= 5 and not _debil(_limpia(token)))
 
-    i = 0
-    while i < len(piezas):  # partir escenas largas (más cortas durante el gancho)
-        limite = MAX_GANCHO if ini(i) < GANCHO else MAX_ESC
-        tk = piezas[i]["_t"]
-        minimo = 1.0 if ini(i) < GANCHO else MIN_ESC  # ninguna mitad puede quedar en un parpadeo
-        cortes = [c for c in range(1, len(tk)) if tk[c][1] - ini(i) >= minimo and fin(i) - tk[c][1] >= minimo]
-        if fin(i) - ini(i) > limite and cortes:
-            medio = (ini(i) + fin(i)) / 2 if ini(i) >= GANCHO else ini(i) + min(1.5, (fin(i) - ini(i)) / 2)
-            corte = min(cortes, key=lambda c: abs(tk[c][1] - medio))
-            a, b = tk[:corte], tk[corte:]
-            clave_a = piezas[i].get("clave", "")
-            en_a = any(norm(clave_a.split()[0]) in norm(t) for t, _ in a) if clave_a else False
-            p1 = {**piezas[i], "_t": a, "clave": clave_a if en_a else _destacada([t for t, _ in a])}
-            p2 = {**piezas[i], "_t": b, "_hija": True, "clave": clave_a if (clave_a and not en_a) else _destacada([t for t, _ in b])}
-            piezas[i:i + 1] = [p1, p2]
+
+def _coincide(token, clave):
+    o, n = norm(clave.split()[0]) if clave.split() else "", norm(token)
+    return bool(o) and (n == o or (len(o) >= 4 and n.startswith(o)))
+
+
+def planificar(narracion, visuales, palabras, dur):
+    """Narración continua (una sola toma de voz) + visuales en orden [{clave, tipo, ...}] -> escenas.
+
+    Los cortes caen donde la voz pronuncia cada palabra clave (WordBoundary de la pista única), separados
+    MIN_ESC-MAX_ESC s. Las claves demasiado juntas se omiten; los huecos largos se parten en una palabra con peso.
+    La voz nunca se toca: solo cambia la imagen.
+    """
+    toks = narracion.split()
+    tt = tiempos_tokens(toks, palabras)
+
+    def peso(k):  # el día de una fecha («15 de octubre de 2010») no aguanta un plano: mejor el año
+        dia = re.fullmatch(r"\d{1,2}", _limpia(toks[k])) and k + 1 < len(toks) and norm(toks[k + 1]) == "de"
+        return _fuerte(toks[k]) and not dia
+    anclas, j = [], 0  # (índice de token, visual): las claves van en el orden en que se dicen
+    for v in visuales:
+        clave = str(v.get("clave", ""))
+        if _debil(clave):
             continue
-        i += 1
+        k = next((k for k in range(j, len(toks)) if _coincide(toks[k], clave)), None)
+        if k is not None:
+            anclas.append((k, v))
+            j = k + 1
+    cortes = []  # (instante, índice de token de la clave, visual)
+    for k, v in anclas:
+        c = 0.0 if not cortes else max(0.0, tt[k] - ANTICIPO)
+        if not cortes or (c - cortes[-1][0] >= MIN_ESC and dur - c >= MIN_ESC):
+            cortes.append((c, k, v))
+    if not cortes:
+        cortes = [(0.0, 0, {})]
     i = 0
-    while i < len(piezas) - 1:  # unir escenas demasiado cortas con la siguiente si cabe
-        if fin(i) - ini(i) < MIN_ESC and fin(i + 1) - ini(i) <= MAX_ESC and ini(i) >= GANCHO:
-            piezas[i]["_t"] += piezas.pop(i + 1)["_t"]
-            continue
+    while i < len(cortes):  # rellenar huecos > MAX_ESC cortando en la entrada de una palabra con peso
+        a, b = cortes[i][0], cortes[i + 1][0] if i + 1 < len(cortes) else dur
+        if b - a > MAX_ESC:
+            # huecos >= 3,6 s: dos piezas de >= 1,8 s; huecos de 3,0-3,6 s solo admiten piezas de >= 1,5 s
+            lim = MIN_ESC if b - a >= 2 * MIN_ESC else MIN_RELLENO
+            ventana = [k for k in range(len(toks)) if a + lim <= tt[k] - ANTICIPO <= b - lim]
+            fuertes = [k for k in ventana if peso(k)] or ventana
+            if fuertes:
+                meta = a + (b - a) / (2 if b - a < 2 * MAX_ESC else round((b - a) / 2.4))
+                # preferir cifras y palabras largas, sin alejarse del punto ideal
+                k = min(fuertes, key=lambda k: abs(tt[k] - meta) - (0.4 if re.search(r"\d", toks[k]) else 0)
+                        - 0.05 * min(len(norm(toks[k])), 10))
+                fin_pieza = cortes[i + 1][0] if i + 1 < len(cortes) else dur
+                # la clave es la palabra con más peso del nuevo plano (normalmente la del propio corte)
+                pieza = [n for n in range(k, len(toks)) if tt[n] < fin_pieza and peso(n)] or [k]
+                kc = pieza[0] if peso(k) else max(pieza, key=lambda n: (bool(re.search(r"\d", toks[n])), len(norm(toks[n]))))
+                cortes.insert(i + 1, (tt[k] - ANTICIPO, kc, {"clave": _limpia(toks[kc]).upper(), "_relleno": True}))
+                continue
         i += 1
     salida, previo, lado = [], None, 1
-    for i, p in enumerate(piezas):
-        a, b = ini(i), fin(i)
-        tipo = p.get("tipo") if p.get("tipo") in TIPOS else "objeto"
-        objeto = p.get("objeto") if p.get("objeto") in OBJETOS else OBJETOS[i % len(OBJETOS)]
-        if p.get("_hija"):  # la segunda mitad de una escena partida cambia de plano (nunca a figura: no saturar)
-            tipo = "objeto" if tipo != "objeto" else ("cifra" if re.search(r"\d", p.get("clave", "")) else "figura")
-            objeto = OBJETOS[(OBJETOS.index(objeto) + 1 + i) % len(OBJETOS)]
+    for i, (a, k, v) in enumerate(cortes):
+        b = cortes[i + 1][0] if i + 1 < len(cortes) else dur
+        tipo = v.get("tipo") if v.get("tipo") in TIPOS else ("cifra" if re.search(r"\d", v.get("clave", "")) else "objeto")
+        objeto = v.get("objeto") if v.get("objeto") in OBJETOS else OBJETOS[i % len(OBJETOS)]
         if tipo == "figura" and any(s["tipo"] == "figura" for s in salida[-2:]):  # máx. 1 de cada 3
             tipo = "objeto"
         if tipo == "objeto" and salida and salida[-1]["tipo"] == "objeto" and salida[-1]["objeto"] == objeto:
             objeto = OBJETOS[(OBJETOS.index(objeto) + 1) % len(OBJETOS)]
-        esc = p.get("escenario") if p.get("escenario") in ESCENARIOS else ESCENARIOS[i % len(ESCENARIOS)]
-        if esc == previo or (tipo == "mapa" and previo == "mapa"):
+        if tipo == "mapa" and salida and salida[-1]["tipo"] == "mapa":
+            tipo = "objeto"
+        esc = v.get("escenario") if v.get("escenario") in ESCENARIOS else ESCENARIOS[(i * 5) % len(ESCENARIOS)]
+        if esc == previo:
             esc = ESCENARIOS[(ESCENARIOS.index(esc) + 1 + i) % len(ESCENARIOS)]
             esc = esc if esc != previo else ESCENARIOS[(ESCENARIOS.index(esc) + 1) % len(ESCENARIOS)]
-        clave = p.get("clave") or ""
-        if not re.search(r"\d", clave) and (norm(clave) in VACIAS or norm(clave).endswith("mente")):
-            clave = ""  # clave débil del guionista: mejor la palabra con más peso del fragmento
-        clave = clave or _destacada([t for t, _ in p["_t"]])
-        primera = norm(clave.split()[0]) if clave.split() else ""
-        tclave = next((t for tok, t in p["_t"] if primera and primera in norm(tok)), a) - a
         if tipo in ("figura", "objeto"):
             lado = -lado
+        dichas = [(toks[n], tt[n]) for n in range(len(toks)) if a <= tt[n] < b or (i == 0 and tt[n] < b)]
         salida.append({
             "ini": round(a, 3), "fin": round(b, 3), "tipo": tipo, "escenario": "mapa" if tipo == "mapa" else esc,
-            "pose": p.get("pose") if p.get("pose") in observador.POSES else "stand", "objeto": objeto, "nodos": p.get("nodos") or [],
-            "clave": clave, "tclave": round(max(0.0, tclave - 0.05), 3), "color": p.get("color") or "amarillo",
-            "acento": bool(p.get("acento")), "etiqueta": p.get("etiqueta", ""), "camara": CAMARAS[i % len(CAMARAS)],
+            "pose": v.get("pose") if v.get("pose") in observador.POSES else "stand", "objeto": objeto,
+            "nodos": v.get("nodos") or [], "clave": v.get("clave") or _limpia(toks[k]).upper(),
+            "tclave": round(max(0.0, tt[k] - a - 0.05), 3), "color": v.get("color") or "amarillo",
+            "acento": bool(v.get("acento")), "etiqueta": v.get("etiqueta", ""), "camara": CAMARAS[i % len(CAMARAS)],
             "semilla": 1000 + i * 37, "lado": lado,
-            "palabras": [{"w": tok, "t": round(max(0.0, t - a), 3)} for tok, t in p["_t"]],
+            "palabras": [{"w": w, "t": round(max(0.0, t - a), 3)} for w, t in dichas],
         })
         previo = salida[-1]["escenario"]
     return salida
+
+
+def _autotest():
+    texto = "El canal abrió en 1914 y cambió el comercio mundial para siempre gracias a sus esclusas gigantes"
+    pal = [(i * 0.5, i * 0.5 + 0.4, w) for i, w in enumerate(texto.split())]
+    vis = [{"clave": "canal", "tipo": "mapa"}, {"clave": "1914", "tipo": "cifra"}, {"clave": "comercio"}, {"clave": "esclusas"}]
+    plan = planificar(texto, vis, pal, len(pal) * 0.5)
+    durs = [e["fin"] - e["ini"] for e in plan]
+    assert plan[0]["ini"] == 0 and abs(plan[-1]["fin"] - len(pal) * 0.5) < 1e-6, plan
+    assert all(MIN_RELLENO - 1e-6 <= d <= MAX_ESC + 1e-6 for d in durs), durs
+    assert [e["clave"] for e in plan][:3] == ["canal", "1914", "comercio"], [e["clave"] for e in plan]
+    assert sum(len(e["palabras"]) for e in plan) == len(pal)  # cada palabra aparece una vez en pantalla
+
+
+_autotest()
 
 
 # ------------------------------------------------------------------ render
@@ -224,19 +257,21 @@ def miniatura(datos, salida):
     return Path(salida)
 
 
+DEMO_NARRACION = ("Un barco de 300 metros tiene que subir una montaña sin salir del agua. Así funciona el Canal de Panamá, "
+                  "inaugurado en 1914: sus esclusas elevan cada buque 26 metros hasta el lago Gatún, en mitad de la selva. "
+                  "Pero ese ascensor tiene un precio, porque cada travesía gasta casi 200 millones de litros de agua dulce, "
+                  "y por eso, cuando no llueve, el comercio mundial entero se preocupa.")
 DEMO = [
-    {"texto": "Un barco de 300 metros", "clave": "300 metros", "tipo": "objeto", "objeto": "barco", "escenario": "oceano"},
-    {"texto": "tiene que subir una montaña.", "clave": "MONTAÑA", "tipo": "figura", "pose": "point", "escenario": "paisaje"},
-    {"texto": "Sin salir del agua.", "clave": "AGUA", "tipo": "objeto", "objeto": "presa", "escenario": "fabrica"},
-    {"texto": "Es el Canal de Panamá, inaugurado en 1914.", "clave": "1914", "tipo": "cifra", "escenario": "archivo"},
-    {"texto": "Sus esclusas elevan cada buque 26 metros", "clave": "26 metros", "tipo": "esquema",
-     "nodos": ["Océano", "Esclusas", "Lago Gatún"], "escenario": "oficina"},
-    {"texto": "hasta el lago Gatún, en mitad de la selva.", "clave": "GATÚN", "tipo": "mapa", "etiqueta": "PANAMÁ · 9°N"},
-    {"texto": "Y cada travesía gasta casi 200 millones de litros de agua dulce.", "clave": "200 millones", "tipo": "cifra",
-     "color": "azul", "escenario": "oceano"},
-    {"texto": "Por eso, cuando no llueve, el comercio mundial se preocupa.", "clave": "COMERCIO", "tipo": "figura",
-     "pose": "worried", "escenario": "oficina"},
-    {"texto": "Un ascensor de agua que mueve el planeta.", "clave": "PLANETA", "tipo": "objeto", "objeto": "globo", "escenario": "archivo"},
+    {"clave": "300 metros", "tipo": "objeto", "objeto": "barco", "escenario": "oceano"},
+    {"clave": "montaña", "tipo": "figura", "pose": "point", "escenario": "paisaje"},
+    {"clave": "agua", "tipo": "objeto", "objeto": "presa", "escenario": "fabrica"},
+    {"clave": "1914", "tipo": "cifra", "escenario": "archivo"},
+    {"clave": "26 metros", "tipo": "esquema", "nodos": ["Océano", "Esclusas", "Lago Gatún"], "escenario": "oficina"},
+    {"clave": "Gatún", "tipo": "mapa", "etiqueta": "PANAMÁ · 9°N"},
+    {"clave": "ascensor", "tipo": "objeto", "objeto": "engranaje", "escenario": "fabrica"},
+    {"clave": "200 millones", "tipo": "cifra", "color": "azul", "escenario": "oceano"},
+    {"clave": "llueve", "tipo": "figura", "pose": "worried", "escenario": "paisaje"},
+    {"clave": "comercio", "tipo": "objeto", "objeto": "globo", "escenario": "archivo"},
 ]
 
 if __name__ == "__main__":
@@ -248,10 +283,10 @@ if __name__ == "__main__":
     import voz
     out = RAIZ / "salida" / "demo"
     out.mkdir(parents=True, exist_ok=True)
-    palabras = voz.narrar(" ".join(e["texto"] for e in DEMO), out / "voz.mp3")
+    palabras = voz.narrar(DEMO_NARRACION, out / "voz.mp3")  # una sola toma continua
     dur = voz.masterizar(out / "voz.mp3", palabras[-1][1], out / "voz.m4a")
     print(f"Voz: {dur:.2f}s, {voz.lufs(out / 'voz.m4a'):.1f} LUFS, última palabra termina en {palabras[-1][1]:.2f}s")
-    plan = planificar(DEMO, palabras, dur)
+    plan = planificar(DEMO_NARRACION, DEMO, palabras, dur)
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print("Escenas:", " | ".join(f"{e['fin'] - e['ini']:.2f}s {e['clave']}" for e in plan))
     for modo in a.formatos:
