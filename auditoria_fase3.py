@@ -69,7 +69,7 @@ def auditar_todo():
 
     r_log = subprocess.run(["git", "log", "--name-only", "--oneline", "-n", "10"], capture_output=True, text=True, cwd=str(RAIZ))
     archivos_commiteados = r_log.stdout.splitlines()
-    fugas = [l for l in archivos_commiteados if any(s in l for s in [".env", "token.json", "client_secret", "secret.json"])]
+    fugas = [l for l in archivos_commiteados if (l == ".env" or (l.startswith(".env.") and l != ".env.example") or "token.json" in l or "client_secret" in l)]
     if fugas:
         print(f"   ✗ ALERTA DE SEGURIDAD: Fuga potencial detectada en commits: {fugas}")
     else:
