@@ -1,480 +1,405 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Inter:wght@600;800&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@800;900&display=block" rel="stylesheet">
 <style>
-:root{--carbon:#090909;--grafito:#242424;--marfil:#F2F0EA;--ac:#F5C400}
+:root{--ac:#F5C400}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090909}
 #escena{position:absolute;inset:0;overflow:hidden;background:#090909}
 #mundo{position:absolute;inset:0}
 .capa{position:absolute;left:-9%;top:-9%;width:118%;height:118%;will-change:transform;transform-origin:50% 55%}
-.capa>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.fig{position:absolute;will-change:transform;transform-origin:50% 93%}
-#texto{position:absolute;inset:0}
-#clave{position:absolute;left:0;top:0;font:700 100px/0.9 Oswald,sans-serif;text-transform:uppercase;color:var(--marfil);
-  white-space:nowrap;letter-spacing:.005em;text-shadow:0 8px 40px rgba(0,0,0,.75);transform-origin:0 100%}
-#clave.ac{color:var(--ac)}
-#clave.fantasma{color:transparent!important;-webkit-text-stroke:3px rgba(242,240,234,.3);text-shadow:none}
-#clave.fantasma i{display:none}
-#clave i{position:absolute;left:2%;bottom:-.16em;height:.075em;width:0;background:var(--ac);border-radius:.04em}
-#ctx{position:absolute;font:800 34px/1.25 Inter,sans-serif;color:var(--marfil);text-shadow:0 2px 14px rgba(0,0,0,.9)}
-#ctx span{opacity:.22;transition:none}
-#ctx span.on{opacity:.9}
-#ctx span.ya{color:var(--ac);opacity:1}
-#tag{position:absolute;font:500 22px JetBrains Mono,monospace;color:var(--ac);letter-spacing:.18em;opacity:.85}
-#vineta{position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 50% 46%,transparent 45%,rgba(0,0,0,.42) 78%,rgba(0,0,0,.82) 100%)}
-#grano{position:absolute;left:-256px;top:-256px;right:-256px;bottom:-256px;opacity:.085;mix-blend-mode:overlay}
-#barras{position:absolute;inset:0;pointer-events:none}
+.capa>svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+#sub{position:absolute;text-align:center;font-family:Inter,sans-serif;font-weight:800;color:#F2F0EA;line-height:1.14;
+  letter-spacing:-.01em;text-shadow:0 3px 18px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.95)}
+#sub span{display:inline-block;opacity:.36;transform-origin:50% 85%}
+#sub span.on{opacity:1}
+#sub span.k{color:var(--ac)}
+#titulo{position:absolute;display:none;font:900 118px/.95 Inter,sans-serif;text-transform:uppercase;color:#F2F0EA;
+  text-shadow:0 6px 30px rgba(0,0,0,.9),0 2px 4px #000}
+#titulo span{color:var(--ac)}
+#vineta{position:absolute;inset:0;background:radial-gradient(ellipse 82% 76% at 50% 52%,transparent 52%,rgba(0,0,0,.32) 82%,rgba(0,0,0,.62) 100%)}
+#grano{position:absolute;opacity:.07;mix-blend-mode:overlay}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
- <filter id="vol" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+ <filter id="vol" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
   <feOffset in="SourceAlpha" dx="-5" dy="3" result="a"/><feComposite in="SourceAlpha" in2="a" operator="out" result="b"/>
-  <feGaussianBlur in="b" stdDeviation="1.3" result="bb"/><feFlood flood-color="#FFC94D" flood-opacity=".75"/>
+  <feGaussianBlur in="b" stdDeviation="1.3" result="bb"/><feFlood flood-color="#FFC94D" flood-opacity=".8"/>
   <feComposite in2="bb" operator="in" result="rim"/>
-  <feOffset in="SourceAlpha" dx="12" dy="-16" result="c"/><feComposite in="SourceAlpha" in2="c" operator="out" result="d"/>
-  <feGaussianBlur in="d" stdDeviation="10" result="db"/><feFlood flood-color="#000" flood-opacity=".5"/>
+  <feOffset in="SourceAlpha" dx="12" dy="-14" result="c"/><feComposite in="SourceAlpha" in2="c" operator="out" result="d"/>
+  <feGaussianBlur in="d" stdDeviation="9" result="db"/><feFlood flood-color="#000" flood-opacity=".45"/>
   <feComposite in2="db" operator="in" result="e"/><feComposite in="e" in2="SourceAlpha" operator="in" result="sombra"/>
   <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sombra"/><feMergeNode in="rim"/></feMerge></filter>
  <filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
- <filter id="bm" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+ <filter id="bm" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
  <linearGradient id="gMarfil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBF9F3"/><stop offset=".6" stop-color="#E6E2D7"/><stop offset="1" stop-color="#BDB7AA"/></linearGradient>
- <linearGradient id="gGrafito" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A3A3A"/><stop offset="1" stop-color="#1A1A1A"/></linearGradient>
- <linearGradient id="gAc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ac)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--ac)" stop-opacity="0"/></linearGradient>
- <radialGradient id="gHalo"><stop offset="0" style="stop-color:var(--ac)" stop-opacity=".55"/><stop offset=".45" style="stop-color:var(--ac)" stop-opacity=".12"/><stop offset="1" style="stop-color:var(--ac)" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gMarfilB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D8D3C6"/><stop offset="1" stop-color="#9C968A"/></linearGradient>
+ <linearGradient id="gTubo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A4845"/><stop offset=".45" stop-color="#2A2927"/><stop offset="1" stop-color="#151514"/></linearGradient>
+ <linearGradient id="gConc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#66625B"/><stop offset="1" stop-color="#34322E"/></linearGradient>
+ <linearGradient id="gCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0A0A"/><stop offset=".75" stop-color="#211D16"/><stop offset="1" stop-color="#2F281C"/></linearGradient>
+ <linearGradient id="gAgua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A8EF0" stop-opacity=".92"/><stop offset="1" stop-color="#0B1E3F" stop-opacity=".97"/></linearGradient>
+ <linearGradient id="gMar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E6BD0"/><stop offset=".5" stop-color="#123063"/><stop offset="1" stop-color="#06142A"/></linearGradient>
+ <radialGradient id="gHalo"><stop offset="0" stop-color="#F5C400" stop-opacity=".5"/><stop offset=".45" stop-color="#F5C400" stop-opacity=".1"/><stop offset="1" stop-color="#F5C400" stop-opacity="0"/></radialGradient>
  <radialGradient id="gHaloM"><stop offset="0" stop-color="#F2F0EA" stop-opacity=".5"/><stop offset="1" stop-color="#F2F0EA" stop-opacity="0"/></radialGradient>
+ <pattern id="pRoca" width="96" height="72" patternUnits="userSpaceOnUse"><path d="M6 14l16-4M44 32l12 5M74 12l10-6M16 56l14 3M62 60l16-5M30 40l6-8" stroke="#000" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/>
+  <path d="M26 10l10 2M80 44l8 4M50 50l6 3" stroke="#F2F0EA" stroke-opacity=".08" stroke-width="2" stroke-linecap="round"/><circle cx="52" cy="18" r="3" fill="#000" fill-opacity=".35"/><circle cx="12" cy="36" r="2" fill="#F2F0EA" fill-opacity=".08"/></pattern>
+ <pattern id="pConc" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="8" cy="9" r="1.6" fill="#000" fill-opacity=".3"/><circle cx="28" cy="22" r="1.2" fill="#000" fill-opacity=".25"/><circle cx="17" cy="33" r="1" fill="#F2F0EA" fill-opacity=".14"/></pattern>
+ <pattern id="pPanel" width="220" height="150" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="214" height="144" rx="6" fill="#1A1A1A" stroke="#0C0C0C" stroke-width="4"/>
+  <circle cx="14" cy="14" r="3" fill="#2E2E2E"/><circle cx="206" cy="14" r="3" fill="#2E2E2E"/><circle cx="14" cy="136" r="3" fill="#2E2E2E"/><circle cx="206" cy="136" r="3" fill="#2E2E2E"/></pattern>
+ <pattern id="pRayas" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="20" height="40" fill="#F5C400"/><rect x="20" width="20" height="40" fill="#111"/></pattern>
 </defs></svg>
-<div id="escena"><div id="mundo"></div><div id="vineta"></div><canvas id="grano"></canvas><div id="texto"><div id="tag"></div><div id="clave"></div><div id="ctx"></div></div></div>
+<div id="escena"><div id="mundo"></div><div id="vineta"></div><canvas id="grano"></canvas><div id="sub"></div><div id="titulo"></div></div>
 <script>
-const COLORES = {amarillo:'#F5C400', verde:'#10B981', rojo:'#EF4444', azul:'#3B82F6'};
-let W, H, V, CW, CH, CFG = {poses:{}}, E = null, CAPAS = [], ANIM = [], NUM = null, DA = null;  // DA: animación del diagrama
-const $ = s => document.querySelector(s);
+// Escenas ilustradas a pantalla completa con vista en corte: entorno físico (superficie + subsuelo/agua/interior),
+// mecanismo animado con flechas de fuerza y el Observador Marfil articulado actuando dentro. Todo determinista en t.
+const COLORES = {amarillo: '#F5C400', verde: '#10B981', rojo: '#EF4444', azul: '#3B82F6'};
+let W, H, V, U, CW, CH, X0, X1, Y0, Y1, E = null, CAPAS = [], ESCENA = null, SITIO = null;
+const $ = s => document.querySelector(s), byId = s => document.getElementById(s);
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // ease in-out cúbico
-const oc = x => 1 - Math.pow(1 - x, 3);                                      // ease out
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const oc = x => 1 - Math.pow(1 - x, 3);
+const tramo = (t, a, b) => cl((t - a) / Math.max(.01, b - a));
+const f1 = x => (+x).toFixed(1);
+const q = (h, v) => V ? v : h;  // valor horizontal / vertical
+const xml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const norm = s => String(s).normalize('NFKD').replace(/[^\w]/g, '').toLowerCase();
 function rng(s) { s = (s >>> 0) || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
 
-// ------------------------------------------------------------------ utilidades SVG
-const svg = (inner) => `<svg viewBox="0 0 ${CW} ${CH}" preserveAspectRatio="none">${inner}</svg>`;
-function cresta(r, y0, amp, pasos = 60) {  // línea de montaña suave y determinista
-  const f = [1 + r() * 2, 3 + r() * 4, 9 + r() * 8], p = [r() * 6, r() * 6, r() * 6], pts = [];
+// ------------------------------------------------------------------ piezas de dibujo
+function linea(r, x0, x1, y, amp, pasos = 48) {  // borde natural irregular y determinista
+  const f = [1 + r() * 2, 3 + r() * 4, 8 + r() * 6], p = [r() * 6, r() * 6, r() * 6], pts = [];
   for (let i = 0; i <= pasos; i++) {
-    const x = i / pasos, n = .55 * Math.sin(x * f[0] + p[0]) + .3 * Math.sin(x * f[1] + p[1]) + .15 * Math.sin(x * f[2] + p[2]);
-    pts.push([x * CW, y0 - amp * (.5 + .5 * n)]);
+    const u = i / pasos;
+    pts.push([x0 + (x1 - x0) * u, y + amp * (.55 * Math.sin(u * f[0] * 3 + p[0]) + .3 * Math.sin(u * f[1] * 3 + p[1]) + .15 * Math.sin(u * f[2] * 3 + p[2]))]);
   }
   return pts;
 }
-const poli = pts => pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-function engranaje(cx, cy, R, dientes, fill, extra = '') {
-  let d = '';
-  for (let i = 0; i < dientes * 2; i++) {
-    const a0 = i / (dientes * 2) * Math.PI * 2, a1 = (i + 1) / (dientes * 2) * Math.PI * 2, rr = i % 2 ? R * .86 : R;
-    d += (i ? 'L' : 'M') + (cx + rr * Math.cos(a0 + .05)).toFixed(1) + ' ' + (cy + rr * Math.sin(a0 + .05)).toFixed(1) +
-      'L' + (cx + rr * Math.cos(a1 - .05)).toFixed(1) + ' ' + (cy + rr * Math.sin(a1 - .05)).toFixed(1);
+const poli = pts => pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
+const ruta = pts => 'M' + pts.map(p => f1(p[0]) + ' ' + f1(p[1])).join(' L');
+const TONOS = ['#2F2A22', '#28241E', '#221F1A', '#1C1A16', '#171512', '#121110'];
+function estratos(r, sup, yfin, n = 5) {  // capas de tierra/roca horizontales cortadas por la superficie sup
+  const top = Math.min(...sup.map(p => p[1])), g = (yfin - top) / n;
+  let s = '', arriba = sup;
+  for (let k = 0; k < n; k++) {
+    const ond = linea(r, 0, 1, 0, g * .22, sup.length - 1);
+    const abajo = k === n - 1 ? sup.map(p => [p[0], Y1 + 60]) : sup.map((p, i) => [p[0], Math.max(p[1], top + g * (k + 1) + ond[i][1])]);
+    const pol = poli(arriba) + ' ' + poli([...abajo].reverse());
+    s += `<polygon points="${pol}" fill="${TONOS[k % TONOS.length]}"/><polygon points="${pol}" fill="url(#pRoca)" opacity=".6"/>`;
+    if (k < n - 1) s += `<polyline points="${poli(abajo)}" fill="none" stroke="#3B352C" stroke-width="2" opacity=".6"/>`;
+    for (let j = 0; j < 5; j++) {
+      const i = Math.floor(r() * sup.length), a = arriba[i][1], b = Math.min(abajo[i][1], Y1), rx = U * (.008 + r() * .018);
+      if (b - a > rx * 2.4) s += `<ellipse cx="${f1(sup[i][0])}" cy="${f1(a + (b - a) * (.3 + .4 * r()))}" rx="${f1(rx)}" ry="${f1(rx * .62)}" fill="#3A342B"/>`;
+    }
+    arriba = abajo;
   }
-  return `<path d="${d}Z M${cx + R * .32} ${cy} A${R * .32} ${R * .32} 0 1 0 ${cx - R * .32} ${cy} A${R * .32} ${R * .32} 0 1 0 ${cx + R * .32} ${cy}Z" fill-rule="evenodd" fill="${fill}" ${extra}/>`;
+  return s + `<polyline points="${poli(sup)}" fill="none" stroke="#5A5040" stroke-width="3"/>`;
 }
-const haz = (x1, w1, x2, w2, y1, y2, op) =>
-  `<polygon points="${x1 - w1},${y1} ${x1 + w1},${y1} ${x2 + w2},${y2} ${x2 - w2},${y2}" fill="#F7E7B0" opacity="${op}" filter="url(#bl)"/>`;
+function cielo(r, hy) {  // cielo cálido, sol con halo y sierra lejana
+  const sx = W * (.2 + r() * .6), cr = linea(r, X0, X1, hy - H * .05, H * .045);
+  return `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${hy - Y0 + H * .1}" fill="url(#gCielo)"/>
+    <circle cx="${f1(sx)}" cy="${f1(hy - H * .14)}" r="${f1(U * .4)}" fill="url(#gHalo)"/><circle cx="${f1(sx)}" cy="${f1(hy - H * .14)}" r="${f1(U * .04)}" fill="#F2F0EA" opacity=".9"/>
+    <polygon points="${X0},${f1(hy + H * .1)} ${poli(cr)} ${X1},${f1(hy + H * .1)}" fill="#1B1915"/>`;
+}
+const agua = (x0, x1, y0, y1) => `<rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(x1 - x0)}" height="${f1(y1 - y0)}" fill="url(#gAgua)"/><path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}" stroke="#BFDBFE" stroke-width="3" opacity=".8"/>`;
+function ola(x0, x1, y, t, amp) {
+  let d = '';
+  for (let i = 0; i <= 28; i++) { const x = x0 + (x1 - x0) * i / 28; d += (i ? 'L' : 'M') + f1(x) + ' ' + f1(y + amp * Math.sin(x / 70 + t * 3)); }
+  return d;
+}
+// flecha de fuerza amarilla con contorno oscuro; setT la hace crecer y vibrar en su dirección
+function flecha(x, y, ang, len, fase = 0) {
+  const w = len * .17, hw = len * .44, hl = len * .4, L = len / 2;
+  return `<g data-fl="${f1(x)},${f1(y)},${ang},${fase}"><path d="M${-L} ${-w / 2}L${L - hl} ${-w / 2}L${L - hl} ${-hw / 2}L${L} 0L${L - hl} ${hw / 2}L${L - hl} ${w / 2}L${-L} ${w / 2}Z"
+    fill="#F5C400" stroke="#090909" stroke-width="${f1(Math.max(4, len * .05))}" stroke-linejoin="round"/></g>`;
+}
+// partícula que recorre (dx, dy) cada `per` s desde (x, y): burbujas, sedimento, flujo interno
+const pt = (x, y, dx, dy, per, fase, rr, fill, op = 1) =>
+  `<circle r="${f1(rr)}" fill="${fill}" data-op="${op}" data-pt="${f1(x)},${f1(y)},${f1(dx)},${f1(dy)},${per},${fase.toFixed(3)}"/>`;
+function barco(w) {  // casco centrado en x=0 con la línea de flotación en y=0
+  const h = w * .16;
+  let s = `<path d="M${-w / 2} ${-h * .7}L${w / 2} ${-h * .7}L${w * .42} ${h * .55}L${-w * .44} ${h * .55}Z" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>`;
+  for (let i = 0; i < 6; i++) s += `<rect x="${f1(-w * .44 + i * w * .12)}" y="${f1(-h * 1.25)}" width="${f1(w * .11)}" height="${f1(h * .55)}" fill="${['#E6E2D7', '#3A3A3A', '#F5C400'][i % 3]}" stroke="#090909" stroke-width="2"/>`;
+  return s + `<rect x="${f1(w * .3)}" y="${f1(-h * 2)}" width="${f1(w * .12)}" height="${f1(h * 1.3)}" fill="url(#gMarfil)" stroke="#090909" stroke-width="2"/>`;
+}
+function tuneladora(L, h) {  // frente de corte en x=0, suelo en y=0, avanza hacia +x
+  let dientes = '';
+  for (let k = -1; k < 9; k++) dientes += `<path d="M${f1(h * .04)} ${f1(-h + k * h / 8)}l${f1(h * .07)} ${f1(h / 16)}l${f1(-h * .07)} ${f1(h / 16)}Z" fill="#BDB7AA" stroke="#090909" stroke-width="2"/>`;
+  return `<rect x="${f1(-L)}" y="${f1(-h * .9)}" width="${f1(L * .96)}" height="${f1(h * .82)}" rx="${f1(h * .12)}" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>
+    ${[.25, .5, .75].map(f => `<rect x="${f1(-L * f)}" y="${f1(-h * .9)}" width="${f1(L * .04)}" height="${f1(h * .82)}" fill="#F5C400" opacity=".85"/>`).join('')}
+    <clipPath id="cDientes"><rect x="0" y="${f1(-h)}" width="${f1(h * .2)}" height="${f1(h)}"/></clipPath>
+    <g clip-path="url(#cDientes)"><g id="dientes">${dientes}</g></g>
+    <rect x="${f1(-h * .1)}" y="${f1(-h)}" width="${f1(h * .14)}" height="${f1(h)}" rx="${f1(h * .05)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`;
+}
+const polvo = r => Array.from({length: 14}, () => pt(X0 + r() * (X1 - X0), Y0 + r() * (Y1 - Y0), (r() - .5) * U * .08, -U * .06, 5 + r() * 4, r(), U * (.002 + r() * .004), '#F2F0EA', .25)).join('');
 
-// ------------------------------------------------------------------ escenarios (capas con profundidad z: 0 lejos .. 1 cerca)
+// ------------------------------------------------------------------ escenarios en corte
+// Cada uno devuelve {fondo, base, anim, frente?, a(t, dur), sitio(accion) -> {x, y, h, flip?, nada?, avance?}}
 const ESC = {
-  paisaje(r) {
-    const hy = CH * .64, sx = CW * (.3 + r() * .4);
-    const c1 = cresta(r, hy - CH * .02, CH * .2), c2 = cresta(r, hy + CH * .05, CH * .16), c3 = cresta(r, hy + CH * .14, CH * .14);
-    const relleno = (c, col) => `<polygon points="0,${CH} ${poli(c)} ${CW},${CH}" fill="${col}"/>`;
-    return [
-      {z: 0, s: svg(`<linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0A0A"/><stop offset=".7" stop-color="#1E1B16"/><stop offset="1" stop-color="#2C261B"/></linearGradient>
-        <rect width="${CW}" height="${CH}" fill="url(#cielo)"/><ellipse cx="${sx}" cy="${hy - CH * .08}" rx="${CW * .45}" ry="${CH * .32}" fill="url(#gHalo)"/>
-        <circle cx="${sx}" cy="${hy - CH * .1}" r="${CH * .055}" fill="#F2F0EA" opacity=".92"/><circle cx="${sx}" cy="${hy - CH * .1}" r="${CH * .12}" fill="url(#gHaloM)"/>`)},
-      {z: .2, s: svg(relleno(c1, '#22201C') + `<rect y="${hy - CH * .05}" width="${CW}" height="${CH * .2}" fill="#2C261B" opacity=".35" filter="url(#bl)"/>`)},
-      {z: .45, s: svg(relleno(c2, '#151413') + `<polyline points="${poli(c2)}" fill="none" stroke="var(--ac)" style="stroke:var(--ac)" stroke-width="2" opacity=".35"/>`)},
-      {z: .8, s: svg(relleno(c3, '#0B0B0B') + `<polyline points="${poli(c3)}" fill="none" style="stroke:var(--ac)" stroke-width="2.5" opacity=".5"/>`)},
-    ];
+  esclusa(r, e) {  // la cámara se llena desde el lago por un conducto bajo el suelo y eleva el barco
+    const gy = q(H * .45, H * .47), piso = q(H * .86, H * .83), lo = q(H * .7, H * .68), hi = gy + U * .03, hf = q(H * .3, H * .17);
+    const x0 = q(W * .12, W * .1), x1 = q(W * .33, W * .33), x2 = q(W * .72, W * .8), mw = U * .035;
+    const c0 = x1 + mw / 2, c1 = x2 - mw / 2, ancho = c1 - c0, bx = c0 + ancho * .64, bw = ancho * .52, tubY = piso + U * .06, tubH = U * .05;
+    const muro = x => `<rect x="${f1(x - mw / 2)}" y="${f1(gy - U * .04)}" width="${f1(mw)}" height="${f1(piso - gy + U * .04)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>
+      <rect x="${f1(x - mw / 2)}" y="${f1(gy - U * .04)}" width="${f1(mw)}" height="${f1(piso - gy + U * .04)}" fill="url(#pConc)"/>`;
+    const hueco = (a, b) => `<rect x="${f1(a)}" y="${f1(gy - 2)}" width="${f1(b - a)}" height="${f1(piso - gy + 2)}" fill="#0C0E11"/>`;
+    const base = estratos(r, linea(r, X0, X1, gy, 2), Y1, 5) + hueco(X0, x0) + agua(X0, x0, lo, piso) + hueco(c0, c1) + hueco(x2, X1) + agua(x2 + mw / 2, X1, hi, piso) +
+      `<rect x="${X0}" y="${f1(piso)}" width="${f1(X1 - X0)}" height="${f1(U * .025)}" fill="url(#gConc)"/>
+       <rect x="${f1(c0 + ancho * .2)}" y="${f1(tubY - tubH / 2)}" width="${f1(X1 - c0 - ancho * .2)}" height="${f1(tubH)}" rx="${f1(tubH / 2)}" fill="#0E1C33" stroke="#4A4640" stroke-width="${f1(U * .01)}"/>
+       ${[.3, .5, .7].map(f => `<rect x="${f1(c0 + ancho * f - U * .012)}" y="${f1(piso - 2)}" width="${f1(U * .024)}" height="${f1(tubY - piso)}" fill="#0E1C33"/>`).join('')}
+       <rect x="${f1(x2 + U * .08)}" y="${f1(piso - 2)}" width="${f1(U * .03)}" height="${f1(tubY - piso)}" fill="#0E1C33"/>${muro(x1)}${muro(x2)}`;
+    let anim = `<rect id="agC" x="${f1(c0)}" width="${f1(ancho)}" fill="url(#gAgua)"/><g id="barco">${barco(bw)}</g>
+      <path id="agCs" fill="none" stroke="#BFDBFE" stroke-width="3" opacity=".85"/>`;
+    for (let j = 0; j < 10; j++) anim += pt(X1 - U * .02, tubY + (r() - .5) * tubH * .5, -(X1 - c0 - ancho * .3), 0, 1.6, j / 10, U * .006, '#BFDBFE', .85);
+    for (const f of [.3, .5, .7]) for (let j = 0; j < 3; j++) anim += pt(c0 + ancho * f + (r() - .5) * U * .02, piso, 0, -U * .14, 1.1, j / 3 + r() * .2, U * .007, '#DBEAFE', .7);
+    anim += [.3, .5, .7].map((f, i) => flecha(c0 + ancho * f, piso - U * .13, -90, U * .12, i)).join('') + flecha(x2, tubY, 180, U * .09, 3);
+    const nivel = (t, dur) => lo + (hi - lo) * io(tramo(t, .15, Math.max(1.6, dur * .95)));
+    return {fondo: cielo(r, gy), base, anim, frente: `<rect id="agF" x="${f1(c0)}" width="${f1(ancho)}" fill="#3B82F6" opacity=".3"/>`,
+      a(t, dur) {
+        const L = nivel(t, dur);
+        for (const id of ['agC', 'agF']) { const el = byId(id); el.setAttribute('y', f1(L)); el.setAttribute('height', f1(piso - L)); }
+        byId('agCs').setAttribute('d', ola(c0, c1, L, t, U * .005));
+        byId('barco').setAttribute('transform', `translate(${f1(bx)} ${f1(L + Math.sin(t * 2) * 2)})`);
+      },
+      sitio: acc => acc === 'nadar' ? {x: c0 + ancho * .17, y: (t, dur) => nivel(t, dur) + hf * .58, h: hf, nada: true}
+                                    : {x: (x0 + x1) / 2 - (acc === 'palanca' ? hf * .14 : 0), y: gy, h: hf}};
   },
-  oficina(r) {
-    const vx = CW * (.52 + r() * .12), vw = CW * .3, vy = CH * .16, vh = CH * .42, suelo = CH * .74;
-    let libros = '';
-    for (let k = 0; k < 3; k++) for (let x = CW * .1; x < CW * .38; x += 18 + r() * 22) {
-      const h = 50 + r() * 40, y = CH * (.3 + k * .14);
-      libros += `<rect x="${x}" y="${y - h}" width="${14 + r() * 10}" height="${h}" fill="${r() < .12 ? 'var(--ac)' : (r() < .5 ? '#2A2A2A' : '#1E1E1E')}" style="${r() < .12 ? 'fill:var(--ac)' : ''}"/>`;
+  tunel(r, e) {  // montaña en corte (rayos X): la tuneladora avanza y el peso de la roca presiona la bóveda
+    const gy = q(H * .72, H * .68), hf = q(H * .23, H * .14), th = hf * 1.5, tf = gy - U * .02, tt = tf - th;
+    const px = q(W * .56, W * .52), py = q(H * .24, H * .27), dig = e.accion === 'excavar';
+    const ridge = [];
+    for (let i = 0; i <= 60; i++) {
+      const x = X0 + (X1 - X0) * i / 60, d = (x - px) / q(W * .3, W * .45);
+      ridge.push([x, gy - (gy - py) * Math.exp(-d * d) * (1 + .05 * Math.sin(i * .9 + r() * .5))]);
     }
-    const lx = CW * (.25 + r() * .5);
-    return [
-      {z: 0, s: svg(`<rect width="${CW}" height="${CH}" fill="#111"/><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#2A2721"/>
-        <rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#gHaloM)" opacity=".5"/>
-        ${[1, 2].map(i => `<rect x="${vx + vw * i / 3 - 4}" y="${vy}" width="8" height="${vh}" fill="#141414"/>`).join('')}
-        <rect x="${vx}" y="${vy + vh * .5 - 4}" width="${vw}" height="8" fill="#141414"/>
-        <rect y="${suelo}" width="${CW}" height="${CH - suelo}" fill="#0C0C0C"/>`)},
-      {z: .3, s: svg(haz(vx + vw * .5, vw * .45, vx - CW * .05, vw * .9, vy, suelo + CH * .1, .14) +
-        `<rect x="${CW * .08}" y="${CH * .1}" width="${CW * .32}" height="${CH * .55}" fill="#161616"/>${libros}
-        ${[0, 1, 2].map(k => `<rect x="${CW * .08}" y="${CH * (.3 + k * .14)}" width="${CW * .32}" height="10" fill="#262626"/>`).join('')}`)},
-      {z: .85, s: svg(`<line x1="${lx}" y1="0" x2="${lx}" y2="${CH * .12}" stroke="#2A2A2A" stroke-width="4"/>
-        <polygon points="${lx - 60},${CH * .16} ${lx + 60},${CH * .16} ${lx + 30},${CH * .12} ${lx - 30},${CH * .12}" fill="#262626"/>
-        <ellipse cx="${lx}" cy="${CH * .16}" rx="54" ry="8" style="fill:var(--ac)"/>
-        ${haz(lx, 50, lx, CW * .16, CH * .16, CH * .8, .1)}
-        <rect x="${CW * .66}" y="${CH * .8}" width="${CW * .4}" height="${CH * .05}" fill="#0A0A0A"/><rect x="${CW * .66}" y="${CH * .8}" width="${CW * .4}" height="3" style="fill:var(--ac)" opacity=".5"/>`)},
-    ];
+    const nieve = ridge.filter(p => p[1] < py + (gy - py) * .15);
+    const lm = q(hf * 2.2, hf * 1.2), xa = q(W * .46, W * .5), xb = q(W * .72, W * .78), xf = (t, dur) => xa + (xb - xa) * tramo(t, 0, Math.max(2, dur));
+    const base = estratos(r, ridge, Y1, 6) + (nieve.length > 2 ? `<polygon points="${poli(nieve)}" fill="#F2F0EA" opacity=".85"/>` : '') +
+      `<polyline points="${poli(ridge)}" fill="none" stroke="#F2F0EA" stroke-opacity=".4" stroke-width="3" stroke-dasharray="14 10"/>`;
+    let esc = '';
+    for (let j = 0; j < 10; j++) esc += pt(U * .01, tt + th * (.15 + .7 * r()), -U * .05 * r(), th * .5, .7 + r() * .4, r(), U * (.005 + r() * .006), '#8A8275', .95);
+    const anim = `<defs><pattern id="pTun" x="0" y="${f1(tt)}" width="${f1(U * .07)}" height="${f1(th)}" patternUnits="userSpaceOnUse">
+        <path d="M${f1(U * .01)} 0Q${f1(U * .03)} ${f1(th / 2)} ${f1(U * .01)} ${f1(th)}" stroke="#2A2A2A" stroke-width="5" fill="none"/><circle cx="${f1(U * .04)}" cy="${f1(th * .12)}" r="${f1(U * .005)}" fill="#F5C400"/></pattern></defs>
+      <rect id="tun" x="${X0}" y="${f1(tt)}" height="${f1(th)}" fill="#0A0A0A"/><rect id="tunL" x="${X0}" y="${f1(tt)}" height="${f1(th)}" fill="url(#pTun)"/>
+      <line id="riel" x1="${X0}" y1="${f1(tf - 3)}" y2="${f1(tf - 3)}" stroke="#6B665E" stroke-width="4"/>
+      ${dig ? '' : `<g id="tbm"><g transform="translate(0 ${f1(tf)})">${tuneladora(lm, th)}</g></g>`}<g id="escombro">${esc}</g>
+      <g id="presion">${[-1, 0, 1].map((k, i) => flecha(k * U * .1 - hf * .6, tt - U * (.11 + .02 * Math.abs(k)), 90 - k * 16, U * .11, i)).join('')}${dig ? '' : flecha(U * .08, tt + th / 2, 0, U * .09, 3)}</g>`;
+    return {fondo: cielo(r, gy - H * .05), base, anim,
+      a(t, dur) {
+        const x = xf(t, dur);
+        for (const id of ['tun', 'tunL']) byId(id).setAttribute('width', f1(x - X0));
+        byId('riel').setAttribute('x2', f1(x));
+        for (const id of ['tbm', 'escombro', 'presion']) { const g = byId(id); if (g) g.setAttribute('transform', `translate(${f1(x)} 0)`); }
+        const d = byId('dientes'); if (d) d.setAttribute('transform', `translate(0 ${f1((t * th * .8) % (th / 8))})`);
+      },
+      sitio: acc => acc === 'excavar' ? {x: (t, dur) => xf(t, dur) - hf * .45, y: tf, h: hf}
+                  : acc === 'caminar' ? {x: q(W * .08, W * .06), y: tf, h: hf, avance: W * .05}
+                  : {x: Math.max(W * .08, xa - lm - hf * .45), y: tf, h: hf}};
   },
-  fabrica(r) {
-    const suelo = CH * .78;
-    let ventanas = '', cerchas = '';
-    for (let x = CW * .05; x < CW; x += CW * .16) ventanas += `<rect x="${x}" y="${CH * .06}" width="${CW * .09}" height="${CH * .14}" fill="#2B2822"/>`;
-    for (let x = 0; x < CW; x += CW * .08) cerchas += `<line x1="${x}" y1="${CH * .24}" x2="${x + CW * .08}" y2="${CH * .3}" stroke="#1F1F1F" stroke-width="6"/><line x1="${x}" y1="${CH * .3}" x2="${x + CW * .08}" y2="${CH * .24}" stroke="#1F1F1F" stroke-width="6"/>`;
-    let haces = '';
-    for (let x = CW * .05; x < CW; x += CW * .32) haces += haz(x + CW * .045, CW * .04, x + CW * .14, CW * .1, CH * .2, suelo, .09);
-    const tanques = [.16, .3].map((f, i) => `<rect x="${CW * f}" y="${CH * (.36 + i * .06)}" width="${CW * .1}" height="${suelo - CH * (.36 + i * .06)}" rx="30" fill="url(#gGrafito)"/>
-      <rect x="${CW * f + CW * .085}" y="${CH * (.38 + i * .06)}" width="6" height="${suelo - CH * (.4 + i * .06)}" style="fill:var(--ac)" opacity=".35"/>`).join('');
-    let cajas = '';
-    for (let x = -CW * .2; x < CW * 1.4; x += CW * .14) cajas += `<rect x="${x}" y="${CH * .82 - 70}" width="90" height="70" rx="6" fill="#2A2A2A"/><rect x="${x}" y="${CH * .82 - 45}" width="90" height="14" style="fill:var(--ac)"/>`;
-    return [
-      {z: 0, s: svg(`<rect width="${CW}" height="${CH}" fill="#101010"/>${ventanas}<rect y="${CH * .22}" width="${CW}" height="${CH * .1}" fill="#141414"/>${cerchas}
-        <rect y="${suelo}" width="${CW}" height="${CH - suelo}" fill="#0B0B0B"/>`)},
-      {z: .35, s: svg(haces + tanques + `<rect y="${CH * .5}" width="${CW}" height="16" fill="#252525"/><rect y="${CH * .5}" width="${CW}" height="3" fill="#F2F0EA" opacity=".25"/>`)},
-      {z: .55, s: svg(`<g data-rot="22,${CW * .72},${CH * .44}">${engranaje(CW * .72, CH * .44, CH * .2, 14, 'url(#gGrafito)')}</g>
-        <g data-rot="-36,${CW * .87},${CH * .3}">${engranaje(CW * .87, CH * .3, CH * .12, 10, '#262626')}</g>`)},
-      {z: .9, s: svg(`<g data-mov="140,${CW * .14}">${cajas}</g><rect x="0" y="${CH * .82}" width="${CW}" height="26" fill="#1A1A1A"/>
-        <rect x="0" y="${CH * .82}" width="${CW}" height="3" style="fill:var(--ac)" opacity=".6"/>`)},
-    ];
+  lecho(r, e) {  // fondo marino en corte: el cable de datos en el lecho, sus capas en la lupa y la presión del agua
+    const sy = q(H * .2, H * .2), by = q(H * .74, H * .76), hf = q(H * .28, H * .17);
+    const sup = linea(r, X0, X1, by, U * .015), yAt = x => sup[Math.round((x - X0) / (X1 - X0) * (sup.length - 1))][1];
+    const xb = q(W * .82, W * .84), cable = sup.map(([x, y]) => [x, y - U * .012 + U * .07 * cl((x - xb) / (U * .1))]);
+    const xl = q(W * .64, W * .62), yl = yAt(xl) - U * .012, lr = U * .11, ly = yl - U * .24;
+    let rayos = '';
+    for (let k = 0; k < 5; k++) { const x = W * (.05 + k * .24 + r() * .08); rayos += `<polygon points="${f1(x)},${f1(sy)} ${f1(x + U * .06)},${f1(sy)} ${f1(x + U * .2)},${f1(by)} ${f1(x - U * .02)},${f1(by)}" fill="#BFDBFE" opacity=".05"/>`; }
+    const anillos = [.95, .78, .62, .46, .3, .14].map((k, i) => `<circle cx="${f1(xl)}" cy="${f1(ly)}" r="${f1(lr * k)}" fill="${['#242424', '#F2F0EA', '#3A3A3A', '#F5C400', '#1A1A1A', '#E6E2D7'][i]}"/>`).join('');
+    const base = `<rect x="${X0}" y="${f1(sy)}" width="${f1(X1 - X0)}" height="${f1(by - sy + U * .05)}" fill="url(#gMar)"/>${rayos}` + estratos(r, sup, Y1, 5) +
+      `<path id="cable" d="${ruta(cable)}" fill="none" stroke="#0E0E0E" stroke-width="${f1(U * .024)}" stroke-linecap="round"/>
+       <path d="${ruta(cable)}" fill="none" stroke="#4A4845" stroke-width="${f1(U * .008)}"/>
+       <line x1="${f1(xl)}" y1="${f1(yl)}" x2="${f1(xl)}" y2="${f1(ly + lr)}" stroke="#F2F0EA" stroke-opacity=".6" stroke-width="3" stroke-dasharray="6 6"/>
+       <circle cx="${f1(xl)}" cy="${f1(ly)}" r="${f1(lr * 1.1)}" fill="#06142A" stroke="#F2F0EA" stroke-width="4"/>${anillos}`;
+    let anim = `<path id="sup" fill="none" stroke="#BFDBFE" stroke-width="4"/>`;
+    for (let j = 0; j < 22; j++) anim += pt(X0 + r() * (X1 - X0), sy + r() * (by - sy) * .6, U * .03, H * .3, 6 + r() * 3, r(), U * .004, '#DBEAFE', .5);
+    for (let j = 0; j < 7; j++) anim += `<circle id="dp${j}" r="${f1(U * .012)}" fill="${COLORES[e.color] || COLORES.amarillo}" stroke="#090909" stroke-width="2"/>`;
+    for (let j = 0; j < 6; j++) anim += `<circle id="fib${j}" cx="${f1(xl + lr * .07 * Math.cos(j * 1.047))}" cy="${f1(ly + lr * .07 * Math.sin(j * 1.047))}" r="${f1(lr * .035)}" fill="#F5C400"/>`;
+    anim += flecha(xl - lr * 1.65, ly, 0, U * .1, 0) + flecha(xl + lr * 1.65, ly, 180, U * .1, 1) + flecha(xl, ly - lr * 1.65, 90, U * .1, 2) + flecha(q(W * .42, W * .4), q(H * .44, H * .46), 90, U * .12, 3);
+    return {fondo: `<rect x="${X0}" y="${Y0}" width="${f1(X1 - X0)}" height="${f1(sy - Y0 + 4)}" fill="url(#gCielo)"/><circle cx="${f1(W * .7)}" cy="${f1(sy - U * .05)}" r="${f1(U * .3)}" fill="url(#gHalo)"/>`,
+      base, anim, frente: `<rect x="${X0}" y="${f1(sy)}" width="${f1(X1 - X0)}" height="${f1(by - sy)}" fill="#3B82F6" opacity=".1"/>`,
+      a(t) {
+        byId('sup').setAttribute('d', ola(X0, X1, sy, t, U * .008));
+        const c = byId('cable'), L = c.getTotalLength();
+        for (let j = 0; j < 7; j++) { const p = c.getPointAtLength(((t * .16 + j / 7) % 1) * L), d = byId('dp' + j); d.setAttribute('cx', f1(p.x)); d.setAttribute('cy', f1(p.y)); }
+        for (let j = 0; j < 6; j++) byId('fib' + j).setAttribute('opacity', (.3 + .7 * Math.abs(Math.sin(t * 4 + j))).toFixed(2));
+      },
+      sitio: acc => acc === 'nadar' ? {x: q(W * .3, W * .28), y: t => q(H * .52, H * .54) + Math.sin(t * 1.6) * U * .01, h: hf, nada: true}
+                                    : {x: q(W * .24, W * .22), y: yAt(q(W * .24, W * .22)), h: hf}};
   },
-  mapa(r, e = {}) {
-    let curvas = '', rejilla = '';
-    for (let x = 0; x < CW; x += 90) rejilla += `<line x1="${x}" y1="0" x2="${x}" y2="${CH}" stroke="#1B1B1B" stroke-width="2"/>`;
-    for (let y = 0; y < CH; y += 90) rejilla += `<line x1="0" y1="${y}" x2="${CW}" y2="${y}" stroke="#1B1B1B" stroke-width="2"/>`;
+  presa(r, e) {  // presa en corte: presión hidrostática creciente con la profundidad y agua por la tubería hasta la turbina
+    const top = q(H * .34, H * .36), gy = q(H * .8, H * .78), dl = q(W * .42, W * .36), dc = dl + U * .12, dr = q(W * .64, W * .68), wl = top + U * .04, hf = q(H * .27, H * .16);
+    const tx = dr - U * .07, ty = gy - U * .05, ex = dl, ey = gy - U * .15;
+    const muro = `${f1(dl)},${f1(top)} ${f1(dc)},${f1(top)} ${f1(dr)},${f1(gy + U * .02)} ${f1(dl)},${f1(gy + U * .02)}`;
+    const base = agua(X0, dl, wl, gy + 2) + estratos(r, linea(r, X0, X1, gy, 2), Y1, 5) + agua(dr, dr + q(W * .14, W * .1), gy - U * .02, gy + 2) +
+      `<polygon points="${muro}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/><polygon points="${muro}" fill="url(#pConc)"/>
+       <path d="M${f1(ex)} ${f1(ey)}L${f1(tx)} ${f1(ty)}" stroke="#2A2A2A" stroke-width="${f1(U * .045)}" stroke-linecap="round"/>
+       <path d="M${f1(ex)} ${f1(ey)}L${f1(tx)} ${f1(ty)}" stroke="#0E1C33" stroke-width="${f1(U * .03)}" stroke-linecap="round"/>
+       <circle cx="${f1(tx)}" cy="${f1(ty)}" r="${f1(U * .05)}" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>`;
+    let anim = `<path id="sup" fill="none" stroke="#BFDBFE" stroke-width="3"/><g data-rot="260,${f1(tx)},${f1(ty)}">${[0, 1, 2, 3, 4, 5].map(k =>
+      `<path d="M${f1(tx)} ${f1(ty)}q${f1(U * .03 * Math.cos(k * 1.047 + .5))} ${f1(U * .03 * Math.sin(k * 1.047 + .5))} ${f1(U * .04 * Math.cos(k * 1.047))} ${f1(U * .04 * Math.sin(k * 1.047))}" stroke="#E6E2D7" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
+    for (let j = 0; j < 9; j++) anim += pt(ex, ey, tx - ex, ty - ey, 1.1, j / 9, U * .007, '#BFDBFE', .9);
+    for (let j = 0; j < 8; j++) anim += pt(tx + U * .04, ty + U * .02, q(W * .14, W * .1), U * .01, 1.4, j / 8, U * .006, '#DBEAFE', .8);
+    for (let k = 0; k < 4; k++) { const y = wl + (gy - wl) * (.18 + .24 * k), len = U * (.05 + .045 * k); anim += flecha(dl - len / 2 - U * .015, y, 0, len, k); }
+    return {fondo: cielo(r, top + H * .05), base, anim,
+      a(t) { byId('sup').setAttribute('d', ola(X0, dl, wl, t, U * .006)); },
+      sitio: acc => acc === 'palanca' ? {x: dl + U * .015, y: top, h: hf * .85} : {x: q(W * .87, W * .87), y: gy, h: hf, flip: true}};
+  },
+  tuberia(r, e) {  // máquina por dentro: la bomba impulsa el fluido por la tubería abierta en corte
+    const fy = q(H * .82, H * .8), py = q(H * .38, H * .42), pr = U * .085, hf = q(H * .29, H * .17), xp = q(W * .36, W * .34), xg = q(W * .56, W * .58);
+    const col = COLORES[e.color] || COLORES.amarillo, gy0 = py - pr - U * .15;
+    let bridas = '';
+    for (let x = W * .1; x < X1; x += W * .22) bridas += `<rect x="${f1(x - U * .012)}" y="${f1(py - pr - U * .03)}" width="${f1(U * .024)}" height="${f1(2 * pr + U * .06)}" fill="#3A3A3A" stroke="#090909" stroke-width="3"/>`;
+    const base = `<rect x="${X0}" y="${f1(fy)}" width="${f1(X1 - X0)}" height="${f1(Y1 - fy)}" fill="#0D0D0D"/><rect x="${X0}" y="${f1(fy)}" width="${f1(X1 - X0)}" height="${f1(U * .014)}" fill="url(#pRayas)"/>
+      <rect x="${f1(xp - U * .03)}" y="${f1(py)}" width="${f1(U * .06)}" height="${f1(fy - py)}" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>
+      <rect x="${X0}" y="${f1(py - pr)}" width="${f1(X1 - X0)}" height="${f1(2 * pr)}" fill="#0B1220"/>
+      <rect x="${X0}" y="${f1(py - pr - U * .022)}" width="${f1(X1 - X0)}" height="${f1(U * .022)}" fill="url(#gTubo)"/><rect x="${X0}" y="${f1(py + pr)}" width="${f1(X1 - X0)}" height="${f1(U * .022)}" fill="url(#gTubo)"/>
+      ${bridas}<circle cx="${f1(xp)}" cy="${f1(py)}" r="${f1(pr * 1.9)}" fill="url(#gTubo)" stroke="#090909" stroke-width="4"/><circle cx="${f1(xp)}" cy="${f1(py)}" r="${f1(pr * 1.55)}" fill="#0B1220"/>
+      <rect x="${f1(xg - U * .008)}" y="${f1(gy0)}" width="${f1(U * .016)}" height="${f1(py - pr - gy0)}" fill="#3A3A3A"/>
+      <circle cx="${f1(xg)}" cy="${f1(gy0)}" r="${f1(U * .055)}" fill="#E6E2D7" stroke="#2A2A2A" stroke-width="7"/>
+      <path d="M${f1(xg - U * .035)} ${f1(gy0)}A${f1(U * .035)} ${f1(U * .035)} 0 0 1 ${f1(xg + U * .035)} ${f1(gy0)}" fill="none" stroke="#EF4444" stroke-width="5" stroke-dasharray="${f1(U * .02)} 200" stroke-dashoffset="${f1(-U * .09)}"/>`;
+    let anim = `<g data-rot="320,${f1(xp)},${f1(py)}">${[0, 1, 2, 3, 4, 5].map(k => `<path d="M${f1(xp)} ${f1(py)}q${f1(pr * .8 * Math.cos(k * 1.047 + .6))} ${f1(pr * .8 * Math.sin(k * 1.047 + .6))} ${f1(pr * 1.35 * Math.cos(k * 1.047))} ${f1(pr * 1.35 * Math.sin(k * 1.047))}" stroke="#E6E2D7" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')}
+      <circle cx="${f1(xp)}" cy="${f1(py)}" r="${f1(pr * .22)}" fill="#F5C400" stroke="#090909" stroke-width="3"/></g>
+      <line id="aguja" x1="${f1(xg)}" y1="${f1(gy0)}" x2="${f1(xg)}" y2="${f1(gy0 - U * .042)}" stroke="#090909" stroke-width="5" stroke-linecap="round"/>`;
+    for (let j = 0; j < 30; j++) anim += pt(X0, py + (r() - .5) * pr * 1.4, X1 - X0, 0, 2.2, j / 30 + r() * .03, U * .009, col, .95);
+    anim += flecha(q(W * .56, W * .58), py, 0, U * .11, 0) + flecha(q(W * .84, W * .86), py, 0, U * .11, 1);
+    return {fondo: `<rect x="${X0}" y="${Y0}" width="${f1(X1 - X0)}" height="${f1(Y1 - Y0)}" fill="#141414"/><rect x="${X0}" y="${Y0}" width="${f1(X1 - X0)}" height="${f1(fy - Y0)}" fill="url(#pPanel)"/>
+        <ellipse cx="${f1(W * .5)}" cy="${f1(H * .15)}" rx="${f1(W * .55)}" ry="${f1(H * .4)}" fill="url(#gHaloM)" opacity=".3"/>`, base, anim,
+      a(t) { byId('aguja').setAttribute('transform', `rotate(${f1(-70 + 130 * io(tramo(t, 0, 1.4)) + 3 * Math.sin(t * 9))} ${f1(xg)} ${f1(gy0)})`); },
+      sitio: acc => acc === 'palanca' ? {x: q(W * .8, W * .78), y: fy, h: hf, flip: true} : {x: q(W * .14, W * .16), y: fy, h: hf}};
+  },
+  terreno(r, e) {  // superficie y subsuelo en corte: raíces, roca, acuífero en movimiento y un pozo excavado
+    const gy = q(H * .56, H * .54), hf = q(H * .29, H * .17), xs = q(W * .64, W * .66), sw = U * .12, sd = q(H * .3, H * .24), ya = gy + q(H * .22, H * .19);
+    const sup = linea(r, X0, X1, gy, U * .008);
+    let sobre = '', raices = '';
     for (let k = 0; k < 4; k++) {
-      const cx = CW * (.15 + r() * .7), cy = CH * (.15 + r() * .7), f = [r() * 6, r() * 6], n = 7 + (r() * 6 | 0);
-      for (let i = 1; i <= n; i++) {
-        let d = '';
-        for (let a = 0; a <= 64; a++) {
-          const t = a / 64 * Math.PI * 2, rr = i * CH * .045 * (1 + .18 * Math.sin(3 * t + f[0] + i * .2) + .1 * Math.sin(5 * t + f[1]));
-          d += (a ? 'L' : 'M') + (cx + rr * Math.cos(t) * 1.3).toFixed(1) + ' ' + (cy + rr * Math.sin(t)).toFixed(1);
-        }
-        curvas += `<path d="${d}Z" fill="none" stroke="${i % 4 ? '#34322D' : '#5C5850'}" stroke-width="${i % 4 ? 1.6 : 2.6}"/>`;
-      }
+      const x = W * (.08 + k * .16 + r() * .05), h = U * (.12 + r() * .1);
+      if (Math.abs(x - xs) < sw || Math.abs(x - q(W * .36, W * .3)) < U * .1) continue;
+      sobre += `<rect x="${f1(x - U * .008)}" y="${f1(gy - h)}" width="${f1(U * .016)}" height="${f1(h)}" fill="#1E1B16"/><circle cx="${f1(x)}" cy="${f1(gy - h)}" r="${f1(h * .42)}" fill="#25221C" stroke="#3A342B" stroke-width="3"/>`;
+      raices += `<path d="M${f1(x)} ${f1(gy)}q${f1(-U * .03)} ${f1(U * .05)} ${f1(-U * .06)} ${f1(U * .09)}M${f1(x)} ${f1(gy)}q${f1(U * .02)} ${f1(U * .06)} ${f1(U * .05)} ${f1(U * .1)}" stroke="#3A342B" stroke-width="4" fill="none"/>`;
     }
-    const pts = [[CW * .12, CH * (.3 + r() * .4)], [CW * .38, CH * (.2 + r() * .6)], [CW * .62, CH * (.2 + r() * .6)], [CW * .86, CH * (.3 + r() * .4)]];
-    const ruta = `M${pts[0]} C${pts[1][0]},${pts[0][1]} ${pts[1][0]},${pts[1][1]} ${pts[1]} S${pts[2][0] - CW * .1},${pts[2][1]} ${pts[2]} S${pts[3][0] - CW * .08},${pts[3][1]} ${pts[3]}`;
-    const fin = pts[3], nod = e.nodos || [];
-    const lab = (P, t) => t ? `<text x="${P[0]}" y="${P[1] - 84}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="56" fill="#F2F0EA" paint-order="stroke" stroke="#090909" stroke-width="10">${xml(t)}</text>` : '';
-    const marcas = pts.slice(1, 3).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="#F2F0EA" opacity=".7"/>`).join('') +
-      (nod.length > 1 ? `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="44" fill="none" stroke="#F2F0EA" stroke-width="3" data-pulse="1"/>` + lab(pts[0], nod[0]) : '') +
-      lab(fin, nod[nod.length - 1]);
-    return [
-      {z: .5, mapa: true, s: svg(`<rect width="${CW}" height="${CH}" fill="#0E0E0D"/>${rejilla}${curvas}
-        <path d="${ruta}" fill="none" stroke="#000" stroke-width="16" opacity=".5"/>
-        <path d="${ruta}" fill="none" style="stroke:var(--ac)" stroke-width="7" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" data-draw="1"/>
-        <circle cx="${fin[0]}" cy="${fin[1]}" r="60" fill="none" style="stroke:var(--ac)" stroke-width="4" data-pulse="1"/>
-        <circle cx="${fin[0]}" cy="${fin[1]}" r="16" style="fill:var(--ac)"/><circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="12" fill="#F2F0EA"/>${marcas}
-        <text x="${CW * .06}" y="${CH * .1}" font-family="JetBrains Mono" font-size="26" fill="#F2F0EA" opacity=".35">ESCALA 1:250 000  ·  EQUIDISTANCIA 20 M</text>`)},
-    ];
-  },
-  oceano(r) {
-    const hy = CH * .46, sx = CW * (.25 + r() * .5);
-    const ola = (y, a, per, col, op) => {
-      let d = `M${-per} ${CH}`;
-      for (let x = -per; x <= CW + per * 2; x += per / 8) d += ` L${x.toFixed(0)} ${(y + a * Math.sin(x / per * Math.PI * 2)).toFixed(1)}`;
-      return `<path d="${d} L${CW + per * 2} ${CH}Z" fill="${col}" opacity="${op}"/>`;
-    };
-    let brillos = '';
-    for (let i = 0; i < 70; i++) { const y = hy + 10 + r() * CH * .25, w = 20 + r() * 80; brillos += `<rect x="${sx - w / 2 + (r() - .5) * (y - hy) * 1.2}" y="${y}" width="${w}" height="3" fill="#F2F0EA" opacity="${.08 + r() * .25}"/>`; }
-    return [
-      {z: 0, s: svg(`<linearGradient id="cieloM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#090909"/><stop offset="1" stop-color="#211E19"/></linearGradient>
-        <rect width="${CW}" height="${hy}" fill="url(#cieloM)"/><rect y="${hy}" width="${CW}" height="${CH - hy}" fill="#0F0F0F"/>
-        <ellipse cx="${sx}" cy="${hy}" rx="${CW * .4}" ry="${CH * .25}" fill="url(#gHalo)"/><circle cx="${sx}" cy="${hy - CH * .07}" r="${CH * .045}" fill="#F2F0EA"/>
-        <rect x="${sx + CW * .12}" y="${hy - 26}" width="150" height="20" fill="#151515"/><rect x="${sx + CW * .14}" y="${hy - 44}" width="90" height="18" fill="#151515"/>${brillos}`)},
-      {z: .4, s: svg(`<g data-mov="-30,${CH * .5}">${ola(hy + CH * .12, 10, CH * .5, '#141414', 1)}</g>`)},
-      {z: .7, s: svg(`<g data-mov="45,${CH * .7}">${ola(hy + CH * .26, 18, CH * .7, '#0E0E0E', 1)}</g>`)},
-      {z: 1, s: svg(`<g data-mov="-70,${CH}">${ola(hy + CH * .42, 26, CH, '#090909', 1)}</g>`)},
-    ];
-  },
-  archivo(r) {
-    const vx = CW * .5, vy = CH * .44;
-    let est = '';
-    for (const lado of [-1, 1]) {
-      for (let k = 0; k < 9; k++) {
-        const z0 = Math.pow(.78, k), z1 = Math.pow(.78, k + 1);
-        const xa = vx + lado * CW * .5 * z0, xb = vx + lado * CW * .5 * z1;
-        for (let s = 0; s < 5; s++) {
-          const ya0 = vy + (CH * (-.55 + s * .26)) * z0, yb0 = vy + (CH * (-.55 + s * .26)) * z1;
-          const ya1 = vy + (CH * (-.55 + (s + 1) * .26)) * z0, yb1 = vy + (CH * (-.55 + (s + 1) * .26)) * z1;
-          const tono = 22 + (r() * 10 | 0) - k;
-          est += `<polygon points="${xa},${ya0} ${xb},${yb0} ${xb},${yb1} ${xa},${ya1}" fill="rgb(${tono},${tono},${tono - 1})" stroke="#0C0C0C" stroke-width="${3 * z0}"/>`;
-          if (r() < .1) est += `<polygon points="${xa},${(ya0 + ya1) / 2} ${xb},${(yb0 + yb1) / 2} ${xb},${(yb0 + yb1) / 2 + 10 * z1} ${xa},${(ya0 + ya1) / 2 + 10 * z0}" style="fill:var(--ac)" opacity=".8"/>`;
-        }
-      }
+    for (let k = 0; k < 3; k++) {
+      const x = W * (.8 + k * .07), h = U * (.1 + r() * .14);
+      sobre += `<rect x="${f1(x)}" y="${f1(gy - h)}" width="${f1(U * .06)}" height="${f1(h)}" fill="#1F1D19" stroke="#2E2A23" stroke-width="2"/>` +
+        [0, 1, 2].map(i => `<rect x="${f1(x + U * .012)}" y="${f1(gy - h + U * (.015 + i * .03))}" width="${f1(U * .012)}" height="${f1(U * .012)}" fill="#F5C400" opacity="${r() < .6 ? .8 : .15}"/>`).join('');
     }
-    let luces = '';
-    for (let k = 0; k < 7; k++) { const z = Math.pow(.74, k); luces += `<ellipse cx="${vx}" cy="${vy - CH * .5 * z}" rx="${90 * z}" ry="${10 * z}" fill="#F2F0EA" opacity="${.9 - k * .1}"/>${haz(vx, 60 * z, vx, 260 * z, vy - CH * .5 * z, vy + CH * .5 * z, .05)}`; }
-    return [
-      {z: 0, s: svg(`<rect width="${CW}" height="${CH}" fill="#0B0B0B"/><polygon points="0,${CH} ${CW},${CH} ${vx + 40},${vy + 20} ${vx - 40},${vy + 20}" fill="#141412"/>
-        <rect x="${vx - 50}" y="${vy - 60}" width="100" height="80" fill="#2A2620"/><ellipse cx="${vx}" cy="${vy - 20}" rx="220" ry="160" fill="url(#gHalo)"/>`)},
-      {z: .5, s: svg(est + luces)},
-      {z: 1, s: svg(`<rect x="0" y="0" width="${CW * .07}" height="${CH}" fill="#070707"/><rect x="${CW * .93}" y="0" width="${CW * .07}" height="${CH}" fill="#070707"/>
-        <rect x="0" y="0" width="${CW}" height="${CH * .06}" fill="#070707"/>`)},
-    ];
+    let esc = '';
+    for (let y = gy + U * .03; y < gy + sd; y += U * .03) esc += `<line x1="${f1(xs - sw * .3)}" x2="${f1(xs + sw * .3)}" y1="${f1(y)}" y2="${f1(y)}" stroke="#6B665E" stroke-width="3"/>`;
+    const base = estratos(r, sup, Y1, 6) + raices + `<rect x="${X0}" y="${f1(ya)}" width="${f1(X1 - X0)}" height="${f1(U * .04)}" fill="#3B82F6" opacity=".3"/>` +
+      `<rect x="${f1(xs - sw / 2)}" y="${f1(gy - 2)}" width="${f1(sw)}" height="${f1(sd)}" fill="#0B0B0B" stroke="#4A4640" stroke-width="4"/>
+       <line x1="${f1(xs - sw * .3)}" x2="${f1(xs - sw * .3)}" y1="${f1(gy)}" y2="${f1(gy + sd)}" stroke="#6B665E" stroke-width="4"/><line x1="${f1(xs + sw * .3)}" x2="${f1(xs + sw * .3)}" y1="${f1(gy)}" y2="${f1(gy + sd)}" stroke="#6B665E" stroke-width="4"/>${esc}${sobre}`;
+    let anim = '';
+    for (let j = 0; j < 18; j++) anim += pt(X0, ya + U * .01 + r() * U * .02, X1 - X0, 0, 7, j / 18 + r() * .04, U * .006, '#BFDBFE', .8);
+    anim += flecha(xs, gy + sd * .5, 90, U * .12, 0) + flecha(q(W * .4, W * .36), ya + U * .02, 0, U * .09, 1);
+    return {fondo: cielo(r, gy), base, anim, a() {},
+      sitio: acc => acc === 'caminar' ? {x: q(W * .1, W * .08), y: gy, h: hf, avance: W * .05}
+                  : acc === 'excavar' ? {x: xs - sw / 2 - hf * .32, y: gy, h: hf}
+                  : {x: q(W * .36, W * .3), y: gy, h: hf}};
+  },
+  gravedad(r, e) {  // acantilado en corte: la roca cae en parábola y la flecha de la gravedad crece con la velocidad
+    const ct = q(H * .4, H * .42), xe = q(W * .4, W * .48), gy = q(H * .84, H * .84), hf = q(H * .25, H * .15), rr = U * .045;
+    const cara = Array.from({length: 13}, (_, i) => [xe + U * .04 * i / 12 + (i && i < 12 ? (r() - .5) * U * .03 : 0), ct + (gy - ct) * i / 12]);
+    const acant = [[X0, ct], ...cara, [X0, gy]];
+    const x0 = xe - rr * 1.2, dx = q(W * .2, W * .26);
+    const tray = Array.from({length: 21}, (_, i) => [x0 + dx * i / 20, ct - rr + (gy - ct) * (i / 20) ** 2]);
+    const roca = Array.from({length: 9}, (_, i) => { const a = i / 9 * Math.PI * 2, k = rr * (.85 + r() * .3); return [k * Math.cos(a), k * Math.sin(a)]; });
+    const base = estratos(r, linea(r, X0, X1, gy, 2), Y1, 4) +
+      `<clipPath id="cAc"><polygon points="${poli(acant)}"/></clipPath><g clip-path="url(#cAc)">${estratos(r, linea(r, X0, xe + U * .05, ct, 2), gy, 5)}</g>
+       <polyline points="${poli(cara)}" fill="none" stroke="#F2F0EA" stroke-opacity=".35" stroke-width="3"/>
+       <path d="${ruta(tray)}" fill="none" stroke="#F2F0EA" stroke-opacity=".35" stroke-width="3" stroke-dasharray="8 10"/>`;
+    const anim = `${[0, 1, 2].map(j => `<ellipse id="nube${j}" cx="${f1(x0 + dx + (j - 1) * rr * 1.4)}" cy="${f1(gy - rr * .3)}" rx="${f1(rr * 1.1)}" ry="${f1(rr * .5)}" fill="#8A8275" opacity="0"/>`).join('')}
+      <g id="gfl"><path d="M0 ${f1(-U * .012)}L${f1(U * .06)} ${f1(-U * .012)}L${f1(U * .06)} ${f1(-U * .03)}L${f1(U * .1)} 0L${f1(U * .06)} ${f1(U * .03)}L${f1(U * .06)} ${f1(U * .012)}L0 ${f1(U * .012)}Z" fill="#F5C400" stroke="#090909" stroke-width="4" stroke-linejoin="round"/></g>
+      <g id="roca"><polygon points="${poli(roca)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/><polygon points="${poli(roca)}" fill="url(#pConc)"/></g>`;
+    return {fondo: cielo(r, ct + H * .08), base, anim,
+      a(t, dur) {
+        const t0 = .3, t1 = Math.max(1.3, dur * .8), p = tramo(t, t0, t1), x = x0 + dx * p, y = ct - rr + (gy - ct) * p * p;
+        byId('roca').setAttribute('transform', `translate(${f1(x + (t < t0 ? Math.sin(t * 40) * 2 : 0))} ${f1(y)}) rotate(${f1(p * 240)})`);
+        byId('gfl').setAttribute('transform', `translate(${f1(x)} ${f1(y + rr * 1.1)}) rotate(90) scale(${(.5 + 1.3 * p).toFixed(3)} 1)`);
+        byId('gfl').setAttribute('opacity', p > 0 && p < 1 ? 1 : 0);
+        for (let j = 0; j < 3; j++) { const n = byId('nube' + j), k = tramo(t, t1, t1 + .7); n.setAttribute('opacity', (k > 0 ? .7 * (1 - k) : 0).toFixed(2)); n.setAttribute('transform', `translate(${f1((j - 1) * k * rr)} 0)`); }
+      },
+      sitio: () => ({x: q(W * .18, W * .2), y: ct, h: hf})};
   },
 };
 
-// ------------------------------------------------------------------ objetos protagonistas (caja 600x600)
-const OBJ = {
-  barco: () => `<g data-bob="1"><path d="M40 360 L560 360 L520 450 L90 450Z" fill="url(#gGrafito)" filter="url(#vol)"/>
-    ${[0, 1, 2, 3, 4, 5, 6].map(i => [0, 1, 2].map(j => `<rect x="${110 + i * 52}" y="${300 - j * 42}" width="48" height="38" fill="${(i * 3 + j) % 5 ? (j % 2 ? '#E6E2D7' : '#3A3A3A') : 'var(--ac)'}" style="${(i * 3 + j) % 5 ? '' : 'fill:var(--ac)'}"/>`).join('')).join('')}
-    <rect x="470" y="210" width="60" height="150" fill="url(#gMarfil)" filter="url(#vol)"/><rect x="478" y="225" width="44" height="10" fill="#242424"/></g>
-    <path d="M0 455 Q150 440 300 455 T600 455 L600 600 L0 600Z" fill="#0C0C0C" opacity=".9"/>`,
-  presa: () => `<path d="M60 120 L540 120 L500 470 L100 470Z" fill="url(#gMarfil)" filter="url(#vol)"/>
-    ${[0, 1, 2, 3].map(i => `<rect x="${170 + i * 75}" y="140" width="28" height="320" fill="#C9C3B5"/>`).join('')}
-    <rect x="60" y="100" width="480" height="24" fill="#2A2A2A"/><rect x="60" y="100" width="480" height="5" style="fill:var(--ac)"/>
-    <g data-flujo="1">${[0, 1, 2].map(i => `<rect x="${215 + i * 75}" y="470" width="18" height="110" fill="#F2F0EA" opacity=".55"/>`).join('')}</g>
-    <rect x="0" y="560" width="600" height="40" fill="#101010"/>`,
-  cable: () => `${[260, 220, 175, 130, 90, 50].map((rr, i) => `<circle cx="300" cy="300" r="${rr}" fill="${['#242424', '#F2F0EA', '#3A3A3A', 'var(--ac)', '#1A1A1A', '#E6E2D7'][i]}" style="${i == 3 ? 'fill:var(--ac)' : ''}" ${i == 0 ? 'filter="url(#vol)"' : ''}/>`).join('')}
-    ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${300 + 24 * Math.cos(i * .785)}" cy="${300 + 24 * Math.sin(i * .785)}" r="9" fill="#F2F0EA" data-pulse="1"/>`).join('')}`,
-  engranaje: () => `<g data-rot="30,300,300" filter="url(#vol)">${engranaje(300, 300, 250, 16, 'url(#gMarfil)')}</g><circle cx="300" cy="300" r="40" style="fill:var(--ac)"/>`,
-  contenedor: () => `<g data-caida="1" filter="url(#vol)"><polygon points="80,200 470,200 540,150 150,150" fill="#3A3A3A"/>
-    <polygon points="470,200 540,150 540,410 470,460" fill="#1C1C1C"/><rect x="80" y="200" width="390" height="260" fill="url(#gGrafito)"/>
-    ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<rect x="${100 + i * 46}" y="215" width="10" height="230" fill="#262626"/>`).join('')}
-    <rect x="80" y="300" width="390" height="34" style="fill:var(--ac)"/></g><ellipse cx="320" cy="490" rx="260" ry="22" fill="#000" opacity=".6" filter="url(#bm)"/>`,
-  torre: () => `<polygon points="300,40 420,560 180,560" fill="none" stroke="#E6E2D7" stroke-width="16" filter="url(#vol)"/>
-    ${[0, 1, 2, 3, 4].map(i => `<line x1="${300 - 24 * (i + 1)}" y1="${140 + i * 100}" x2="${300 + 24 * (i + 1)}" y2="${140 + i * 100}" stroke="#BDB7AA" stroke-width="10"/>`).join('')}
-    <circle cx="300" cy="40" r="20" style="fill:var(--ac)" data-blink="1"/><circle cx="300" cy="40" r="90" fill="url(#gHalo)" data-blink="1"/>`,
-  globo: () => `<circle cx="300" cy="300" r="250" fill="url(#gGrafito)" filter="url(#vol)"/><g data-meridianos="1"></g>
-    ${[-2, -1, 0, 1, 2].map(i => `<ellipse cx="300" cy="${300 + i * 90}" rx="${Math.sqrt(250 * 250 - (i * 90) ** 2)}" ry="${18 - Math.abs(i) * 3}" fill="none" stroke="#F2F0EA" stroke-width="2" opacity=".35"/>`).join('')}
-    <circle cx="300" cy="300" r="250" fill="none" style="stroke:var(--ac)" stroke-width="5" opacity=".7"/>`,
+// ------------------------------------------------------------------ Observador Marfil articulado (SVG)
+// Ángulos en grados; 0 = segmento hacia abajo; en las extremidades, negativo = hacia delante (+x).
+const BASE = {tor: 0, cab: 0, bI: 8, aI: -10, bD: -6, aD: -14, mI: 5, rI: 3, mD: -5, rD: 3};
+const ACC = {
+  observar: t => ({tor: -3, cab: 6 + 3 * Math.sin(t * 1.1), bD: -35, aD: -115, bI: 18, aI: -70}),
+  senalar: t => ({tor: -5, cab: -4, bD: -92 + 3 * Math.sin(t * 2), aD: -4, bI: 12, aI: -20, mD: -8}),
+  palanca: t => { const s = Math.sin(t * 2.4); return {tor: 6 + 8 * s, bD: -58 + 22 * s, aD: -38, bI: -52 + 22 * s, aI: -40, mI: 14, rI: 6, mD: -20, rD: 10}; },
+  nadar: t => { const s = Math.sin(t * 3.2), k = Math.sin(t * 5.5); return {tor: 8 + 3 * s, cab: -6, bD: -75 + 45 * s, aD: -25, bI: -75 - 45 * s, aI: -25, mD: -18 + 18 * k, rD: 28, mI: -6 - 18 * k, rI: 28}; },
+  caminar: t => { const p = t * 5.2, s = Math.sin(p); return {tor: 4, bD: 22 * s, aD: -18, bI: -22 * s, aI: -18, mD: -24 * s, rD: 6 + 22 * Math.max(0, Math.sin(p - 1.2)), mI: 24 * s, rI: 6 + 22 * Math.max(0, Math.sin(p + 1.94)), dy: -4 * Math.abs(Math.cos(p))}; },
+  excavar: t => { const u = (t * 1.4) % 1, e = u < .55 ? io(u / .55) : 1 - oc((u - .55) / .45); return {tor: 8 + 20 * (1 - e), bD: -40 - 130 * e, aD: -20, bI: -35 - 125 * e, aI: -25, mI: 10, rI: 8, mD: -22, rD: 12}; },
+  sorpresa: t => { const e = oc(tramo(t, 0, .35)); return {tor: -12 * e, cab: -12 * e, bD: -150 * e, aD: 25 * e, bI: -140 * e, aI: 25 * e, mD: -10 * e, dy: -24 * Math.sin(Math.PI * tramo(t, 0, .4))}; },
+  preocupado: t => ({tor: 4 + 2 * Math.sin(t * 2.6), cab: 8 * Math.sin(t * 2.6), bD: -150, aD: -100, bI: -145, aI: -105}),
+  celebrar: t => ({tor: -2, cab: -8, bD: -155 + 8 * Math.sin(t * 6), aD: -10, bI: -150 - 8 * Math.sin(t * 6), aI: -10, dy: -26 * Math.abs(Math.sin(t * 4.5))}),
 };
+function pose(acc, t) {
+  const A = (ACC[acc] || ACC.observar)(t), e = acc === 'sorpresa' ? 1 : oc(tramo(t, 0, .3)), p = {};
+  for (const k in BASE) p[k] = BASE[k] + ((A[k] ?? BASE[k]) - BASE[k]) * e;
+  p.tor += 1.2 * Math.sin(t * 2.2);  // respiración
+  p.dy = A.dy || 0;
+  return p;
+}
+const rad = a => a * Math.PI / 180, vec = (a, L) => [-L * Math.sin(rad(a)), L * Math.cos(rad(a))];
+function manoD(p) {  // mano delantera en coordenadas del cuerpo (pies en 0,0): para que la palanca siga la mano
+  const s = vec(p.tor, -100), u = vec(p.tor + p.bD, 62), f = vec(p.tor + p.bD + p.aD, 60);
+  return [s[0] + u[0] + f[0], -138 + s[1] + u[1] + f[1]];
+}
+function cuerpo(p, acc) {
+  const fF = 'url(#gMarfil)', fB = 'url(#gMarfilB)';
+  const seg = (L, w, f) => `<rect x="${-w / 2}" y="${f1(-w * .3)}" width="${w}" height="${f1(L + w * .6)}" rx="${w / 2}" fill="${f}"/>`;
+  const brazo = (b, a, f, extra = '') => `<g transform="rotate(${f1(b)})">${seg(62, 24, f)}<g transform="translate(0 62) rotate(${f1(a)})">${seg(56, 21, f)}<circle cy="60" r="13" fill="${f}"/>${extra}</g></g>`;
+  const pierna = (m, k, f) => `<g transform="rotate(${f1(m)})">${seg(70, 30, f)}<g transform="translate(0 70) rotate(${f1(k)})">${seg(64, 26, f)}<path d="M-13 58Q-15 70 -2 70L30 70Q36 62 20 54Z" fill="${f}"/></g></g>`;
+  const pico = `<g transform="translate(0 60) rotate(-90)"><rect x="-5" y="-20" width="10" height="110" rx="4" fill="#3A3A3A"/><path d="M-46 84Q0 70 50 90L46 98Q0 82 -48 94Z" fill="#BDB7AA" stroke="#090909" stroke-width="3"/></g>`;
+  const torso = `<path d="M-21 6Q-27 -48 -31 -90Q-30 -110 0 -112Q30 -110 31 -90Q27 -48 21 6Q0 14 -21 6Z" fill="${fF}"/><rect x="-8" y="-124" width="16" height="18" rx="6" fill="${fF}"/>
+    <g transform="translate(0 -156) rotate(${f1(p.cab)})"><ellipse rx="30" ry="35" fill="${fF}"/><path d="M6 -8Q24 -6 27 8" stroke="#A39D90" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
+  let palanca = '';
+  if (acc === 'palanca') {
+    const m = manoD(p);
+    palanca = `<rect x="92" y="-72" width="58" height="72" rx="6" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/><rect x="92" y="-42" width="58" height="9" fill="#F5C400"/>
+      <line x1="121" y1="-72" x2="${f1(m[0])}" y2="${f1(m[1])}" stroke="#2A2A2A" stroke-width="10" stroke-linecap="round"/><circle cx="${f1(m[0])}" cy="${f1(m[1])}" r="13" fill="#F5C400" stroke="#090909" stroke-width="3"/>`;
+  }
+  return `<g transform="translate(0 -138)"><g transform="rotate(${f1(p.tor)})"><g transform="translate(0 -100)">${brazo(p.bI, p.aI, fB)}</g></g>${pierna(p.mI, p.rI, fB)}</g>
+    ${palanca}<g transform="translate(0 -138)"><g transform="rotate(${f1(p.tor)})">${torso}</g>${pierna(p.mD, p.rD, fF)}
+    <g transform="rotate(${f1(p.tor)})"><g transform="translate(0 -100)">${brazo(p.bD, p.aD, fF, acc === 'excavar' ? pico : '')}</g></g></g>`;
+}
 
-// ------------------------------------------------------------------ ilustraciones 2D explicativas (coordenadas de pantalla W x H)
-// Cada una devuelve {s: svg, a(t, dur)}: a() anima la acción de la frase en el instante t (determinista).
-const xml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const fmt = v => v.toLocaleString('es-ES', {maximumFractionDigits: Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0});
-const conUnidad = (v, u) => fmt(v) + (u ? ' ' + u : '');
-const tramo = (t, a, b) => cl((t - a) / Math.max(.01, b - a));
-const byId = s => document.getElementById(s);
-const rotulo = (x, y, t, tam, extra = '', ancla = 'middle') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${ancla}" font-family="Inter" font-weight="800" font-size="${tam}" fill="#F2F0EA" paint-order="stroke" stroke="#090909" stroke-width="8" ${extra}>${xml(t)}</text>`;
-
-ESC.plano = r => {  // fondo técnico limpio para los diagramas: rejilla con desfase propio en cada escena
-  const p = 40 + (r() * 3 | 0) * 10, ox = r() * p, oy = r() * p;
-  let fina = '', gruesa = '';
-  for (let x = ox, i = 0; x < CW; x += p, i++) (i % 5 ? fina += `M${x.toFixed(0)} 0V${CH}` : gruesa += `M${x.toFixed(0)} 0V${CH}`);
-  for (let y = oy, i = 0; y < CH; y += p, i++) (i % 5 ? fina += `M0 ${y.toFixed(0)}H${CW}` : gruesa += `M0 ${y.toFixed(0)}H${CW}`);
-  const cruces = [[.12, .14], [.88, .14], [.12, .86], [.88, .86]].map(([a, b]) => `<path d="M${CW * a - 18} ${CH * b}h36M${CW * a} ${CH * b - 18}v36" stroke="#F2F0EA" stroke-opacity=".25" stroke-width="2"/>`).join('');
-  return [{z: .1, s: svg(`<rect width="${CW}" height="${CH}" fill="#090909"/><path d="${fina}" stroke="#131313" stroke-width="1.5"/><path d="${gruesa}" stroke="#1E1E1E" stroke-width="2.5"/>
-    <ellipse cx="${CW * (.3 + r() * .4)}" cy="${CH * .5}" rx="${CW * .5}" ry="${CH * .45}" fill="url(#gHalo)" opacity=".16"/>${cruces}
-    <text x="${CW * .88}" y="${CH * .9}" text-anchor="end" font-family="JetBrains Mono" font-size="20" fill="#F2F0EA" opacity=".22">FIG. ${(r() * 90 + 10) | 0} · VECTOR CERO</text>`)}];
-};
-
-const DIAG = {
-  esclusa(e, B) {  // corte transversal: la cámara se llena y el barco sube del nivel bajo al alto
-    const n = e.nodos, x1 = B.x + B.w * .3, x2 = B.x + B.w * .7, fondo = B.y + B.h - 70, hh = fondo - B.y;
-    const bajo = B.y + hh * .72, alto = B.y + hh * .3, az = COLORES.azul, hw = B.w * .4 * .32, cx = (x1 + x2) / 2, cota = B.x + B.w * .17;
-    const barco = `<g id="dg-barco"><path d="M${-hw} ${-hw * .12} L${hw} ${-hw * .12} L${hw * .84} ${hw * .16} L${-hw * .84} ${hw * .16}Z" fill="url(#gGrafito)" stroke="#F2F0EA" stroke-opacity=".5" stroke-width="2"/>
-      ${[-1, 0, 1].map(i => `<rect x="${(i * .56 - .25) * hw}" y="${-hw * .34}" width="${hw * .5}" height="${hw * .22}" ${i ? 'fill="#E6E2D7"' : 'style="fill:var(--ac)"'}/>`).join('')}</g>`;
-    const muro = x => `<rect x="${x - 11}" y="${alto - hh * .1}" width="22" height="${fondo - alto + hh * .1}" fill="url(#gMarfil)"/>`;
-    const nivel = y => `<line x1="${B.x}" y1="${y}" x2="${B.x + B.w}" y2="${y}" stroke="#F2F0EA" stroke-opacity=".25" stroke-width="2" stroke-dasharray="8 10"/>`;
-    const xs = n.length === 2 ? [B.x + B.w * .15, B.x + B.w * .85] : [B.x + B.w * .15, cx, B.x + B.w * .85];
-    const s = nivel(bajo) + nivel(alto) +
-      `<rect x="${B.x}" y="${bajo}" width="${x1 - B.x}" height="${fondo - bajo}" fill="${az}" opacity=".75"/>
-       <rect x="${x2}" y="${alto}" width="${B.x + B.w - x2}" height="${fondo - alto}" fill="${az}" opacity=".75"/>
-       ${barco}<rect id="dg-agua" x="${x1}" y="${bajo}" width="${x2 - x1}" height="${fondo - bajo}" fill="${az}" opacity=".6"/>
-       <line id="dg-sup" x1="${x1}" x2="${x2}" y1="${bajo}" y2="${bajo}" stroke="#BFDBFE" stroke-width="4"/>
-       ${muro(x1)}${muro(x2)}<rect x="${B.x - 10}" y="${fondo}" width="${B.w + 20}" height="22" fill="#242424"/>
-       <path id="dg-cota" d="M${cota} ${bajo} V${alto}" fill="none" style="stroke:var(--ac)" stroke-width="6" pathLength="1" stroke-dasharray="1 1"/>
-       <g id="dg-cotat" opacity="0"><path d="M${cota - 18} ${alto + 22} L${cota} ${alto} L${cota + 18} ${alto + 22}" fill="none" style="stroke:var(--ac)" stroke-width="6"/>
-       ${/\d/.test(e.clave) ? rotulo(cota, alto - 26, e.clave, V ? 44 : 40, 'style="fill:var(--ac)"') : ''}</g>
-       ${n.slice(0, 3).map((t, i) => rotulo(xs[i], fondo + 64, t, V ? 36 : 32)).join('')}`;
-    return {s, a(t, dur) {
-      const p = io(tramo(t, .3, Math.max(1.4, dur * .75))), L = (bajo + (alto - bajo) * p).toFixed(1), ag = byId('dg-agua');
-      ag.setAttribute('y', L); ag.setAttribute('height', (fondo - L).toFixed(1));
-      byId('dg-sup').setAttribute('y1', L); byId('dg-sup').setAttribute('y2', L);
-      byId('dg-barco').setAttribute('transform', `translate(${cx} ${L})`);
-      byId('dg-cota').style.strokeDashoffset = 1 - p; byId('dg-cotat').setAttribute('opacity', tramo(p, .85, 1));
-    }};
-  },
-  ruta(e, B) {  // trayecto A -> B: el trazo se dibuja (stroke-dashoffset) y un punto lo recorre
-    const [na, nb] = e.nodos, A = V ? [B.x + B.w * .22, B.y + B.h * .86] : [B.x + B.w * .06, B.y + B.h * .7];
-    const Z = V ? [B.x + B.w * .78, B.y + B.h * .14] : [B.x + B.w * .94, B.y + B.h * .3];
-    const c1 = V ? [B.x + B.w * 1.05, B.y + B.h * .72] : [B.x + B.w * .38, B.y - B.h * .05];
-    const c2 = V ? [B.x - B.w * .05, B.y + B.h * .3] : [B.x + B.w * .62, B.y + B.h * 1.05];
-    const d = `M${A} C${c1} ${c2} ${Z}`;
-    const punto = (P, t, abajo) => `<circle cx="${P[0]}" cy="${P[1]}" r="46" fill="none" stroke="#F2F0EA" stroke-width="3" data-pulse="1"/><circle cx="${P[0]}" cy="${P[1]}" r="14" fill="#F2F0EA"/>${rotulo(P[0], P[1] + (abajo ? 92 : -70), t, V ? 42 : 38)}`;
-    const s = `<path id="dg-guia" d="${d}" fill="none" stroke="#F2F0EA" stroke-opacity=".2" stroke-width="3" stroke-dasharray="4 14"/>
-      <path d="${d}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="16"/>
-      <path id="dg-ruta" d="${d}" fill="none" style="stroke:var(--ac)" stroke-width="8" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/>
-      ${punto(A, na, true)}<g id="dg-fin" opacity=".35">${punto(Z, nb, false)}</g>
-      <g id="dg-movil"><circle r="60" fill="url(#gHalo)"/><circle r="15" style="fill:var(--ac)" stroke="#090909" stroke-width="4"/></g>`;
-    return {s, a(t, dur) {
-      const p = io(tramo(t, .2, Math.max(1.2, dur * .85))), g = byId('dg-guia'), q = g.getPointAtLength(p * g.getTotalLength());
-      byId('dg-ruta').style.strokeDashoffset = 1 - p;
-      byId('dg-movil').setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);
-      byId('dg-fin').setAttribute('opacity', .35 + .65 * tramo(p, .9, 1));
-    }};
-  },
-  escala(e, B) {  // comparación de tamaño: bloques que crecen hasta su valor real, el mayor en el color de acento
-    const d = e.datos.slice(0, 4), n = d.length, abs = d.map(x => Math.abs(x.v)), max = Math.max(...abs) || 1, min = Math.min(...abs);
-    const hueco = B.w / n, ancho = Math.min(hueco * .55, 280), base = B.y + B.h - 60, alto = B.h - 150;
-    let s = `<line x1="${B.x}" y1="${base}" x2="${B.x + B.w}" y2="${base}" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="3"/>`;
-    d.forEach((x, i) => {
-      const cx = B.x + hueco * (i + .5);
-      s += `<rect id="dg-b${i}" x="${cx - ancho / 2}" y="${base}" width="${ancho}" height="0" rx="6" ${abs[i] === max ? 'style="fill:var(--ac)"' : 'fill="url(#gMarfil)"'}/>
-        ${rotulo(cx, base + 46, x.n, V ? 36 : 32)}${rotulo(cx, base - 20, '', V ? 44 : 40, `id="dg-v${i}"`)}`;
-    });
-    const im = abs.indexOf(min);  // «×N» encima del bloque pequeño: cuántas veces cabe en el grande
-    if (n === 2 && min > 0 && max / min >= 1.15) s += rotulo(B.x + hueco * (im + .5), base - alto * min / max - 90, '×' + fmt(max / min), V ? 64 : 56, 'id="dg-x" opacity="0" style="fill:var(--ac)"');
-    return {s, a(t, dur) {
-      const lap = Math.max(.6, dur * .3);
-      d.forEach((x, i) => {
-        const p = oc(tramo(t, .2 + i * .35, .2 + i * .35 + lap)), h = alto * abs[i] / max * p, b = byId('dg-b' + i), v = byId('dg-v' + i);
-        b.setAttribute('y', (base - h).toFixed(1)); b.setAttribute('height', h.toFixed(1));
-        v.textContent = p > 0 ? conUnidad(x.v * p, e.unidad) : ''; v.setAttribute('y', (base - h - 20).toFixed(1));
-      });
-      const x = byId('dg-x'); if (x) x.setAttribute('opacity', tramo(t, .2 + n * .35 + lap * .6, .5 + n * .35 + lap * .6));
-    }};
-  },
-  grafico(e, B) {  // evolución en el tiempo: la línea avanza punto a punto y el último valor se destaca
-    const d = e.datos.slice(0, 7), n = d.length, vs = d.map(x => x.v);
-    let lo = Math.min(...vs), hi = Math.max(...vs);
-    if (lo > 0 && lo < hi * .5) lo = 0;
-    if (hi === lo) hi = lo + 1;
-    const base = B.y + B.h - 70, alto = B.h - 170, X = i => B.x + 70 + (B.w - 140) * i / (n - 1), Y = v => base - alto * (v - lo) / (hi - lo);
-    const pts = d.map((x, i) => [X(i), Y(x.v)]);
-    let s = [0, 1, 2, 3].map(k => `<line x1="${B.x}" x2="${B.x + B.w}" y1="${base - alto * k / 3}" y2="${base - alto * k / 3}" stroke="#F2F0EA" stroke-opacity="${k ? .08 : .4}" stroke-width="${k ? 2 : 3}"/>`).join('');
-    s += `<clipPath id="dg-clip"><rect id="dg-clipr" x="${B.x}" y="${B.y - 200}" width="0" height="${B.h + 400}"/></clipPath>
-      <polygon points="${X(0)},${base} ${poli(pts)} ${X(n - 1)},${base}" fill="url(#gAc)" clip-path="url(#dg-clip)"/>
-      <polyline id="dg-linea" points="${poli(pts)}" fill="none" style="stroke:var(--ac)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/>`;
-    d.forEach((x, i) => s += `<circle id="dg-p${i}" cx="${pts[i][0]}" cy="${pts[i][1]}" r="11" fill="#F2F0EA" stroke="#090909" stroke-width="4" opacity="0"/>${rotulo(pts[i][0], base + 48, x.n, V ? 32 : 30)}`);
-    s += rotulo(Math.max(pts[0][0], B.x + 110), pts[0][1] - 30, conUnidad(d[0].v, e.unidad), V ? 34 : 30, 'opacity=".7"');
-    s += rotulo(Math.min(pts[n - 1][0], B.x + B.w - 130), pts[n - 1][1] - 34, conUnidad(d[n - 1].v, e.unidad), V ? 50 : 46, 'id="dg-ult" opacity="0" style="fill:var(--ac)"');
-    return {s, a(t, dur) {
-      const p = io(tramo(t, .2, Math.max(1.4, dur * .8)));
-      byId('dg-linea').style.strokeDashoffset = 1 - p;
-      byId('dg-clipr').setAttribute('width', (70 + (X(n - 1) - X(0)) * p).toFixed(1));
-      d.forEach((_, i) => byId('dg-p' + i).setAttribute('opacity', p >= i / (n - 1) - 1e-3 ? 1 : 0));
-      byId('dg-ult').setAttribute('opacity', tramo(p, .92, 1));
-    }};
-  },
-  flujo(e, B) {  // energía / datos / mercancías: los enlaces se trazan y las partículas circulan de nodo a nodo
-    const n = e.nodos, k = n.length, R = V ? 64 : 58;
-    const pos = n.map((_, i) => V ? [B.x + B.w * .3, B.y + 70 + (B.h - 140) * i / (k - 1)]
-                                  : [B.x + 100 + (B.w - 200) * i / (k - 1), B.y + B.h * .45 + (i % 2 ? -1 : 1) * B.h * .1]);
-    let s = '';
-    for (let i = 0; i < k - 1; i++) {
-      const a = pos[i], b = pos[i + 1], c = V ? [a[0] + B.w * .25, (a[1] + b[1]) / 2] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - B.h * .18], dd = `M${a} Q${c} ${b}`;
-      s += `<path id="dg-g${i}" d="${dd}" fill="none" stroke="#2A2A2A" stroke-width="12" stroke-linecap="round"/>
-        <path id="dg-l${i}" d="${dd}" fill="none" style="stroke:var(--ac)" stroke-opacity=".55" stroke-width="4" pathLength="1" stroke-dasharray="1 1"/>`;
-      for (let j = 0; j < 5; j++) s += `<circle id="dg-q${i}-${j}" r="9" style="fill:var(--ac)" opacity="0"/>`;
-    }
-    pos.forEach((p, i) => s += `<g id="dg-n${i}" opacity="0"><circle cx="${p[0]}" cy="${p[1]}" r="${R}" fill="#1C1C1C" stroke="#F2F0EA" stroke-opacity=".55" stroke-width="3" filter="url(#vol)"/>
-      <circle cx="${p[0]}" cy="${p[1]}" r="${R * .42}" style="fill:var(--ac)" data-pulse="1"/>
-      ${V ? rotulo(p[0] + R + 28, p[1] + 14, n[i], 42, '', 'start') : rotulo(p[0], p[1] + R + 50, n[i], 34)}</g>`);
-    return {s, a(t, dur) {
-      const paso = Math.min(.5, dur * .5 / Math.max(1, k - 1));
-      pos.forEach((_, i) => byId('dg-n' + i).setAttribute('opacity', oc(tramo(t, .1 + i * paso, .35 + i * paso))));
-      for (let i = 0; i < k - 1; i++) {
-        const lleg = tramo(t, .2 + i * paso, .2 + (i + 1) * paso), g = byId('dg-g' + i), L = g.getTotalLength();
-        byId('dg-l' + i).style.strokeDashoffset = 1 - lleg;
-        for (let j = 0; j < 5; j++) {
-          const f = (t * .55 + j / 5) % 1, q = g.getPointAtLength(f * L * lleg), el = byId(`dg-q${i}-${j}`);
-          el.setAttribute('cx', q.x.toFixed(1)); el.setAttribute('cy', q.y.toFixed(1));
-          el.setAttribute('opacity', lleg > 0 ? (Math.sin(f * Math.PI) * .95).toFixed(3) : 0);
-        }
-      }
-    }};
-  },
-};
-
-// ------------------------------------------------------------------ montaje de una escena
-function capaDiv(z, html, extra = {}) {
+// ------------------------------------------------------------------ montaje
+function capa(z, inner) {
   const d = document.createElement('div');
-  d.className = 'capa'; d.innerHTML = html; d.z = z; Object.assign(d, extra);
+  d.className = 'capa'; d.z = z;
+  d.innerHTML = `<svg viewBox="0 0 ${CW} ${CH}"><g transform="translate(${W * .09} ${H * .09})">${inner}</g></svg>`;
   $('#mundo').appendChild(d); CAPAS.push(d); return d;
 }
 
 function init(cfg) {
-  CFG = cfg; W = innerWidth; H = innerHeight; V = H > W; CW = W * 1.18; CH = H * 1.18;
-  const g = $('#grano'), n = 512; g.width = g.height = n; g.style.width = g.style.height = (W + 512) + 'px';
+  W = innerWidth; H = innerHeight; V = H > W; U = Math.min(W, H); CW = W * 1.18; CH = H * 1.18;
+  X0 = -W * .09; X1 = W * 1.09; Y0 = -H * .09; Y1 = H * 1.09;
+  const g = $('#grano'), n = 512; g.width = g.height = n;
   const ctx = g.getContext('2d'), img = ctx.createImageData(n, n), r = rng(99);
   for (let i = 0; i < n * n; i++) { const v = r() * 255 | 0; img.data.set([v, v, v, 255], i * 4); }
   ctx.putImageData(img, 0, 0);
-  g.style.width = (W + 512) + 'px'; g.style.height = (H + 512) + 'px'; g.style.imageRendering = 'pixelated';
-  return document.fonts.ready.then(() => Promise.all(Object.values(CFG.poses).map(src => new Promise(ok => {
-    const im = new Image(); im.onload = im.onerror = ok; im.src = src; })))).then(() => true);
+  g.style.left = g.style.top = '-256px'; g.style.width = (W + 512) + 'px'; g.style.height = (H + 512) + 'px'; g.style.imageRendering = 'pixelated';
+  return document.fonts.ready.then(() => true);
 }
 
 function mostrar(e) {
-  E = e; CAPAS = []; ANIM = []; NUM = null; DA = null;
-  $('#mundo').innerHTML = '';
+  E = e; CAPAS = [];
+  $('#mundo').innerHTML = ''; $('#titulo').style.display = 'none';
   document.documentElement.style.setProperty('--ac', COLORES[e.color] || COLORES.amarillo);
   const r = rng(e.semilla || 1);
-  const diag = DIAG[e.tipo], arriba = !!diag || e.tipo === 'interaccion';  // la palabra clave sube para dejar sitio
-  const esc = e.tipo === 'mapa' ? 'mapa' : diag ? 'plano' : (ESC[e.escenario] ? e.escenario : 'paisaje');
-  const tenue = e.tipo === 'cifra' || e.tipo === 'esquema';
-  for (const c of ESC[esc](r, e)) capaDiv(c.z, c.s, {mapa: c.mapa});
-  if (tenue) capaDiv(1, '<div style="position:absolute;inset:0;background:rgba(9,9,9,.6)"></div>');  // velo: blur por capa cuesta x2 en render
-  const lado = e.lado || 1;  // 1 = sujeto a la izquierda, palabra a la derecha
-  const pose = e.tipo === 'interaccion' && (!e.pose || e.pose === 'stand') ? 'point' : e.pose;
-  const figura = (cx, alto, base, flip) => {
-    if (!CFG.poses[pose]) return;
-    const d = capaDiv(.72, ''), ancho = alto * 760 / 1000;
-    d.innerHTML = `<img class="fig" src="${CFG.poses[pose]}" style="height:${alto}px">`;
-    const im = d.querySelector('img');
-    im.style.left = (W * .09 + cx - ancho * .45) + 'px';
-    im.style.top = (H * .09 + base - alto) + 'px';
-    if (flip) im.style.transform = 'scaleX(-1)';
-    im.dataset.flip = flip ? '-1' : '1';
-    ANIM.push(['fig', im]);
-  };
-  const objeto = (cx, cy, tam) => {
-    const d = capaDiv(.72, '');
-    d.innerHTML = `<svg viewBox="0 0 600 600" style="position:absolute;left:${W * .09 + cx - tam / 2}px;top:${H * .09 + cy - tam / 2}px;width:${tam}px;height:${tam}px;overflow:visible">
-      <ellipse cx="300" cy="300" rx="380" ry="380" fill="url(#gHalo)" opacity=".6"/>${(OBJ[e.objeto] || OBJ.engranaje)()}</svg>`;
-  };
-  if (e.tipo === 'figura') figura(V ? W * .5 : W * (lado > 0 ? .3 : .7), V ? H * .5 : H * .74, V ? H * .86 : H * .97, lado < 0 && !V);
-  if (e.tipo === 'objeto') objeto(V ? W * .5 : W * (lado > 0 ? .3 : .7), V ? H * .6 : H * .56, V ? W * .78 : H * .72);
-  if (e.tipo === 'interaccion') {  // el Observador mira y señala el objeto que tiene al lado
-    if (V) { objeto(W * .6, H * .6, W * .66); figura(W * .24, H * .36, H * .9, false); }
-    else { objeto(W * (lado > 0 ? .62 : .38), H * .58, H * .56); figura(W * (lado > 0 ? .26 : .74), H * .68, H * .97, lado < 0); }
-  }
-  if (diag) {
-    const B = V ? {x: W * .08, y: H * .42, w: W * .84, h: H * .44} : {x: W * .12, y: H * .27, w: W * .76, h: H * .46};
-    const g = diag({...e, nodos: e.nodos || [], datos: e.datos || []}, B), d = capaDiv(.4, '');
-    d.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="position:absolute;left:${W * .09}px;top:${H * .09}px;width:${W}px;height:${H}px;overflow:visible">${g.s}</svg>`;
-    DA = g.a;
-  }
-  if (e.tipo === 'esquema') {
-    const nodos = (e.nodos || []).slice(0, 4), n = nodos.length || 1, d = capaDiv(.6, '');
-    const pos = nodos.map((_, i) => V ? [W * .5, H * (.44 + i * .36 / Math.max(1, n - 1))] : [W * (.2 + i * .6 / Math.max(1, n - 1)), H * .6]);
-    let s = '';
-    pos.forEach((p, i) => { if (i) s += `<line x1="${pos[i - 1][0]}" y1="${pos[i - 1][1]}" x2="${p[0]}" y2="${p[1]}" style="stroke:var(--ac)" stroke-width="6" pathLength="1" stroke-dasharray="1 1" data-draw="${i}"/>`; });
-    pos.forEach((p, i) => { s += `<g data-nodo="${i}" style="transform-origin:${p[0]}px ${p[1]}px"><rect x="${p[0] - (V ? 260 : 210)}" y="${p[1] - 62}" width="${V ? 520 : 420}" height="124" rx="18" fill="#1C1C1C" stroke="#F2F0EA" stroke-opacity=".5" stroke-width="3" filter="url(#vol)"/>
-      <text x="${p[0]}" y="${p[1] + 16}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="${V ? 46 : 40}" fill="#F2F0EA">${nodos[i]}</text></g>`; });
-    d.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="position:absolute;left:${W * .09}px;top:${H * .09}px;width:${W}px;height:${H}px;overflow:visible">${s}</svg>`;
-  }
-  // texto: palabra clave + línea de contexto palabra a palabra
-  const k = $('#clave');
-  k.className = (e.acento || /\d/.test(e.clave)) ? 'ac' : '';
-  k.innerHTML = (e.clave || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '<i></i>';
-  const grande = e.tipo === 'cifra' ? (V ? 330 : 300) : arriba ? (V ? 150 : 120) : (V ? 190 : 170);
-  k.style.fontSize = grande + 'px';
-  const maxW = e.tipo === 'figura' || e.tipo === 'objeto' ? (V ? W * .86 : W * .46) : W * (V ? .88 : .8);
-  const wk = k.scrollWidth; if (wk > maxW) k.style.fontSize = (grande * maxW / wk) + 'px';
-  const kw = k.scrollWidth, kh = k.offsetHeight;
-  let kx, ky;
-  if (V) { kx = (W - kw) / 2; ky = e.tipo === 'cifra' ? H * .4 - kh / 2 : H * .17; }
-  else if (e.tipo === 'figura' || e.tipo === 'objeto') { kx = lado > 0 ? W * .53 : W * .47 - kw; ky = H * .3; }
-  else { kx = (W - kw) / 2; ky = e.tipo === 'cifra' ? H * .5 - kh * .62 : arriba ? H * .1 : H * .16; }
-  k.style.left = kx + 'px'; k.style.top = ky + 'px';
-  const m = e.tipo === 'cifra' && (e.clave || '').match(/^([^\d]*)(\d[\d.,]*)(.*)$/);
-  if (m && !/^(1[5-9]|20)\d\d$/.test(m[2])) {  // contador; los años no se cuentan
-    const dec = (m[2].split(',')[1] || '').length, v = parseFloat(m[2].replace(/\./g, '').replace(',', '.'));
-    if (isFinite(v)) NUM = {pre: m[1], v, dec, post: m[3]};
-  }
-  const c = $('#ctx');
-  c.innerHTML = (e.palabras || []).map(p => `<span>${p.w.replace(/</g, '&lt;')}</span> `).join('');
-  c.style.fontSize = (V ? 44 : 34) + 'px';
-  c.style.width = (V ? W * .84 : W * .62) + 'px';
-  c.style.textAlign = 'center';
-  c.style.left = (V ? W * .08 : W * .19) + 'px';
-  c.style.top = (V ? (e.tipo === 'cifra' ? H * .58 : H * .275) : H * .8) + 'px';
-  const tg = $('#tag');
-  tg.textContent = e.etiqueta || '';
-  tg.style.left = (V ? W * .08 : W * .06) + 'px'; tg.style.top = (V ? H * .1 : H * .08) + 'px';
+  ESCENA = (ESC[e.escena] || ESC.terreno)(r, e);
+  SITIO = ESCENA.sitio(e.accion);
+  capa(.15, ESCENA.fondo); capa(.5, ESCENA.base); capa(.5, ESCENA.anim);
+  capa(.5, `<g id="figura">${SITIO.nada ? '' : '<ellipse cx="10" cy="2" rx="66" ry="11" fill="#000" opacity=".55" filter="url(#bm)"/>'}<g id="fig" filter="url(#vol)"></g></g>`);
+  if (ESCENA.frente) capa(.5, ESCENA.frente);
+  capa(.85, polvo(r));
+  // subtítulo arriba: la frase de este plano, palabra a palabra; la clave y las cifras en el color de acento
+  const s = $('#sub'), ps = e.palabras || [];
+  s.innerHTML = ps.map((p, i) => `<span class="${i === e.ki || /\d/.test(p.w) ? 'k' : ''}">${xml(p.w)}</span>`).join(' ');
+  let fs = V ? 66 : 54;
+  s.style.width = (V ? W * .86 : W * .78) + 'px'; s.style.left = (V ? W * .07 : W * .11) + 'px'; s.style.top = (V ? H * .075 : H * .055) + 'px';
+  s.style.fontSize = fs + 'px';
+  while (s.offsetHeight > fs * 1.14 * 3.2 && fs > 30) { fs -= 3; s.style.fontSize = fs + 'px'; }
   return true;
 }
 
@@ -482,67 +407,53 @@ function setT(t) {
   const dur = Math.max(.1, E.fin - E.ini), p = io(cl(t / dur)), cam = E.camara || 'dolly', f = Math.round(t * 60);
   for (const d of CAPAS) {
     const z = d.z;
-    let s = 1.02, x = (p - .5) * W * .012 * z, y = 0;
-    if (cam === 'dolly') s = 1.02 + .075 * p * (.35 + z);
-    if (cam === 'retro') s = 1.02 + .075 * (1 - p) * (.35 + z);
-    if (cam === 'panl' || cam === 'panr') { x += (cam === 'panl' ? 1 : -1) * (p - .5) * W * .06 * (.25 + z); s = 1.04; }
-    if (cam === 'grua') { y = (.5 - p) * H * .05 * (.25 + z); s = 1.03 + .03 * p; }
-    d.style.transform = (d.mapa ? `perspective(${W * 1.1}px) rotateX(${(V ? 30 : 42) - 8 * p}deg) ` : '') + `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+    let s = 1.03, x = (p - .5) * W * .01 * z, y = 0;
+    if (cam === 'dolly') s = 1.03 + .06 * p * (.35 + z);
+    if (cam === 'retro') s = 1.03 + .06 * (1 - p) * (.35 + z);
+    if (cam === 'panl' || cam === 'panr') { x += (cam === 'panl' ? 1 : -1) * (p - .5) * W * .05 * (.25 + z); s = 1.05; }
+    if (cam === 'grua') { y = (.5 - p) * H * .04 * (.25 + z); s = 1.04 + .02 * p; }
+    d.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
   }
-  // animaciones internas deterministas
-  document.querySelectorAll('[data-rot]').forEach(g => { const [v, cx, cy] = g.dataset.rot.split(',').map(Number); g.setAttribute('transform', `rotate(${(v * t).toFixed(2)} ${cx} ${cy})`); });
-  document.querySelectorAll('[data-mov]').forEach(g => { const [v, per] = g.dataset.mov.split(',').map(Number); g.setAttribute('transform', `translate(${(((v * t) % per) + per) % per - per} 0)`); });
-  document.querySelectorAll('path[data-draw],line[data-draw]').forEach(g => { const i = +g.dataset.draw, a = E.tipo === 'esquema' ? cl((t - .25 - i * .35) / .45) : cl(t / (dur * .85)); g.style.strokeDashoffset = (1 - oc(a)).toFixed(4); });
-  document.querySelectorAll('[data-nodo]').forEach(g => { const a = oc(cl((t - .1 - g.dataset.nodo * .35) / .3)); g.style.opacity = a; g.style.transform = `scale(${.85 + .15 * a})`; });
-  document.querySelectorAll('[data-pulse]').forEach(g => { g.style.opacity = (.35 + .65 * Math.abs(Math.sin(t * 3))).toFixed(3); });
-  document.querySelectorAll('[data-blink]').forEach(g => { g.style.opacity = Math.sin(t * 6) > -.2 ? 1 : .15; });
-  document.querySelectorAll('[data-bob]').forEach(g => g.setAttribute('transform', `translate(0 ${(6 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(1.2 * Math.sin(t * 1.6)).toFixed(2)} 300 400)`));
-  document.querySelectorAll('[data-flujo]').forEach(g => g.setAttribute('transform', `translate(0 ${((t * 160) % 40).toFixed(1)})`));
-  document.querySelectorAll('[data-caida]').forEach(g => { const a = oc(cl(t / .45)); g.setAttribute('transform', `translate(0 ${(-260 * (1 - a)).toFixed(1)})`); });
-  if (DA) DA(t, dur);
-  for (const [k, el] of ANIM) if (k === 'fig') {
-    const resp = 1 + .006 * Math.sin(t * 2.4), avance = E.pose === 'walk' ? (t * W * .035) * (+el.dataset.flip) : 0;
-    el.style.transform = `translateX(${avance.toFixed(1)}px) scale(${el.dataset.flip},1) scaleY(${resp.toFixed(4)})`;
-  }
+  document.querySelectorAll('[data-fl]').forEach(g => {
+    const [x, y, a, fa] = g.dataset.fl.split(',').map(Number), k = oc(tramo(t, .1 + fa * .12, .5 + fa * .12)), o = 9 * Math.sin(t * 5 + fa * 1.3);
+    g.setAttribute('transform', `translate(${f1(x + Math.cos(rad(a)) * o)} ${f1(y + Math.sin(rad(a)) * o)}) rotate(${a}) scale(${k.toFixed(3)})`);
+  });
+  document.querySelectorAll('[data-pt]').forEach(c => {
+    const [x, y, dx, dy, per, fa] = c.dataset.pt.split(',').map(Number), u = ((t / per + fa) % 1 + 1) % 1;
+    c.setAttribute('cx', f1(x + dx * u)); c.setAttribute('cy', f1(y + dy * u)); c.setAttribute('opacity', (Math.sin(Math.PI * u) * +c.dataset.op).toFixed(3));
+  });
+  document.querySelectorAll('[data-rot]').forEach(g => { const [v, cx, cy] = g.dataset.rot.split(',').map(Number); g.setAttribute('transform', `rotate(${f1(v * t)} ${cx} ${cy})`); });
+  ESCENA.a(t, dur);
+  // el Observador: pose de la acción en t, colocado en su sitio de la escena
+  const P = pose(E.accion, t), st = SITIO, k = st.h / 330, dir = st.flip ? -1 : 1;
+  const fx = (typeof st.x === 'function' ? st.x(t, dur) : st.x) + (E.accion === 'caminar' ? (st.avance || W * .03) * t * dir : 0);
+  const fy = typeof st.y === 'function' ? st.y(t, dur) : st.y;
+  byId('figura').setAttribute('transform', `translate(${f1(fx)} ${f1(fy + P.dy * k)}) scale(${(dir * k).toFixed(4)} ${k.toFixed(4)})`);
+  byId('fig').innerHTML = cuerpo(P, E.accion);
   // corte con barrido: 8 cuadros de desenfoque al entrar
   const ent = cl(t / .13);
-  $('#mundo').style.filter = ent < 1 ? `blur(${(9 * (1 - ent)).toFixed(1)}px) brightness(${(1.35 - .35 * ent).toFixed(3)})` : 'none';
-  // palabra clave: aparece cuando se pronuncia
-  const k = $('#clave'), tk = E.tclave || 0, a = cl((t - tk) / .2);
-  const fantasma = E.tipo === 'cifra' && t < tk;  // la cifra espera en contorno hasta que la voz la dice
-  k.classList.toggle('fantasma', fantasma);
-  k.style.opacity = fantasma ? cl(t / .25) : (a > 0 ? oc(a) : 0);
-  k.style.transform = fantasma ? 'none' : `translateY(${(30 * (1 - oc(a))).toFixed(1)}px) scale(${(1.14 - .14 * oc(a)).toFixed(4)})`;
-  k.querySelector('i').style.width = (96 * oc(cl((t - tk - .12) / .35))) + '%';
-  if (NUM && !fantasma) {
-    const v = NUM.v * oc(cl((t - tk) / .7));
-    k.firstChild.textContent = NUM.pre + v.toLocaleString('es-ES', {minimumFractionDigits: NUM.dec, maximumFractionDigits: NUM.dec}) + NUM.post;
-  }
-  const spans = $('#ctx').children, ps = E.palabras || [];
+  $('#mundo').style.filter = ent < 1 ? `blur(${(9 * (1 - ent)).toFixed(1)}px) brightness(${(1.3 - .3 * ent).toFixed(3)})` : 'none';
+  const spans = $('#sub').children, ps = E.palabras || [];
   for (let i = 0; i < spans.length; i++) {
-    const on = t >= ps[i].t, ya = on && (i + 1 >= ps.length || t < ps[i + 1].t);
-    spans[i].className = ya ? 'on ya' : (on ? 'on' : '');
+    const on = t >= ps[i].t - .02;
+    spans[i].classList.toggle('on', on);
+    spans[i].style.transform = on && spans[i].classList.contains('k') ? `scale(${(1 + .12 * (1 - oc(tramo(t, ps[i].t, ps[i].t + .3)))).toFixed(3)})` : 'none';
   }
-  $('#tag').style.opacity = cl(t / .3) * .85;
   const r = rng(f * 7919 + 13);
   $('#grano').style.transform = `translate(${(r() * 512) | 0}px,${(r() * 512) | 0}px)`;
   return true;
 }
 
-// miniatura 1280x720: escenario + sujeto + 2-4 palabras gigantes (una en amarillo)
+// miniatura: la escena ilustrada + 2-4 palabras gigantes arriba (una en el color de acento)
 function miniatura(d) {
-  mostrar({...d, ini: 0, fin: 2, tipo: d.tipo || 'figura', clave: '', palabras: [], camara: 'dolly', lado: 1});
-  setT(1.2);
-  $('#vineta').style.background = 'radial-gradient(ellipse 70% 70% at 40% 45%,transparent 35%,rgba(0,0,0,.85) 100%)';
-  CAPAS.forEach(c => c.style.filter = 'contrast(1.15) brightness(1.1)');
-  const k = $('#clave');
-  k.className = ''; k.style.opacity = 1; k.style.transform = 'none'; k.style.whiteSpace = 'normal';
-  k.style.width = (W * .5) + 'px'; k.style.left = (W * .47) + 'px'; k.style.top = (H * .2) + 'px';
-  k.style.fontSize = '150px'; k.style.lineHeight = '.95';
-  k.innerHTML = d.texto.split(' ').map(w => w.toUpperCase() === (d.resaltar || '').toUpperCase() ? `<span style="color:var(--ac)">${w}</span>` : w).join(' ');
-  while (k.offsetHeight > H * .62 && parseFloat(k.style.fontSize) > 70) k.style.fontSize = (parseFloat(k.style.fontSize) - 6) + 'px';
-  k.style.top = ((H - k.offsetHeight) / 2) + 'px';
-  $('#ctx').innerHTML = ''; $('#tag').textContent = 'VECTOR CERO'; $('#tag').style.opacity = .9;
+  mostrar({escena: d.escena || 'esclusa', accion: d.accion || 'senalar', ini: 0, fin: 3, palabras: [], camara: 'dolly', semilla: 7, color: 'amarillo'});
+  setT(1.4);
+  const ti = $('#titulo');
+  ti.style.display = 'block'; ti.style.left = (W * .05) + 'px'; ti.style.top = (H * .06) + 'px'; ti.style.width = (W * .9) + 'px';
+  ti.innerHTML = String(d.texto || '').split(' ').map(w => norm(w) === norm(d.resaltar || '') ? `<span>${xml(w)}</span>` : xml(w)).join(' ');
+  let fs = 118;
+  ti.style.fontSize = fs + 'px';
+  while (ti.offsetHeight > H * .42 && fs > 60) { fs -= 6; ti.style.fontSize = fs + 'px'; }
   return true;
 }
 </script></body></html>

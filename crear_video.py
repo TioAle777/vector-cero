@@ -26,29 +26,25 @@ CONFIG = {  # duración objetivo (s), tope tolerado si el último intento se pas
     "largo": {"dur": (70.0, 80.0), "tope": 95.0, "palabras": (150, 175)},
     "short": {"dur": (60.0, 65.0), "tope": 75.0, "palabras": (125, 145)},
 }
-POSES = list(motor.observador.POSES)
-OBJETOS = motor.OBJETOS
-
 R_VISUALES = """VISUALES: después elige entre {v_min} y {v_max} palabras clave de la narración, en el orden en que se dicen,
-separadas entre sí por al menos 5 palabras. Cada una cambiará el plano justo cuando el narrador la pronuncie, y ese plano
-es una ilustración 2D animada que debe EXPLICAR literalmente lo que dice esa frase (no decorar).
+separadas entre sí por al menos 5 palabras. Cada una cambiará el plano justo cuando el narrador la pronuncie. Cada plano es
+una escena ilustrada a pantalla completa con vista en corte (rayos X del terreno, el agua o la máquina) donde el
+Observador Marfil, humanoide articulado sin rostro, DEMUESTRA físicamente lo que dice esa frase.
 - "clave": copia EXACTA de una palabra (o cifra con su unidad) de la narración: sustantivo o cifra con peso,
   nunca adverbios, verbos auxiliares ni palabras vacías.
-- "tipo": elige la composición que mejor muestre la acción o el concepto de la frase; NUNCA el mismo tipo dos veces seguidas:
-  "esclusa" (corte transversal: el agua o un barco suben/bajan de nivel; "nodos": 2-3 niveles de abajo arriba),
-  "ruta" (trayecto animado de A a B: "nodos": ["origen", "destino"]),
-  "escala" (comparar tamaños o cantidades: "datos": 2-4 {{"n": "nombre", "v": número}} y "unidad"),
-  "grafico" (evolución en el tiempo: "datos": 3-7 {{"n": "año", "v": número}} en orden y "unidad"),
-  "flujo" (energía, datos, agua o mercancías que circulan entre 2-4 "nodos"),
-  "mapa" (lugar en un mapa topográfico con marcadores: "nodos": ["lugar"] o ["origen", "destino"]),
-  "interaccion" (el Observador Marfil, humanoide sin rostro, actúa sobre el "objeto": lo señala, lo carga, lo opera),
-  "figura" (el Observador solo, expresando la emoción o la acción; "figura" e "interaccion" como mucho 1 de cada 3),
-  "cifra" (si la clave es número), "esquema" (proceso con 2-4 "nodos" de 1-2 palabras) u "objeto".
-  Los "datos" y "nodos" salen SOLO de los hechos verificados: "v" es un número JSON sin separador de miles
-  (nunca un año como "v": los años van en "n"); "n" y nodos, 1-2 palabras.
-- "escenario": uno de {escenarios}, nunca igual al anterior. "pose": uno de {poses}. "objeto": uno de {objetos}.
+- "escena": el mecanismo físico que mejor explica la frase:
+  "esclusa" (una cámara se llena de agua y eleva un barco: niveles, canales, ascensores de agua),
+  "tunel" (montaña en corte con una tuneladora avanzando y el peso de la roca presionando: túneles, minas, excavar bajo tierra),
+  "lecho" (fondo marino en corte con un cable de datos y la presión del agua: océano, profundidad, comunicaciones),
+  "presa" (presa en corte con presión del agua creciente y turbina: embalses, energía hidráulica, fuerza del agua),
+  "tuberia" (máquina por dentro: bomba impulsando un fluido por una tubería: flujos, motores, energía, mecanismos),
+  "terreno" (superficie y subsuelo con capas, raíces, acuífero y pozo: lugares, historia, personas, construcción),
+  "gravedad" (acantilado con una roca cayendo en parábola: caídas, peso, accidentes, fuerzas).
+  Cambia de escena cuando cambie el asunto; mantenerla varias claves seguidas da continuidad.
+- "accion" del Observador dentro de la escena: "observar", "senalar", "palanca" (opera la máquina), "nadar" (en el agua
+  mientras sube el nivel), "caminar", "excavar", "sorpresa", "preocupado" o "celebrar". NUNCA la misma escena con la misma
+  acción dos veces seguidas.
 - "color": "amarillo" por defecto; "verde" solo crecimiento/éxito, "rojo" solo peligro/pérdida, "azul" solo agua/frío.
-- "etiqueta" opcional (2-4 visuales): rótulo técnico breve en mayúsculas, ej. "PANAMÁ · 1914".
 """
 
 P_GUION = """Eres el guionista de "Vector Cero", canal español (es-ES) de mini-documentales animados de estilo cinematográfico.
@@ -81,10 +77,10 @@ no relacionen explícitamente. Si dos hechos no están conectados, enlázalos po
 
 """ + R_VISUALES + """
 METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-3 frases), "etiquetas" (8-12),
-"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas", "escenario": "...", "tipo": "objeto|figura", "objeto": "...", "pose": "..."}}.
+"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas", "escena": "...", "accion": "..."}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}},
 "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "tipo": "", "escenario": "", "pose": "", "objeto": "", "nodos": [], "datos": [], "unidad": "", "color": "amarillo", "etiqueta": ""}}]}}"""
+"visuales": [{{"clave": "", "escena": "", "accion": "", "color": "amarillo"}}]}}"""
 
 P_VISUALES = """Narración definitiva de un video de Vector Cero (no la cambies):
 {narracion}
@@ -93,7 +89,7 @@ Hechos verificados:
 {hechos}
 
 """ + R_VISUALES + """
-Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "tipo": "", "escenario": "", "pose": "", "objeto": "", "nodos": [], "datos": [], "unidad": "", "color": "amarillo", "etiqueta": ""}}]}}"""
+Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "escena": "", "accion": "", "color": "amarillo"}}]}}"""
 
 P_REESCALAR = """Reescribe esta narración de Vector Cero para que tenga {n} palabras (ahora tiene {actual}).
 Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental
@@ -128,8 +124,7 @@ def escribir_guion(inv, modo):
             formato="horizontal de 70-80 s" if modo == "largo" else "vertical (Short) de 60-65 s", tema=inv["tema"], n=n,
             planteamiento=arco.get("planteamiento", inv.get("angulo", "")), obstaculo=arco.get("obstaculo", "-"),
             solucion=arco.get("solucion", "-"), impacto=arco.get("impacto", "-"), hechos=_hechos(inv),
-            v_min=n // 7, v_max=n // 5, escenarios=", ".join(motor.ESCENARIOS), poses=", ".join(POSES),
-            objetos=", ".join(OBJETOS)), json_mode=True, temperatura=0.7)
+            v_min=n // 7, v_max=n // 5), json_mode=True, temperatura=0.7)
         g = extraer_json(r)
         relato = g.get("relato") if isinstance(g.get("relato"), dict) else {}
         bloques = [" ".join(str(relato.get(f, "")).split()) for f in FASES]
@@ -147,23 +142,12 @@ def escribir_guion(inv, modo):
     raise RuntimeError("Gemini no devolvió un relato continuo válido")
 
 
-def datos_verificados(g, inv):
-    """Un gráfico solo muestra cifras que están en los hechos verificados: Gemini a veces inventa la base de una escala."""
-    cifras = {motor._num(c) for h in inv["hechos"] for c in re.findall(r"\d[\d.,]*\d|\d", str(h.get("dato", "")))}
-    for v in g["visuales"]:
-        if isinstance(v.get("datos"), list):  # sin datos suficientes, el planificador elige otra composición
-            v["datos"] = [d for d in v["datos"] if isinstance(d, dict) and motor._num(d.get("v")) in cifras]
-    return g
-
-
 def mas_visuales(g, inv):
     """Si hay pocos visuales, cada hueco sería un plano de relleno genérico: se piden aparte sobre la narración definitiva."""
     n = palabras(g)
     if len(g["visuales"]) >= n // 7:
         return g
-    r, _, _ = generar(P_VISUALES.format(narracion=g["narracion"], hechos=_hechos(inv), v_min=n // 7, v_max=n // 5,
-                                        escenarios=", ".join(motor.ESCENARIOS), poses=", ".join(POSES),
-                                        objetos=", ".join(OBJETOS)), json_mode=True, temperatura=0.4)
+    r, _, _ = generar(P_VISUALES.format(narracion=g["narracion"], hechos=_hechos(inv), v_min=n // 7, v_max=n // 5), json_mode=True, temperatura=0.4)
     nuevos = [v for v in extraer_json(r).get("visuales", []) if isinstance(v, dict) and v.get("clave")]
     print(f"  Visuales: {len(g['visuales'])} -> {len(nuevos)} pedidos aparte")
     if len(nuevos) > len(g["visuales"]):
@@ -247,7 +231,7 @@ def crear(modo, subir=False, tema=None, prueba=False):
     tmp.mkdir(parents=True, exist_ok=True)
     g, pal, dur, audio = locucion(g, inv, modo, tmp)
     print(f"  Voz final: {dur:.2f}s, {voz.lufs(audio):.1f} LUFS")
-    g = datos_verificados(mas_visuales(g, inv), inv)
+    g = mas_visuales(g, inv)
     plan = motor.planificar(g["narracion"], g["visuales"], pal, dur)
     durs = [e["fin"] - e["ini"] for e in plan]
     print(f"  Plan: {len(plan)} planos de {min(durs):.2f}-{max(durs):.2f}s sobre la voz continua")
@@ -257,7 +241,7 @@ def crear(modo, subir=False, tema=None, prueba=False):
             "etiquetas": g.get("etiquetas", []), "fuentes": inv["fuentes"], "hechos": inv["hechos"], "duracion": dur,
             "narracion": g["narracion"], "arco": inv.get("arco", {})}
     if modo == "largo":
-        m = {"texto": g["titulo"], "escenario": "paisaje", "tipo": "objeto", "objeto": "engranaje",
+        m = {"texto": g["titulo"], "escena": g["visuales"][0].get("escena", "terreno") if g["visuales"] else "terreno", "accion": "senalar",
              **{k: v for k, v in (g.get("miniatura") or {}).items() if v}}
         meta["miniatura"] = str(motor.miniatura(m, base.with_name(base.name + "_miniatura.jpg")))
     base.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -275,9 +259,6 @@ def crear(modo, subir=False, tema=None, prueba=False):
     return video
 
 
-assert datos_verificados({"visuales": [{"datos": [{"n": "a", "v": 1}, {"n": "b", "v": 8000}, {"n": "c", "v": "316.907"}]}]},
-                         {"hechos": [{"dato": "A 8000 m de profundidad; peaje de 316.907 dólares."}]}
-                         )["visuales"][0]["datos"] == [{"n": "b", "v": 8000}, {"n": "c", "v": "316.907"}]
 assert cifras_juntas({"narracion": "Pesa 463 000 t, 22 500 MW y 0.36 m", "visuales": [{"clave": "463 000"}]}) == \
     {"narracion": "Pesa 463.000 t, 22.500 MW y 0,36 m", "visuales": [{"clave": "463.000"}]}
 assert frases_malas("Un gran gigante. Sube lento hacia la cima. Y así, durante cien años, el canal movió el comercio. "

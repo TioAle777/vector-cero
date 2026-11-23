@@ -1,4 +1,4 @@
-"""Motor 2.5D cinematográfico de Vector Cero: plantillas/cinematic.html + Playwright/Chromium -> FFmpeg a 60 fps.
+"""Motor de animación explicativa 2D de Vector Cero (escenas ilustradas en corte): plantillas/cinematic.html + Playwright/Chromium -> FFmpeg a 60 fps.
 
 Cada fotograma es determinista (setT congela cámara, animaciones y grano en el instante t) y se captura por CDP.
 
@@ -6,7 +6,6 @@ python motor_cinematic.py --demo     prueba local: voz real + video horizontal, 
 """
 import argparse
 import base64
-import math
 import os
 import re
 import subprocess
@@ -17,18 +16,20 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-import observador
-
 RAIZ = Path(__file__).parent
 PLANTILLA = RAIZ / "plantillas" / "cinematic.html"
 FPS = 60
 FORMATOS = {"largo": (1920, 1080), "short": (1080, 1920)}
-ESCENARIOS = ["oficina", "fabrica", "paisaje", "mapa", "oceano", "archivo"]
-TIPOS = {"figura", "cifra", "mapa", "esquema", "objeto", "interaccion", "esclusa", "ruta", "escala", "grafico", "flujo"}
-DIAGRAMAS = {"esclusa", "ruta", "escala", "grafico", "flujo"}  # ilustraciones 2D sobre plano técnico (DIAG en cinematic.html)
-OBSERVADOR = {"figura", "interaccion"}  # el Observador sale como mucho en 1 de cada 3 planos
-COMODINES = ["objeto", "interaccion", "figura", "mapa"]  # siempre dibujables: garantizan no repetir composición
-OBJETOS = ["barco", "presa", "cable", "engranaje", "contenedor", "torre", "globo"]  # = OBJ en cinematic.html
+ESCENAS = {  # escenario ilustrado en corte (ESC en cinematic.html) -> acciones del Observador que tienen sentido en él
+    "esclusa": ["palanca", "nadar", "senalar", "observar", "sorpresa", "celebrar"],
+    "tunel": ["excavar", "caminar", "observar", "senalar", "preocupado"],
+    "lecho": ["nadar", "observar", "senalar", "sorpresa"],
+    "presa": ["observar", "senalar", "sorpresa", "preocupado", "palanca"],
+    "tuberia": ["palanca", "senalar", "observar", "preocupado"],
+    "terreno": ["caminar", "excavar", "senalar", "observar", "celebrar", "preocupado"],
+    "gravedad": ["sorpresa", "senalar", "observar", "preocupado"],
+}
+ACCIONES = sorted({a for acs in ESCENAS.values() for a in acs})  # = ACC en cinematic.html
 CAMARAS = ["dolly", "panl", "grua", "retro", "panr"]
 VACIAS = set("""cuando porque aunque mientras entonces tambien donde desde hasta sobre entre contra durante
 para pero como esto esta este estos estas aquel ellos ellas nosotros tiene tienen puede pueden hacer hace cada todo
@@ -80,47 +81,18 @@ def _coincide(token, clave):
     return bool(o) and (n == o or (len(o) >= 4 and n.startswith(o)))
 
 
-def _num(v):
-    """Número de un dato de Gemini: 82, "82", "316.907" (miles es-ES) o "0,36"."""
-    if isinstance(v, bool):
-        return None
-    if isinstance(v, (int, float)):
-        return float(v) if math.isfinite(v) else None
-    t = re.sub(r"[^\d.,-]", "", str(v))
-    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", t):
-        t = t.replace(".", "")
-    try:
-        return float(t.replace(",", "."))
-    except ValueError:
-        return None
-
-
-def _datos(v):
-    pares = [(d, _num(d.get("v"))) for d in v.get("datos") or [] if isinstance(d, dict)]
-    return [{"n": str(d.get("n", ""))[:16], "v": x} for d, x in pares if x is not None][:7]
-
-
-def _nodos(v):
-    return [str(n)[:18] for n in v.get("nodos") or [] if str(n).strip()][:4]
-
-
-def _dibujable(tipo, v):
-    n, d = len(_nodos(v)), _datos(v)
-    anos = all(x["v"] == int(x["v"]) and 1500 <= x["v"] <= 2100 for x in d)  # comparar años como cantidades no explica nada
-    return {"cifra": bool(re.search(r"\d", str(v.get("clave", "")))), "esquema": n >= 2, "flujo": n >= 2, "ruta": n >= 2,
-            "escala": len(d) >= 2 and not anos, "grafico": len(d) >= 3}.get(tipo, tipo in TIPOS)
-
-
-def _tipo(v, previos):
-    """Composición: la pedida si se puede dibujar, no repite la anterior y no satura de Observador; si no, un comodín."""
-    pedido = v.get("tipo") or ("cifra" if re.search(r"\d", str(v.get("clave", ""))) else "objeto")
-    for t in [pedido, "cifra"] + COMODINES:
-        if _dibujable(t, v) and t != (previos or [None])[-1] and not (t in OBSERVADOR and OBSERVADOR & set(previos[-2:])):
-            return t
+def _composicion(v, previa, i):
+    """(escena, accion) del plano: la pedida si es válida; nunca la misma composición dos veces seguidas."""
+    esc = v.get("escena") if v.get("escena") in ESCENAS else (previa[0] if previa else "terreno")
+    acs = ESCENAS[esc]
+    acc = v.get("accion") if v.get("accion") in acs else acs[i % len(acs)]
+    if (esc, acc) == previa:  # misma escena: el Observador hace otra cosa (y la cámara ya es otra)
+        acc = acs[(acs.index(acc) + 1) % len(acs)]
+    return esc, acc
 
 
 def planificar(narracion, visuales, palabras, dur):
-    """Narración continua (una sola toma de voz) + visuales en orden [{clave, tipo, ...}] -> escenas.
+    """Narración continua (una sola toma de voz) + visuales en orden [{clave, escena, accion, color}] -> escenas.
 
     Los cortes caen donde la voz pronuncia cada palabra clave (WordBoundary de la pista única), separados
     MIN_ESC-MAX_ESC s. Las claves demasiado juntas se omiten; los huecos largos se parten en una palabra con peso.
@@ -165,52 +137,40 @@ def planificar(narracion, visuales, palabras, dur):
                 # la clave es la palabra con más peso del nuevo plano (normalmente la del propio corte)
                 pieza = [n for n in range(k, len(toks)) if tt[n] < fin_pieza and peso(n)] or [k]
                 kc = pieza[0] if peso(k) else max(pieza, key=lambda n: (bool(re.search(r"\d", toks[n])), len(norm(toks[n]))))
-                hereda = {c: cortes[i][2].get(c) for c in ("objeto", "pose", "color", "nodos")}  # sigue el mismo asunto
+                hereda = {c: cortes[i][2].get(c) for c in ("escena", "color")}  # sigue en el mismo escenario: la acción cambia
                 cortes.insert(i + 1, (tt[k] - ANTICIPO, kc, {**hereda, "clave": _limpia(toks[kc]).upper(), "_relleno": True}))
                 continue
         i += 1
-    salida, previo, lado = [], None, 1
+    salida, previa = [], None
     for i, (a, k, v) in enumerate(cortes):
         b = cortes[i + 1][0] if i + 1 < len(cortes) else dur
-        tipo = _tipo(v, [s["tipo"] for s in salida])
-        objeto = v.get("objeto") if v.get("objeto") in OBJETOS else OBJETOS[i % len(OBJETOS)]
-        esc = v.get("escenario") if v.get("escenario") in ESCENARIOS else ESCENARIOS[(i * 5) % len(ESCENARIOS)]
-        if esc == previo:
-            esc = ESCENARIOS[(ESCENARIOS.index(esc) + 1 + i) % len(ESCENARIOS)]
-            esc = esc if esc != previo else ESCENARIOS[(ESCENARIOS.index(esc) + 1) % len(ESCENARIOS)]
-        if tipo in ("figura", "objeto", "interaccion"):
-            lado = -lado
-        dichas = [(toks[n], tt[n]) for n in range(len(toks)) if a <= tt[n] < b or (i == 0 and tt[n] < b)]
+        previa = _composicion(v, previa, i)
+        idx = [n for n in range(len(toks)) if a <= tt[n] < b or (i == 0 and tt[n] < b)]
         salida.append({
-            "ini": round(a, 3), "fin": round(b, 3), "tipo": tipo, "escenario": "mapa" if tipo == "mapa" else "plano" if tipo in DIAGRAMAS else esc,
-            "pose": v.get("pose") if v.get("pose") in observador.POSES else "stand", "objeto": objeto,
-            "nodos": _nodos(v), "datos": _datos(v), "unidad": str(v.get("unidad") or "")[:12], "clave": v.get("clave") or _limpia(toks[k]).upper(),
-            "tclave": round(max(0.0, tt[k] - a - 0.05), 3), "color": v.get("color") or "amarillo",
-            "acento": bool(v.get("acento")), "etiqueta": v.get("etiqueta", ""), "camara": CAMARAS[i % len(CAMARAS)],
-            "semilla": 1000 + i * 37, "lado": lado,
-            "palabras": [{"w": w, "t": round(max(0.0, t - a), 3)} for w, t in dichas],
+            "ini": round(a, 3), "fin": round(b, 3), "escena": previa[0], "accion": previa[1],
+            "clave": v.get("clave") or _limpia(toks[k]).upper(), "ki": idx.index(k) if k in idx else -1,
+            "color": v.get("color") if v.get("color") in ("amarillo", "verde", "rojo", "azul") else "amarillo",
+            "camara": CAMARAS[i % len(CAMARAS)], "semilla": 1000 + i * 37,
+            "palabras": [{"w": toks[n], "t": round(max(0.0, tt[n] - a), 3)} for n in idx],
         })
-        previo = salida[-1]["escenario"]
     return salida
 
 
 def _autotest():
     texto = "El canal abrió en 1914 y cambió el comercio mundial para siempre gracias a sus esclusas gigantes"
     pal = [(i * 0.5, i * 0.5 + 0.4, w) for i, w in enumerate(texto.split())]
-    vis = [{"clave": "canal", "tipo": "mapa"}, {"clave": "1914", "tipo": "cifra"}, {"clave": "comercio"}, {"clave": "esclusas"}]
+    vis = [{"clave": "canal", "escena": "esclusa"}, {"clave": "1914", "escena": "esclusa", "accion": "palanca"}, {"clave": "comercio"}, {"clave": "esclusas"}]
     plan = planificar(texto, vis, pal, len(pal) * 0.5)
     durs = [e["fin"] - e["ini"] for e in plan]
     assert plan[0]["ini"] == 0 and abs(plan[-1]["fin"] - len(pal) * 0.5) < 1e-6, plan
     assert all(MIN_RELLENO - 1e-6 <= d <= MAX_ESC + 1e-6 for d in durs), durs
     assert [e["clave"] for e in plan][:3] == ["canal", "1914", "comercio"], [e["clave"] for e in plan]
     assert sum(len(e["palabras"]) for e in plan) == len(pal)  # cada palabra aparece una vez en pantalla
-    seguidos = [{"clave": w, "tipo": "escala" if j % 3 == 0 else "objeto"} for j, w in enumerate(texto.split()[::2])]
-    tipos = [e["tipo"] for e in planificar(texto, seguidos, pal, len(pal) * 0.5)]
-    assert all(a != b for a, b in zip(tipos, tipos[1:])) and "escala" not in tipos, tipos  # escala sin datos: no se dibuja
-    assert _num("316.907") == 316907 and _num("0,36") == 0.36 and _num(82) == 82 and _num("n/d") is None
-    assert _tipo({"tipo": "escala", "datos": [{"n": "A", "v": "1"}, {"n": "B", "v": 2}]}, ["objeto"]) == "escala"
-    assert _tipo({"tipo": "figura"}, ["interaccion", "cifra"]) == "objeto"
-    assert _tipo({"tipo": "escala", "clave": "1855", "datos": [{"n": "a", "v": 1850}, {"n": "b", "v": 1855}]}, []) == "cifra"
+    assert all(e["escena"] == "esclusa" for e in plan) and plan[0]["ki"] == 1, plan[0]  # los rellenos siguen en la esclusa
+    comps = [(e["escena"], e["accion"]) for e in plan]
+    assert all(x != y for x, y in zip(comps, comps[1:])), comps  # nunca la misma composición dos veces seguidas
+    assert _composicion({"escena": "lecho", "accion": "excavar"}, None, 0) == ("lecho", "nadar")  # acción imposible ahí
+    assert _composicion({"escena": "tunel", "accion": "excavar"}, ("tunel", "excavar"), 0) == ("tunel", "caminar")
 
 
 _autotest()
@@ -222,7 +182,7 @@ def _abrir(pw, w, h):
     pg = b.new_page(viewport={"width": w, "height": h})
     pg.goto(PLANTILLA.as_uri())
     pg.wait_for_load_state("networkidle")  # fuentes de Google
-    pg.evaluate("c => init(c)", {"poses": {n: r.as_uri() for n, r in observador.asegurar().items()}})
+    pg.evaluate("c => init(c)", {})
     return b, pg
 
 
@@ -292,7 +252,7 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
 
 
 def miniatura(datos, salida):
-    """Miniatura 1280x720 de alto contraste: {texto, resaltar, escenario, tipo, pose|objeto, color}. JPEG < 2 MB."""
+    """Miniatura 1280x720: escena ilustrada {escena, accion} + {texto, resaltar} gigantes. JPEG < 2 MB."""
     with sync_playwright() as pw:
         b, pg = _abrir(pw, 1280, 720)
         pg.evaluate("d => miniatura(d)", datos)
@@ -307,16 +267,15 @@ DEMO_NARRACION = ("Un barco de 300 metros tiene que subir una montaña sin salir
                   "Pero ese ascensor tiene un precio, porque cada travesía gasta casi 200 millones de litros de agua dulce, "
                   "y por eso, cuando no llueve, el comercio mundial entero se preocupa.")
 DEMO = [
-    {"clave": "300 metros", "tipo": "objeto", "objeto": "barco", "escenario": "oceano"},
-    {"clave": "montaña", "tipo": "figura", "pose": "point", "escenario": "paisaje"},
-    {"clave": "agua", "tipo": "objeto", "objeto": "presa", "escenario": "fabrica"},
-    {"clave": "1914", "tipo": "cifra", "escenario": "archivo"},
-    {"clave": "26 metros", "tipo": "esquema", "nodos": ["Océano", "Esclusas", "Lago Gatún"], "escenario": "oficina"},
-    {"clave": "Gatún", "tipo": "mapa", "etiqueta": "PANAMÁ · 9°N"},
-    {"clave": "ascensor", "tipo": "objeto", "objeto": "engranaje", "escenario": "fabrica"},
-    {"clave": "200 millones", "tipo": "cifra", "color": "azul", "escenario": "oceano"},
-    {"clave": "llueve", "tipo": "figura", "pose": "worried", "escenario": "paisaje"},
-    {"clave": "comercio", "tipo": "objeto", "objeto": "globo", "escenario": "archivo"},
+    {"clave": "300 metros", "escena": "esclusa", "accion": "senalar"},
+    {"clave": "montaña", "escena": "esclusa", "accion": "nadar"},
+    {"clave": "1914", "escena": "terreno", "accion": "caminar"},
+    {"clave": "26 metros", "escena": "esclusa", "accion": "palanca", "color": "azul"},
+    {"clave": "selva", "escena": "terreno", "accion": "observar"},
+    {"clave": "ascensor", "escena": "tuberia", "accion": "palanca", "color": "azul"},
+    {"clave": "200 millones", "escena": "presa", "accion": "sorpresa", "color": "azul"},
+    {"clave": "llueve", "escena": "presa", "accion": "preocupado"},
+    {"clave": "comercio", "escena": "lecho", "accion": "nadar"},
 ]
 
 if __name__ == "__main__":
@@ -336,5 +295,5 @@ if __name__ == "__main__":
     print("Escenas:", " | ".join(f"{e['fin'] - e['ini']:.2f}s {e['clave']}" for e in plan))
     for modo in a.formatos:
         print(renderizar(plan, modo, out / f"demo_{modo}.mp4", audio=out / "voz.m4a"))
-    print(miniatura({"texto": "El ascensor que mueve el planeta", "resaltar": "planeta", "escenario": "oceano",
-                     "tipo": "objeto", "objeto": "barco"}, out / "miniatura.jpg"))
+    print(miniatura({"texto": "El ascensor que mueve el planeta", "resaltar": "planeta", "escena": "esclusa",
+                     "accion": "palanca"}, out / "miniatura.jpg"))
