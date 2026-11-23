@@ -106,6 +106,46 @@ def fuentes_de(titulo):
     return docs
 
 
+# ------------------------------------------------------------------ español limpio para la voz
+MESES = dict(zip("january february march april may june july august september october november december".split(),
+                 "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()))
+_MES = "(" + "|".join(MESES) + ")"
+MONEDAS = {"CHF": "francos suizos", "USD": "dólares", "US$": "dólares", "EUR": "euros", "GBP": "libras", "$": "dólares",
+           "€": "euros", "£": "libras"}
+_MONEDA = r"(CHF|USD|US\$|EUR|GBP|\$|€|£)"
+
+
+def castellano(t):
+    """Restos en inglés y abreviaturas enciclopédicas de Wikipedia -> español que Álvaro lee de corrido.
+    'CHF 12,2 billion' -> '12,2 mil millones de francos suizos'; 'ca. 325 m' -> 'aproximadamente 325 m'."""
+    t = re.sub(_MONEDA + r"\s*(\d[\d.,]*(?:\s*(?:billions?|millions?|thousands?|mil millones|millones))?)", r"\2 \1", str(t))
+    t = re.sub(r"\bbillions?\b", "mil millones", t, flags=re.I)
+    t = re.sub(r"\bmillions?\b", "millones", t, flags=re.I)
+    t = re.sub(r"\bthousands?\b", "mil", t, flags=re.I)
+    t = re.sub(r"(?<![\w$€£])(CHF|USD|EUR|GBP)\b|US\$|[$€£]", lambda m: MONEDAS[m.group(0)], t)
+    t = re.sub(r"(\d (?:mil )?(?:millones|millón))\s+(?!(?:de|del|y|o|en|que|para|por|con|a|al|sin|hasta|desde)\b)(?=[a-záéíóúñ])",
+               r"\1 de ", t)  # '2,3 millones pasajeros' -> '2,3 millones de pasajeros'
+    t = re.sub(r"\b(\d{1,2})\s+" + _MES + r",?\s+(\d{4})", lambda m: f"{m[1]} de {MESES[m[2].lower()]} de {m[3]}", t, flags=re.I)
+    t = re.sub(_MES + r"\s+(\d{1,2}),?\s+(\d{4})", lambda m: f"{m[2]} de {MESES[m[1].lower()]} de {m[3]}", t, flags=re.I)
+    t = re.sub(_MES + r"\s+(?:of\s+)?(\d{4})", lambda m: f"{MESES[m[1].lower()]} de {m[2]}", t, flags=re.I)
+    t = re.sub(r"\b" + _MES + r"\b", lambda m: MESES[m[1].lower()], t, flags=re.I)
+    t = re.sub(r"\b(?:ca\.?|c\.|approx\.?|aprox\.|approximately|circa)\s*(?=\d)", "aproximadamente ", t, flags=re.I)
+    t = re.sub(r"\babout\s+(?=\d)", "unos ", t, flags=re.I)
+    t = re.sub(r"\s*(?:km²|km2\b)", " kilómetros cuadrados", t)
+    t = re.sub(r"\s*m²", " metros cuadrados", t)
+    t = re.sub(r"\s*m³", " metros cúbicos", t)
+    t = re.sub(r"\betc\.", "etcétera", t)
+    t = re.sub(r"\bn\.º\s*", "número ", t)
+    return " ".join(t.split())
+
+
+assert castellano("costó CHF 12,2 billion y midió ca. 325 m") == "costó 12,2 mil millones de francos suizos y midió aproximadamente 325 m"
+assert castellano("el 15 October 2010 y el 1 June 2016, con 2,3 million pasajeros") == \
+    "el 15 de octubre de 2010 y el 1 de junio de 2016, con 2,3 millones de pasajeros"
+assert castellano("USD 5 million en 425 km² hacia c. 1900") == "5 millones de dólares en 425 kilómetros cuadrados hacia aproximadamente 1900"
+assert castellano("El Canal de Panamá abrió en 1914.") == "El Canal de Panamá abrió en 1914."
+
+
 # ------------------------------------------------------------------ verificación mecánica
 def _digitos(s):
     """Grupos numéricos normalizados: '6.000' '6,000' '6 000' -> '6000'; '2,5' -> '2.5'."""
@@ -189,7 +229,7 @@ def investigar(modo="largo", tema=None):
             if 0 <= i < len(hechos) and v.get("estado") in ("ok", "corregido"):
                 h = {**hechos[i], "dato": v.get("dato") or hechos[i]["dato"], "estado": v["estado"]}
                 if respaldado(h, docs):  # 3.ª: cada número del hecho final está en la fuente
-                    finales.append(h)
+                    finales.append({**h, "dato": castellano(h["dato"])})  # sin inglés ni abreviaturas para la voz
         print(f"  «{c['tema']}»: {len(hechos)} hechos con cita -> {len(finales)} verificados ({modelo})")
         if len(finales) >= MIN_HECHOS[modo]:
             url = {d["titulo"].split(":")[0]: d["url"] for d in docs}

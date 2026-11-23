@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import motor_cinematic as motor
 import voz
 from gemini import extraer_json, generar
-from investigar import FASES, investigar, registrar
+from investigar import FASES, MESES, castellano, investigar, registrar
 
 RAIZ = Path(__file__).parent
 MADRID = ZoneInfo("Europe/Madrid")
@@ -51,24 +51,29 @@ HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
 2. Obstáculo: {obstaculo}
 3. Cómo se resolvió: {solucion}
 4. Impacto real: {impacto}
-Abre con un gancho que plantee el misterio en la primera frase y cierra con una frase que dé sentido a todo el relato.
+GANCHO: la PRIMERA frase va directa al choque en 12 palabras como mucho (menos de 4 segundos): una paradoja, un peligro
+o un récord imposible. PROHIBIDO abrir con contexto, fechas, definiciones o introducciones académicas.
+Cierra con una frase que dé sentido a todo el relato.
 
 Escribe el relato en 4 bloques ("relato" en el JSON), uno por fase, de 2 a 3 frases cada uno, que se leerán seguidos
 sin pausa como un único párrafo: la última frase de cada bloque prepara el siguiente. En cada fase usa los hechos marcados
 con esa fase. Dentro de cada fase, orden cronológico.
 
-ESTILO: voz de documental real en español de España, como un narrador que cuenta una historia de corrido.
-- Frases completas de 12 a 28 palabras, enlazadas con naturalidad: cada frase retoma algo de la anterior.
-  Varía los enlaces; no repitas la misma muletilla.
+ESTILO: documental cinematográfico e inmersivo en español de España, NUNCA lectura de enciclopedia: el narrador
+mete al espectador dentro de la escena (qué se ve, qué se siente, qué estaba en juego).
+- Alterna frases explicativas de 14 a 26 palabras con golpes cortos de impacto de 5 a 9 palabras (uno o dos por bloque),
+  enlazadas con naturalidad: cada frase retoma algo de la anterior. Varía los enlaces; no repitas la misma muletilla.
+  Cada golpe corto remata un dato concreto; nunca dos seguidos ni relleno genérico o eslóganes ("la innovación lidera el cambio").
 - NO escribas "una frase = un dato": cada frase cuenta qué pasó, por qué importa o qué significa, y apoya en
   como mucho un dato.
-- PROHIBIDO: frases telegráficas o sueltas de menos de 8 palabras, frases de más de 32 palabras, listas de datos,
+- PROHIBIDO: frases telegráficas de menos de 5 palabras, frases de más de 32 palabras, listas de datos,
   varias cifras seguidas en la misma frase, fragmentos sin verbo, saludos, "en este video", "suscríbete" y despedidas.
 - Todos los años y cifras SIEMPRE con dígitos al estilo de España (1952 · 82 km · 2.450 m · 316.907 · 27,4), NUNCA con palabras
   ("mil novecientos cincuenta y dos", "ochenta y dos"), copiados tal cual de los hechos. Sin punto y coma, dos puntos
   ni rayas: solo puntos y comas, para que la voz fluya sin pausas raras.
   Todo en español aunque el hecho venga en inglés: meses, unidades y magnitudes traducidos (15 de octubre de 2010,
-  12.200 millones, unos 325 m), nunca "October", "billion", "million" ni "ca.".
+  12.200 millones, unos 325 m), nunca "October", "billion", "million" ni abreviaturas como "ca.", "CHF", "USD" o "km²"
+  (escribe "aproximadamente", "francos suizos", "dólares", "kilómetros cuadrados").
   Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.
 
 DATOS: usa SOLO estos hechos verificados (no añadas cifras, fechas ni nombres que no estén aquí); no hace falta usarlos todos:
@@ -97,13 +102,15 @@ Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "accion": "", "color": "amaril
 P_REESCALAR = """Reescribe esta narración de Vector Cero para que tenga {n} palabras (ahora tiene {actual}).
 Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental
 y estas palabras clave EXACTAS en este mismo orden: {claves}.
-Cada frase debe tener entre 12 y 28 palabras. Para alargar: AÑADE frases nuevas completas con otros hechos de la lista
+Frases de 12 a 28 palabras con algún golpe corto de impacto de 5 a 9; la primera (el gancho) de 12 palabras como mucho,
+directa al choque. Tono cinematográfico, no de enciclopedia. Para alargar: AÑADE frases nuevas completas con otros hechos de la lista
 (no estires las frases existentes). Para acortar: elimina relleno o la frase menos importante.
 - Todos los años y cifras SIEMPRE con dígitos al estilo de España (1952 · 82 km · 2.450 m · 316.907 · 27,4), NUNCA con palabras
   ("mil novecientos cincuenta y dos", "ochenta y dos"), copiados tal cual de los hechos. Sin punto y coma, dos puntos
   ni rayas: solo puntos y comas, para que la voz fluya sin pausas raras.
   Todo en español aunque el hecho venga en inglés: meses, unidades y magnitudes traducidos (15 de octubre de 2010,
-  12.200 millones, unos 325 m), nunca "October", "billion", "million" ni "ca.".
+  12.200 millones, unos 325 m), nunca "October", "billion", "million" ni abreviaturas como "ca.", "CHF", "USD" o "km²"
+  (escribe "aproximadamente", "francos suizos", "dólares", "kilómetros cuadrados").
   Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.
 Respeta la cronología y no inventes relaciones de causa-efecto. No inventes datos; solo estos hechos verificados:
 {hechos}
@@ -120,7 +127,7 @@ def _hechos(inv):
     return "\n".join(f"- [{h.get('fase', '')}] {h['dato']}" for h in inv["hechos"])
 
 
-def frases_malas(texto, minimo=6, maximo=34):
+def frases_malas(texto, minimo=5, maximo=34):
     """Frases telegráficas (voz entrecortada) o interminables (voz sin aire): ambas suenan artificiales."""
     return [f for f in re.split(r"(?<=[.!?])\s+", texto.strip()) if f and not minimo <= len(f.split()) <= maximo]
 
@@ -145,10 +152,14 @@ def escribir_guion(inv, modo):
         g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
         malas = frases_malas(g["narracion"])
         if g.get("titulo") and palabras(g) >= n * 0.6 and len(g["visuales"]) >= 8 and len(malas) <= 1:  # faltan: mas_visuales
+            g = pulir(g, inv)
+            if problemas(g["narracion"]):  # ni inglés, ni abreviaturas, ni gancho largo: borrador rechazado
+                print(f"  Guion rechazado (intento {intento + 1}): {'; '.join(problemas(g['narracion']))}")
+                continue
             print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales ({modelo})")
             return g
         print(f"  Guion rechazado (intento {intento + 1}): {palabras(g)} palabras, {len(g['visuales'])} visuales, "
-              f"frases fuera de 6-34 palabras: {[len(f.split()) for f in malas]}")
+              f"frases fuera de 5-34 palabras: {[len(f.split()) for f in malas]}")
     raise RuntimeError("Gemini no devolvió un relato continuo válido")
 
 
@@ -186,6 +197,65 @@ def recolocar_cifras(g, inv, cifras):
         g["narracion"] = nueva
         print(f"  Cifras recolocadas al principio de su frase: {cifras}")
     return g
+
+
+INGLES = set("""the of and in on at to with from by about approximately approx million millions billion billions thousand
+which was were is are has have its""".split()) | set(MESES)
+OBRAS_EN = set("works bridge tower dam tunnel port project railway station building center centre lock canal".split())
+# meses, magnitudes y sustantivos ingleses de nombres de obras ("Delta Works" -> "Plan Delta") cuentan aunque vayan con mayúscula
+ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GBP)\b|US\$|[$€£]|km²|km2\b|m²|m³|n\.º")
+
+
+def problemas(texto):
+    """Lo que delata una lectura de enciclopedia: palabras en inglés, abreviaturas técnicas o un gancho largo."""
+    ing = sorted({w for w in re.findall(r"[A-Za-z]+", texto) if (w.lower() in INGLES and (w.islower() or w.lower() in MESES
+                                                                                          or w.lower().startswith(("mill", "bill")))) or (w.lower() in OBRAS_EN - {"canal"} and not w.islower())})
+    abr = sorted(set(ABREVIATURAS.findall(texto)))
+    gancho = len(re.split(r"(?<=[.!?])\s+", texto.strip())[0].split())
+    cortas = [len(f.split()) < 9 for f in re.split(r"(?<=[.!?])\s+", texto.strip())[1:]]  # el gancho va aparte
+    seguidas = any(a and b for a, b in zip(cortas, cortas[1:])) or sum(cortas) > 4
+    return ([f"palabras en inglés: {', '.join(ing)}"] if ing else []) + ([f"abreviaturas: {', '.join(abr)}"] if abr else []) + \
+        ([f"el gancho tiene {gancho} palabras (máximo 12)"] if gancho > 12 else []) + \
+        (["golpes cortos seguidos o demasiados: suena entrecortado; únelos a la frase de al lado"] if seguidas else [])
+
+
+P_PULIR = """Corrige esta narración de Vector Cero. Problemas detectados: {problemas}.
+- La PRIMERA frase es el gancho: 12 palabras como mucho, directa al choque (una paradoja, un peligro o un récord
+  imposible), sin introducciones ni contexto.
+- Todo en español de España: ni una palabra en inglés ni abreviaturas; traduce los nombres de obras ("Delta Works" ->
+  "Plan Delta", "Golden Gate Bridge" -> "puente Golden Gate"); escribe "aproximadamente", "francos suizos",
+  "dólares", "kilómetros cuadrados", "millones", "mil millones"). Cifras con dígitos.
+Cambia solo lo necesario: mantén los datos, la longitud aproximada y estas palabras clave EXACTAS en este orden: {claves}.
+NARRACIÓN:
+{narracion}
+Devuelve SOLO JSON: {{"narracion": "..."}}"""
+
+
+def pulir(g, inv, extra=()):
+    """Ninguna narración llega a la voz con inglés, abreviaturas o un gancho largo: se limpia y, si sigue mal, se reescribe."""
+    for _ in range(2):
+        g["narracion"] = castellano(g["narracion"])
+        p = problemas(g["narracion"]) + list(extra)
+        if not p:
+            break
+        print(f"  Borrador rechazado y reescrito: {'; '.join(p)}")
+        r, _, _ = generar(P_PULIR.format(problemas="; ".join(p), narracion=g["narracion"],
+                                         claves=", ".join(f"«{v['clave']}»" for v in g["visuales"])), json_mode=True, temperatura=0.3)
+        j = extraer_json(r)
+        nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
+        if abs(len(nueva.split()) - palabras(g)) <= palabras(g) * .2 and len(frases_malas(nueva)) <= 1:
+            g["narracion"] = nueva
+        extra = ()
+    g["narracion"] = castellano(g["narracion"])
+    return g
+
+
+def duracion_gancho(texto, pal):
+    """Segundos hasta que termina de sonar la primera frase (WordBoundary de la toma)."""
+    toks = texto.split()
+    n1 = len(re.split(r"(?<=[.!?])\s+", texto.strip())[0].split())
+    ini = motor.tiempos_tokens(toks, pal)[n1 - 1]
+    return next((b for a, b, _ in pal if abs(a - ini) < 1e-6), ini + .5)
 
 
 def reescalar(g, inv, n):
@@ -226,20 +296,24 @@ def locucion(g, inv, modo, tmp):
     if not pmin <= palabras(g) <= pmax:  # ajustar la longitud antes de gastar una toma de voz
         g = reescalar(g, inv, (pmin + pmax) // 2)
     for intento in range(4):
+        g = pulir(g, inv)
         g["narracion"] = voz.limpiar(g["narracion"])  # un párrafo, sin ; : ni rayas, cifras en dígitos: voz sin cortes
         cifras_juntas(g)
         pal = voz.narrar(g["narracion"], mp3)
         total = pal[-1][1] + voz.COLA
-        cortes = voz.cortes_en_cifras(mp3, pal)
-        print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s)"
-              + (f", cifras partidas por una pausa: {cortes}" if cortes else ", sin pausas dentro de las cifras"))
+        cortes, gancho = voz.cortes_en_cifras(mp3, pal), duracion_gancho(g["narracion"], pal)
+        print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s), "
+              f"gancho {gancho:.1f}s" + (f", cifras partidas por una pausa: {cortes}" if cortes else ", sin pausas dentro de las cifras"))
         # último intento: se tolera hasta el tope por arriba y un 10 % por abajo (abortar por 1 s no compensa)
-        if (dmin <= total <= dmax and not cortes) or (intento == 3 and dmin * 0.9 <= total <= tope):
+        if (dmin <= total <= dmax and not cortes and gancho < 4) or (intento == 3 and dmin * 0.9 <= total <= tope):
             break
         if intento == 3:
             raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tolerado {dmin * 0.9:.0f}-{tope:.0f}s)")
-        if dmin <= total <= dmax:  # la duración vale: solo se recolocan las cifras que la voz parte
-            g = recolocar_cifras(g, inv, [c for c, _ in cortes])
+        if dmin <= total <= dmax:  # la duración vale: solo se corrige lo que falla (cifras partidas, gancho largo)
+            if cortes:
+                g = recolocar_cifras(g, inv, [c for c, _ in cortes])
+            if gancho >= 4:
+                g = pulir(g, inv, [f"el gancho tarda {gancho:.1f} s en decirse: déjalo en 8-10 palabras (menos de 4 s)"])
         else:
             g = reescalar(g, inv, round(palabras(g) * ((dmin + dmax) / 2 - voz.COLA) / pal[-1][1]))
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
@@ -299,7 +373,16 @@ def crear(modo, subir=False, tema=None, prueba=False):
 assert cifras_juntas({"narracion": "Pesa 463 000 t, 22 500 MW y 0.36 m", "visuales": [{"clave": "463 000"}]}) == \
     {"narracion": "Pesa 463.000 t, 22.500 MW y 0,36 m", "visuales": [{"clave": "463.000"}]}
 assert frases_malas("Un gran gigante. Sube lento hacia la cima. Y así, durante cien años, el canal movió el comercio. "
-                    + "Y " * 35 + "fin.") == ["Un gran gigante.", "Sube lento hacia la cima.", ("Y " * 35 + "fin.")]
+                    + "Y " * 35 + "fin.") == ["Un gran gigante.", ("Y " * 35 + "fin.")]
+assert problemas("Un barco sube una montaña sin salir del agua. Costó 5 billion CHF ca. 1900 en October.") == \
+    ["palabras en inglés: October, billion", "abreviaturas: CHF, ca.",
+     "golpes cortos seguidos o demasiados: suena entrecortado; únelos a la frase de al lado"]  # "ca." parte la frase
+assert problemas("Una sola frase de gancho que se alarga muchísimo más de la cuenta sin llegar nunca al choque.") == \
+    ["el gancho tiene 18 palabras (máximo 12)"]
+assert problemas("El Golden Gate resistió. Lo vieron 2 millones de personas en 1937.") == []
+assert problemas("La marea golpea el puerto. El plan Delta Works cerró el mar en aquella década.") == ["palabras en inglés: Works"]
+assert problemas("Róterdam domina el comercio. La innovación lidera el cambio. La industria se transforma.") == \
+    ["golpes cortos seguidos o demasiados: suena entrecortado; únelos a la frase de al lado"]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

@@ -18,13 +18,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 VOZ = os.getenv("TTS_VOZ", "es-ES-AlvaroNeural")
-RATE = os.getenv("TTS_RATE", "+2%")  # narrador documental pausado: ~2,7 palabras/s
+RATE = os.getenv("TTS_RATE", "+4%")  # con PITCH: narrador documental con más fuerza y dinamismo
+PITCH = os.getenv("TTS_PITCH", "+3Hz")
 LUFS = float(os.getenv("LUFS_OBJETIVO", "-14"))
 COLA = 0.6  # silencio limpio tras la última palabra: el cierre nunca se corta seco
 
 
 async def _tts(texto, mp3):
-    com = edge_tts.Communicate(texto, VOZ, rate=RATE, boundary="WordBoundary")
+    com = edge_tts.Communicate(texto, VOZ, rate=RATE, pitch=PITCH, boundary="WordBoundary")
     palabras = []
     with open(mp3, "wb") as f:
         async for chunk in com.stream():
