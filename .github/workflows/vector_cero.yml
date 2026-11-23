@@ -43,6 +43,11 @@ jobs:
           python-version: "3.11"
           cache: pip
 
+      # Si un cambio subido tiene un error de sintaxis, el job falla aquí (queda en el log) y no corre nada más:
+      # "Guardar historial" exige la salida de "decidir", así que historial.txt no se toca.
+      - name: Comprobación rápida de sintaxis
+        run: python -m py_compile *.py
+
       - name: ¿Qué toca ahora? (hora de Madrid)
         id: decidir
         run: |
