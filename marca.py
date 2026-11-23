@@ -15,14 +15,29 @@ RAIZ = Path(__file__).parent
 DIR = RAIZ / "marca"
 FUENTES = '<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@600&display=block" rel="stylesheet">'
 
-# Símbolo: un cero marfil atravesado por un vector amarillo (cero -> dirección).
-SIMBOLO = """<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+def _simbolo(origen=(48, 158), punta=(164, 34), largo_punta=48, ancho_punta=56, grosor=16, contorno=7):
+    """Un cero marfil atravesado por un vector amarillo. La punta se calcula sobre el eje exacto del trazo,
+    y el contorno negro rodea trazo + punta como una sola pieza (nada asoma por los lados)."""
+    import math
+    (x0, y0), (xt, yt) = origen, punta
+    largo = math.hypot(xt - x0, yt - y0)
+    ux, uy = (xt - x0) / largo, (yt - y0) / largo          # dirección del vector
+    nx, ny = -uy, ux                                       # perpendicular
+    bx, by = xt - ux * largo_punta, yt - uy * largo_punta  # centro de la base de la punta
+    h = ancho_punta / 2
+    tri = f"{xt:.2f},{yt:.2f} {bx + nx * h:.2f},{by + ny * h:.2f} {bx - nx * h:.2f},{by - ny * h:.2f}"
+    fin = f'x2="{bx + ux * 2:.2f}" y2="{by + uy * 2:.2f}"'  # el trazo muere dentro de la base: sin escalón
+    return f"""<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
  <defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBF9F3"/><stop offset="1" stop-color="#CFC9BC"/></linearGradient></defs>
  <ellipse cx="100" cy="100" rx="52" ry="68" fill="none" stroke="url(#m)" stroke-width="22"/>
- <line x1="46" y1="160" x2="150" y2="48" stroke="#090909" stroke-width="30" stroke-linecap="round"/>
- <line x1="46" y1="160" x2="146" y2="52" stroke="#F5C400" stroke-width="16" stroke-linecap="round"/>
- <polygon points="168,28 162,78 118,56" fill="#F5C400"/>
+ <g stroke="#090909" stroke-width="{contorno * 2}" stroke-linejoin="round" stroke-linecap="round">
+  <line x1="{x0}" y1="{y0}" {fin} stroke-width="{grosor + contorno * 2}"/><polygon points="{tri}" fill="#090909"/></g>
+ <line x1="{x0}" y1="{y0}" {fin} stroke="#F5C400" stroke-width="{grosor}" stroke-linecap="round"/>
+ <polygon points="{tri}" fill="#F5C400" stroke="#F5C400" stroke-width="2" stroke-linejoin="round"/>
 </svg>"""
+
+
+SIMBOLO = _simbolo()
 
 
 def _pose(nombre):
