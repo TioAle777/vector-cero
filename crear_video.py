@@ -26,24 +26,20 @@ CONFIG = {  # duración objetivo (s), tope tolerado si el último intento se pas
     "largo": {"dur": (70.0, 80.0), "tope": 95.0, "palabras": (150, 175)},
     "short": {"dur": (60.0, 65.0), "tope": 75.0, "palabras": (125, 145)},
 }
-R_VISUALES = """VISUALES: después elige entre {v_min} y {v_max} palabras clave de la narración, en el orden en que se dicen,
-separadas entre sí por al menos 5 palabras. Cada una cambiará el plano justo cuando el narrador la pronuncie. Cada plano es
-una escena ilustrada a pantalla completa con vista en corte (rayos X del terreno, el agua o la máquina) donde el
-Observador Marfil, humanoide articulado sin rostro, DEMUESTRA físicamente lo que dice esa frase.
+ESCENARIOS = """"esclusa" (canal con esclusas que elevan barcos), "tunel" (túnel bajo una montaña), "cable" (cable submarino entre
+  continentes), "presa" (presa hidroeléctrica), "puente" (puente colgante), "puerto" (puerto de contenedores), "red" (red
+  eléctrica de la central a la ciudad), "acueducto" (agua subterránea y acueducto), "geotermica" (central geotérmica),
+  "rascacielos" (rascacielos y sus cimientos), "tren" (ferrocarril de alta velocidad con viaducto) o "gravedad" (caídas y física)"""
+
+R_VISUALES = """VISUALES: el video es UNA historia visual continua sobre un único lienzo ilustrado (el "escenario") que evoluciona
+en 4 actos: la obra intacta o el problema, el corte en rayos X de la construcción, el mecanismo funcionando de cerca y la
+obra completa operando. Elige entre {v_min} y {v_max} palabras clave de la narración, en el orden en que se dicen,
+separadas entre sí por al menos 5 palabras: cuando el narrador pronuncie cada una, la cámara se desplaza a una zona nueva
+del lienzo y aparece su rótulo, y el Observador Marfil (humanoide articulado sin rostro) cambia de acción.
 - "clave": copia EXACTA de una palabra (o cifra con su unidad) de la narración: sustantivo o cifra con peso,
   nunca adverbios, verbos auxiliares ni palabras vacías.
-- "escena": el mecanismo físico que mejor explica la frase:
-  "esclusa" (una cámara se llena de agua y eleva un barco: niveles, canales, ascensores de agua),
-  "tunel" (montaña en corte con una tuneladora avanzando y el peso de la roca presionando: túneles, minas, excavar bajo tierra),
-  "lecho" (fondo marino en corte con un cable de datos y la presión del agua: océano, profundidad, comunicaciones),
-  "presa" (presa en corte con presión del agua creciente y turbina: embalses, energía hidráulica, fuerza del agua),
-  "tuberia" (máquina por dentro: bomba impulsando un fluido por una tubería: flujos, motores, energía, mecanismos),
-  "terreno" (superficie y subsuelo con capas, raíces, acuífero y pozo: lugares, historia, personas, construcción),
-  "gravedad" (acantilado con una roca cayendo en parábola: caídas, peso, accidentes, fuerzas).
-  Cambia de escena cuando cambie el asunto; mantenerla varias claves seguidas da continuidad.
-- "accion" del Observador dentro de la escena: "observar", "senalar", "palanca" (opera la máquina), "nadar" (en el agua
-  mientras sube el nivel), "caminar", "excavar", "sorpresa", "preocupado" o "celebrar". NUNCA la misma escena con la misma
-  acción dos veces seguidas.
+- "accion" del Observador: "observar", "senalar", "palanca" (opera la máquina), "nadar", "caminar", "excavar",
+  "sorpresa", "preocupado" o "celebrar", la que mejor demuestre lo que dice esa frase.
 - "color": "amarillo" por defecto; "verde" solo crecimiento/éxito, "rojo" solo peligro/pérdida, "azul" solo agua/frío.
 """
 
@@ -68,19 +64,26 @@ ESTILO: voz de documental real en español de España, como un narrador que cuen
   como mucho un dato.
 - PROHIBIDO: frases telegráficas o sueltas de menos de 8 palabras, frases de más de 32 palabras, listas de datos,
   varias cifras seguidas en la misma frase, fragmentos sin verbo, saludos, "en este video", "suscríbete" y despedidas.
-- Cifras en dígitos al estilo de España (27,4 · 316.907), copiadas tal cual de los hechos.
+- Todos los años y cifras SIEMPRE con dígitos al estilo de España (1952 · 82 km · 2.450 m · 316.907 · 27,4), NUNCA con palabras
+  ("mil novecientos cincuenta y dos", "ochenta y dos"), copiados tal cual de los hechos. Sin punto y coma, dos puntos
+  ni rayas: solo puntos y comas, para que la voz fluya sin pausas raras.
+  Todo en español aunque el hecho venga en inglés: meses, unidades y magnitudes traducidos (15 de octubre de 2010,
+  12.200 millones, unos 325 m), nunca "October", "billion", "million" ni "ca.".
+  Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.
 
 DATOS: usa SOLO estos hechos verificados (no añadas cifras, fechas ni nombres que no estén aquí); no hace falta usarlos todos:
 {hechos}
 FIDELIDAD: respeta la cronología real de las fechas y NO inventes relaciones de causa-efecto entre hechos que los datos
 no relacionen explícitamente. Si dos hechos no están conectados, enlázalos por contraste o por tema, nunca por causa.
 
+ESCENARIO: elige el lienzo que mejor cuente esta historia: """ + ESCENARIOS + """.
+
 """ + R_VISUALES + """
 METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-3 frases), "etiquetas" (8-12),
-"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas", "escena": "...", "accion": "..."}}.
-Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}},
+"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
+Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
 "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "escena": "", "accion": "", "color": "amarillo"}}]}}"""
+"visuales": [{{"clave": "", "accion": "", "color": "amarillo"}}]}}"""
 
 P_VISUALES = """Narración definitiva de un video de Vector Cero (no la cambies):
 {narracion}
@@ -89,13 +92,19 @@ Hechos verificados:
 {hechos}
 
 """ + R_VISUALES + """
-Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "escena": "", "accion": "", "color": "amarillo"}}]}}"""
+Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "accion": "", "color": "amarillo"}}]}}"""
 
 P_REESCALAR = """Reescribe esta narración de Vector Cero para que tenga {n} palabras (ahora tiene {actual}).
 Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental
 y estas palabras clave EXACTAS en este mismo orden: {claves}.
 Cada frase debe tener entre 12 y 28 palabras. Para alargar: AÑADE frases nuevas completas con otros hechos de la lista
 (no estires las frases existentes). Para acortar: elimina relleno o la frase menos importante.
+- Todos los años y cifras SIEMPRE con dígitos al estilo de España (1952 · 82 km · 2.450 m · 316.907 · 27,4), NUNCA con palabras
+  ("mil novecientos cincuenta y dos", "ochenta y dos"), copiados tal cual de los hechos. Sin punto y coma, dos puntos
+  ni rayas: solo puntos y comas, para que la voz fluya sin pausas raras.
+  Todo en español aunque el hecho venga en inglés: meses, unidades y magnitudes traducidos (15 de octubre de 2010,
+  12.200 millones, unos 325 m), nunca "October", "billion", "million" ni "ca.".
+  Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.
 Respeta la cronología y no inventes relaciones de causa-efecto. No inventes datos; solo estos hechos verificados:
 {hechos}
 NARRACIÓN:
@@ -133,6 +142,7 @@ def escribir_guion(inv, modo):
             print(f"  Guion rechazado (intento {intento + 1}): faltan fases {[f for f, b in zip(FASES, bloques) if not b]}")
             continue
         g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
+        g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
         malas = frases_malas(g["narracion"])
         if g.get("titulo") and palabras(g) >= n * 0.6 and len(g["visuales"]) >= 8 and len(malas) <= 1:  # faltan: mas_visuales
             print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales ({modelo})")
@@ -148,11 +158,33 @@ def mas_visuales(g, inv):
     if len(g["visuales"]) >= n // 7:
         return g
     r, _, _ = generar(P_VISUALES.format(narracion=g["narracion"], hechos=_hechos(inv), v_min=n // 7, v_max=n // 5), json_mode=True, temperatura=0.4)
-    nuevos = [v for v in extraer_json(r).get("visuales", []) if isinstance(v, dict) and v.get("clave")]
+    j = extraer_json(r)  # a veces llega la lista sola, sin {"visuales": ...}
+    nuevos = [v for v in (j if isinstance(j, list) else j.get("visuales", [])) if isinstance(v, dict) and v.get("clave")]
     print(f"  Visuales: {len(g['visuales'])} -> {len(nuevos)} pedidos aparte")
     if len(nuevos) > len(g["visuales"]):
         g["visuales"] = nuevos
         cifras_juntas(g)  # las claves nuevas también como un solo token ("463.000")
+    return g
+
+
+P_CIFRAS = """En esta narración de Vector Cero el narrador parte en dos estas cifras porque cierran una frase larga: {cifras}.
+Reescribe SOLO las frases que las contienen para que cada una de esas cifras quede al PRINCIPIO de su frase
+("En 1992, ..."), con dígitos, sin cambiar datos ni la longitud, y deja igual el resto del texto.
+Conserva estas palabras clave EXACTAS en este orden: {claves}.
+NARRACIÓN:
+{narracion}
+Devuelve SOLO JSON: {{"narracion": "..."}}"""
+
+
+def recolocar_cifras(g, inv, cifras):
+    """Álvaro parte los años que cierran una frase larga ('mil novecientos | noventa y dos'); al principio los lee de corrido."""
+    r, _, _ = generar(P_CIFRAS.format(cifras=", ".join(f"«{c}»" for c in cifras), narracion=g["narracion"],
+                                      claves=", ".join(f"«{v['clave']}»" for v in g["visuales"])), json_mode=True, temperatura=0.3)
+    j = extraer_json(r)
+    nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
+    if abs(len(nueva.split()) - palabras(g)) <= palabras(g) * .15 and len(frases_malas(nueva)) <= 1:
+        g["narracion"] = nueva
+        print(f"  Cifras recolocadas al principio de su frase: {cifras}")
     return g
 
 
@@ -194,16 +226,22 @@ def locucion(g, inv, modo, tmp):
     if not pmin <= palabras(g) <= pmax:  # ajustar la longitud antes de gastar una toma de voz
         g = reescalar(g, inv, (pmin + pmax) // 2)
     for intento in range(4):
+        g["narracion"] = voz.limpiar(g["narracion"])  # un párrafo, sin ; : ni rayas, cifras en dígitos: voz sin cortes
         cifras_juntas(g)
         pal = voz.narrar(g["narracion"], mp3)
         total = pal[-1][1] + voz.COLA
-        print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s)")
+        cortes = voz.cortes_en_cifras(mp3, pal)
+        print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s)"
+              + (f", cifras partidas por una pausa: {cortes}" if cortes else ", sin pausas dentro de las cifras"))
         # último intento: se tolera hasta el tope por arriba y un 10 % por abajo (abortar por 1 s no compensa)
-        if dmin <= total <= dmax or (intento == 3 and dmin * 0.9 <= total <= tope):
+        if (dmin <= total <= dmax and not cortes) or (intento == 3 and dmin * 0.9 <= total <= tope):
             break
         if intento == 3:
             raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tolerado {dmin * 0.9:.0f}-{tope:.0f}s)")
-        g = reescalar(g, inv, round(palabras(g) * ((dmin + dmax) / 2 - voz.COLA) / pal[-1][1]))
+        if dmin <= total <= dmax:  # la duración vale: solo se recolocan las cifras que la voz parte
+            g = recolocar_cifras(g, inv, [c for c, _ in cortes])
+        else:
+            g = reescalar(g, inv, round(palabras(g) * ((dmin + dmax) / 2 - voz.COLA) / pal[-1][1]))
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
     return g, pal, dur, tmp / "voz.m4a"
 
@@ -232,17 +270,16 @@ def crear(modo, subir=False, tema=None, prueba=False):
     g, pal, dur, audio = locucion(g, inv, modo, tmp)
     print(f"  Voz final: {dur:.2f}s, {voz.lufs(audio):.1f} LUFS")
     g = mas_visuales(g, inv)
-    plan = motor.planificar(g["narracion"], g["visuales"], pal, dur)
-    durs = [e["fin"] - e["ini"] for e in plan]
-    print(f"  Plan: {len(plan)} planos de {min(durs):.2f}-{max(durs):.2f}s sobre la voz continua")
+    plan = motor.planificar(g["narracion"], g["visuales"], pal, dur, g["escenario"])
+    print(f"  Plan: escenario «{g['escenario']}» en {len(plan)} actos de "
+          + " / ".join(f"{e['fin'] - e['ini']:.1f}s ({len(e['focos'])} zonas)" for e in plan))
     base = out / f"{hoy}_{modo}_{slug(g['titulo'])}"
     video = motor.renderizar(plan, modo, base.with_suffix(".mp4"), audio=audio)
     meta = {"modo": modo, "tema": inv["tema"], "titulo": g["titulo"][:100], "descripcion": descripcion(g, inv, modo),
             "etiquetas": g.get("etiquetas", []), "fuentes": inv["fuentes"], "hechos": inv["hechos"], "duracion": dur,
             "narracion": g["narracion"], "arco": inv.get("arco", {})}
     if modo == "largo":
-        m = {"texto": g["titulo"], "escena": g["visuales"][0].get("escena", "terreno") if g["visuales"] else "terreno", "accion": "senalar",
-             **{k: v for k, v in (g.get("miniatura") or {}).items() if v}}
+        m = {"texto": g["titulo"], **{k: v for k, v in (g.get("miniatura") or {}).items() if v}, "escenario": g["escenario"]}
         meta["miniatura"] = str(motor.miniatura(m, base.with_name(base.name + "_miniatura.jpg")))
     base.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     shutil.copy(tmp / "voz.m4a", base.with_name(base.name + "_voz.m4a"))  # para escuchar la toma sola

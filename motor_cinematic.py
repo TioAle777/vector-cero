@@ -1,4 +1,4 @@
-"""Motor de animación explicativa 2D de Vector Cero (escenas ilustradas en corte): plantillas/cinematic.html + Playwright/Chromium -> FFmpeg a 60 fps.
+"""Motor de animación explicativa 2D de Vector Cero (historia visual continua en 4 actos sobre un lienzo en corte): plantillas/cinematic.html + Playwright/Chromium -> FFmpeg a 60 fps.
 
 Cada fotograma es determinista (setT congela cámara, animaciones y grano en el instante t) y se captura por CDP.
 
@@ -20,25 +20,24 @@ RAIZ = Path(__file__).parent
 PLANTILLA = RAIZ / "plantillas" / "cinematic.html"
 FPS = 60
 FORMATOS = {"largo": (1920, 1080), "short": (1080, 1920)}
-ESCENAS = {  # escenario ilustrado en corte (ESC en cinematic.html) -> acciones del Observador que tienen sentido en él
-    "esclusa": ["palanca", "nadar", "senalar", "observar", "sorpresa", "celebrar"],
-    "tunel": ["excavar", "caminar", "observar", "senalar", "preocupado"],
-    "lecho": ["nadar", "observar", "senalar", "sorpresa"],
-    "presa": ["observar", "senalar", "sorpresa", "preocupado", "palanca"],
-    "tuberia": ["palanca", "senalar", "observar", "preocupado"],
-    "terreno": ["caminar", "excavar", "senalar", "observar", "celebrar", "preocupado"],
-    "gravedad": ["sorpresa", "senalar", "observar", "preocupado"],
+ESCENARIOS = {  # lienzo ilustrado (ESC en cinematic.html) -> raíces que lo delatan en el tema o la narración
+    "esclusa": "esclusa canal panama gatun suez", "tunel": "tunel montana gotardo mina tuneladora excav",
+    "cable": "cable submarino internet fibra telegraf", "presa": "presa embalse hidroelectric represa pantano",
+    "puente": "puente colgante golden estrecho", "puerto": "puerto contenedor naviera muelle carguero",
+    "red": "electric apagon red central energia", "acueducto": "acueducto acuifero pozo riego agua",
+    "geotermica": "geotermi volcan magma islandia vapor", "rascacielos": "rascacielos edificio torre burj cimiento",
+    "tren": "tren ferrocarril velocidad shinkansen viaducto", "gravedad": "gravedad caida newton fisica acantilado",
 }
-ACCIONES = sorted({a for acs in ESCENAS.values() for a in acs})  # = ACC en cinematic.html
-CAMARAS = ["dolly", "panl", "grua", "retro", "panr"]
+ACCIONES = ["observar", "senalar", "palanca", "nadar", "caminar", "excavar", "sorpresa", "preocupado", "celebrar"]  # = ACC
+ACTOS = (0.25, 0.55, 0.80)  # 1 obra intacta / problema · 2 corte en rayos X · 3 mecanismo de cerca · 4 obra completa
 VACIAS = set("""cuando porque aunque mientras entonces tambien donde desde hasta sobre entre contra durante
 para pero como esto esta este estos estas aquel ellos ellas nosotros tiene tienen puede pueden hacer hace cada todo
 toda todos todas otro otra otros otras mismo misma solo siempre nunca ahora antes despues sino segun hoy aqui alli
 necesario necesarios necesaria necesarias gran grande grandes muy mas menos mediante traves dicho dicha dichos
 aquel aquella aquellos aquellas comenzo avanzo culmino logro lograron hacia tras ante bajo""".split())
-MIN_ESC, MAX_ESC = 1.8, 3.0   # cada plano dura 1,8-3 s
-MIN_RELLENO = 1.5              # tolerancia al partir huecos de 3,0-3,6 s (no caben dos planos de 1,8)
-ANTICIPO = 0.12                # el plano entra un instante antes de que suene su palabra clave
+MIN_ESC, MAX_ESC = 2.2, 4.0   # la cámara se queda 2,2-4 s en cada zona del lienzo antes de moverse a otra
+MIN_RELLENO = 1.8              # tolerancia al partir huecos de 4,0-4,4 s (no caben dos esperas de 2,2)
+ANTICIPO = 0.12                # la cámara arranca un instante antes de que suene la palabra clave
 
 
 # ------------------------------------------------------------------ cronometraje
@@ -81,22 +80,36 @@ def _coincide(token, clave):
     return bool(o) and (n == o or (len(o) >= 4 and n.startswith(o)))
 
 
-def _composicion(v, previa, i):
-    """(escena, accion) del plano: la pedida si es válida; nunca la misma composición dos veces seguidas."""
-    esc = v.get("escena") if v.get("escena") in ESCENAS else (previa[0] if previa else "terreno")
-    acs = ESCENAS[esc]
-    acc = v.get("accion") if v.get("accion") in acs else acs[i % len(acs)]
-    if (esc, acc) == previa:  # misma escena: el Observador hace otra cosa (y la cámara ya es otra)
-        acc = acs[(acs.index(acc) + 1) % len(acs)]
-    return esc, acc
+def escenario_para(pedido, texto):
+    """El lienzo del video: el que pide Gemini si existe; si no, el que más delatan el tema y la narración."""
+    if pedido in ESCENARIOS:
+        return pedido
+    t = unicodedata.normalize("NFKD", str(texto).lower()).encode("ascii", "ignore").decode()
+    return max(ESCENARIOS, key=lambda e: sum(t.count(w) for w in ESCENARIOS[e].split()))
 
 
-def planificar(narracion, visuales, palabras, dur):
-    """Narración continua (una sola toma de voz) + visuales en orden [{clave, escena, accion, color}] -> escenas.
+def _frases(ws):
+    """Palabras del acto [(palabra, t, clave?)] -> subtítulos de 3-8 palabras que cortan en la puntuación."""
+    out, cur = [], []
+    for w, t, k in ws:
+        cur.append({"w": w, "t": round(max(0.0, t), 3), "k": k})
+        if len(cur) >= 8 or (len(cur) >= 3 and re.search(r"[.,;:!?]$", w)):
+            out.append(cur)
+            cur = []
+    if cur:
+        if out and len(cur) < 3 and len(out[-1]) + len(cur) <= 10:
+            out[-1] += cur
+        else:
+            out.append(cur)
+    return [{"t": f[0]["t"], "palabras": f} for f in out]
 
-    Los cortes caen donde la voz pronuncia cada palabra clave (WordBoundary de la pista única), separados
-    MIN_ESC-MAX_ESC s. Las claves demasiado juntas se omiten; los huecos largos se parten en una palabra con peso.
-    La voz nunca se toca: solo cambia la imagen.
+
+def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
+    """Narración continua (una sola toma de voz) + visuales [{clave, accion, color}] -> 4 actos sobre UN lienzo.
+
+    Cada palabra clave (WordBoundary de la pista única) mueve la cámara a una zona nueva del lienzo, separadas
+    MIN_ESC-MAX_ESC s; los huecos largos se parten en una palabra con peso. Los actos empiezan al 25/55/80 % de la
+    duración, ajustados al inicio de la frase más cercana. El escenario es uno solo: nunca se repite ni se vuelve a él.
     """
     toks = narracion.split()
     tt = tiempos_tokens(toks, palabras)
@@ -137,40 +150,66 @@ def planificar(narracion, visuales, palabras, dur):
                 # la clave es la palabra con más peso del nuevo plano (normalmente la del propio corte)
                 pieza = [n for n in range(k, len(toks)) if tt[n] < fin_pieza and peso(n)] or [k]
                 kc = pieza[0] if peso(k) else max(pieza, key=lambda n: (bool(re.search(r"\d", toks[n])), len(norm(toks[n]))))
-                hereda = {c: cortes[i][2].get(c) for c in ("escena", "color")}  # sigue en el mismo escenario: la acción cambia
+                hereda = {"color": cortes[i][2].get("color")}
                 cortes.insert(i + 1, (tt[k] - ANTICIPO, kc, {**hereda, "clave": _limpia(toks[kc]).upper(), "_relleno": True}))
                 continue
         i += 1
-    salida, previa = [], None
-    for i, (a, k, v) in enumerate(cortes):
-        b = cortes[i + 1][0] if i + 1 < len(cortes) else dur
-        previa = _composicion(v, previa, i)
-        idx = [n for n in range(len(toks)) if a <= tt[n] < b or (i == 0 and tt[n] < b)]
+    inicios = [tt[n] for n in range(1, len(toks)) if re.search(r"[.!?]$", toks[n - 1])]
+    fronteras = [0.0]
+    for f in ACTOS:  # el acto empieza con una frase si hay una cerca; si no, en la palabra más próxima
+        meta = dur * f
+        cand = [x for x in inicios if abs(x - meta) <= dur * .08] or tt
+        x = min(cand, key=lambda x: abs(x - meta)) - ANTICIPO
+        fronteras.append(round(x if fronteras[-1] + 2 <= x <= dur - 2 else meta, 3))
+    fronteras.append(round(dur, 3))
+    claves = {k for _, k, _ in cortes}
+    salida = []
+    for n in range(4):
+        a, b = fronteras[n], fronteras[n + 1]
+        dentro = [x for x in cortes if a <= x[0] < b]
+        if not dentro or dentro[0][0] - a > 0.05:  # el acto arranca en la zona de la clave que sigue vigente
+            prev = [x for x in cortes if x[0] < a] or [(0.0, 0, {})]
+            dentro.insert(0, (a, prev[-1][1], prev[-1][2]))
         salida.append({
-            "ini": round(a, 3), "fin": round(b, 3), "escena": previa[0], "accion": previa[1],
-            "clave": v.get("clave") or _limpia(toks[k]).upper(), "ki": idx.index(k) if k in idx else -1,
-            "color": v.get("color") if v.get("color") in ("amarillo", "verde", "rojo", "azul") else "amarillo",
-            "camara": CAMARAS[i % len(CAMARAS)], "semilla": 1000 + i * 37,
-            "palabras": [{"w": toks[n], "t": round(max(0.0, tt[n] - a), 3)} for n in idx],
+            "ini": a, "fin": b, "dur": round(b - a, 3), "acto": n + 1, "escenario": escenario, "semilla": 1000,
+            "focos": [{"t": round(c - a, 3), "clave": v.get("clave") or _limpia(toks[k]).upper(),
+                       "accion": v.get("accion") if v.get("accion") in ACCIONES else "",
+                       "color": v.get("color") if v.get("color") in ("amarillo", "verde", "rojo", "azul") else "amarillo"}
+                      for c, k, v in dentro],
+            "frases": _frases([(toks[m], tt[m] - a, m in claves or bool(re.search(r"\d", toks[m])))
+                               for m in range(len(toks)) if a <= tt[m] < b or (n == 3 and tt[m] >= b)]),
         })
+    previa = None
+    for f in (f for e in salida for f in e["focos"]):  # misma clave seguida: la cámara se mueve, el rótulo no se repite
+        if norm(f["clave"]) == previa:
+            f["clave"] = ""
+        else:
+            previa = norm(f["clave"])
     return salida
 
 
 def _autotest():
-    texto = "El canal abrió en 1914 y cambió el comercio mundial para siempre gracias a sus esclusas gigantes"
+    texto = ("El canal abrió en 1914 y cambió el comercio mundial para siempre. Sus esclusas elevan cada barco 26 metros "
+             "hasta el lago Gatún en la selva. Cada travesía gasta millones de litros de agua dulce del lago. "
+             "Por eso la sequía preocupa a todo el comercio mundial y a sus barcos.")
     pal = [(i * 0.5, i * 0.5 + 0.4, w) for i, w in enumerate(texto.split())]
-    vis = [{"clave": "canal", "escena": "esclusa"}, {"clave": "1914", "escena": "esclusa", "accion": "palanca"}, {"clave": "comercio"}, {"clave": "esclusas"}]
-    plan = planificar(texto, vis, pal, len(pal) * 0.5)
-    durs = [e["fin"] - e["ini"] for e in plan]
-    assert plan[0]["ini"] == 0 and abs(plan[-1]["fin"] - len(pal) * 0.5) < 1e-6, plan
-    assert all(MIN_RELLENO - 1e-6 <= d <= MAX_ESC + 1e-6 for d in durs), durs
-    assert [e["clave"] for e in plan][:3] == ["canal", "1914", "comercio"], [e["clave"] for e in plan]
-    assert sum(len(e["palabras"]) for e in plan) == len(pal)  # cada palabra aparece una vez en pantalla
-    assert all(e["escena"] == "esclusa" for e in plan) and plan[0]["ki"] == 1, plan[0]  # los rellenos siguen en la esclusa
-    comps = [(e["escena"], e["accion"]) for e in plan]
-    assert all(x != y for x, y in zip(comps, comps[1:])), comps  # nunca la misma composición dos veces seguidas
-    assert _composicion({"escena": "lecho", "accion": "excavar"}, None, 0) == ("lecho", "nadar")  # acción imposible ahí
-    assert _composicion({"escena": "tunel", "accion": "excavar"}, ("tunel", "excavar"), 0) == ("tunel", "caminar")
+    dur = len(pal) * 0.5
+    vis = [{"clave": "canal", "accion": "senalar"}, {"clave": "1914"}, {"clave": "esclusas", "accion": "palanca"},
+           {"clave": "26"}, {"clave": "agua", "color": "azul"}, {"clave": "sequía", "accion": "inventada"}]
+    actos = planificar(texto, vis, pal, dur, "esclusa")
+    assert [e["acto"] for e in actos] == [1, 2, 3, 4] and actos[0]["ini"] == 0 and abs(actos[-1]["fin"] - dur) < 1e-6
+    assert all(x["fin"] == y["ini"] for x, y in zip(actos, actos[1:]))  # contiguos: ni huecos ni solapes
+    assert {e["escenario"] for e in actos} == {"esclusa"}  # un único lienzo: ningún escenario se repite tras dejarlo
+    assert all(abs(e["ini"] - dur * f) <= dur * .1 for e, f in zip(actos[1:], ACTOS)), [e["ini"] for e in actos]
+    ts = [e["ini"] + f["t"] for e in actos for f in e["focos"]] + [dur]
+    assert all(e["focos"][0]["t"] == 0 for e in actos) and all(b - a <= MAX_ESC + 1e-6 for a, b in zip(ts, ts[1:])), ts
+    assert [p["w"] for e in actos for f in e["frases"] for p in f["palabras"]] == texto.split()  # cada palabra una vez
+    cl = [f["clave"] for e in actos for f in e["focos"] if f["clave"]]
+    assert all(x != y for x, y in zip(cl, cl[1:])), cl
+    f0 = actos[0]["focos"][0]
+    assert (f0["clave"], f0["accion"]) == ("canal", "senalar") and all(f["accion"] in ACCIONES + [""] for e in actos for f in e["focos"])
+    assert escenario_para("xx", "El túnel de San Gotardo atraviesa la montaña") == "tunel" and escenario_para("puerto", "") == "puerto"
+    assert _frases([("Hola", 0, False), ("mundo", .1, False), ("feliz.", .2, False), ("Sí", .3, False)])[0]["palabras"][-1]["w"] == "Sí"
 
 
 _autotest()
@@ -200,10 +239,11 @@ def _trozo(escenas, modo, ruta):
         with sync_playwright() as pw:
             b, pg = _abrir(pw, w, h)
             cdp = pg.context.new_cdp_session(pg)
-            for e in escenas:
+            for e in escenas:  # pieza de un acto: e["off"] = segundos del acto ya renderizados por otra pieza
                 pg.evaluate("e => mostrar(e)", e)
+                t0 = round(e["ini"] * FPS) / FPS - (e["ini"] - e.get("off", 0))
                 for f in range(_cuadros(e)):
-                    pg.evaluate("t => setT(t)", f / FPS)
+                    pg.evaluate("t => setT(t)", max(0.0, t0 + f / FPS))
                     img = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 92, "optimizeForSpeed": True})
                     ff.stdin.write(base64.b64decode(img["data"]))
             b.close()
@@ -219,6 +259,13 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     """Renderiza las escenas planificadas a MP4 H.264 60 fps en paralelo por tramos (con el audio si se da)."""
     # el pintado por software de Chromium es el cuello de botella (~110 ms/cuadro): un proceso por cada 2 núcleos
     procesos = procesos or max(1, min(8, (os.cpu_count() or 2) // 2))
+    largo = sum(e["fin"] - e["ini"] for e in escenas) / procesos
+    piezas = []  # los actos duran 10-20 s: se parten en piezas para repartirlos entre procesos
+    for e in escenas:
+        n = max(1, round((e["fin"] - e["ini"]) / largo))
+        cuts = [round(e["ini"] + (e["fin"] - e["ini"]) * j / n, 3) for j in range(n + 1)]
+        piezas += [{**e, "ini": a, "fin": b, "off": round(a - e["ini"], 3)} for a, b in zip(cuts, cuts[1:])]
+    escenas = piezas
     total = sum(_cuadros(e) for e in escenas)
     tramos, actual, acum = [], [], 0
     for e in escenas:  # tramos contiguos de ~igual número de cuadros
@@ -252,7 +299,7 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
 
 
 def miniatura(datos, salida):
-    """Miniatura 1280x720: escena ilustrada {escena, accion} + {texto, resaltar} gigantes. JPEG < 2 MB."""
+    """Miniatura 1280x720: plano general de la obra completa {escenario} + {texto, resaltar} gigantes. JPEG < 2 MB."""
     with sync_playwright() as pw:
         b, pg = _abrir(pw, 1280, 720)
         pg.evaluate("d => miniatura(d)", datos)
@@ -267,15 +314,10 @@ DEMO_NARRACION = ("Un barco de 300 metros tiene que subir una montaña sin salir
                   "Pero ese ascensor tiene un precio, porque cada travesía gasta casi 200 millones de litros de agua dulce, "
                   "y por eso, cuando no llueve, el comercio mundial entero se preocupa.")
 DEMO = [
-    {"clave": "300 metros", "escena": "esclusa", "accion": "senalar"},
-    {"clave": "montaña", "escena": "esclusa", "accion": "nadar"},
-    {"clave": "1914", "escena": "terreno", "accion": "caminar"},
-    {"clave": "26 metros", "escena": "esclusa", "accion": "palanca", "color": "azul"},
-    {"clave": "selva", "escena": "terreno", "accion": "observar"},
-    {"clave": "ascensor", "escena": "tuberia", "accion": "palanca", "color": "azul"},
-    {"clave": "200 millones", "escena": "presa", "accion": "sorpresa", "color": "azul"},
-    {"clave": "llueve", "escena": "presa", "accion": "preocupado"},
-    {"clave": "comercio", "escena": "lecho", "accion": "nadar"},
+    {"clave": "300 metros", "accion": "senalar"}, {"clave": "montaña", "accion": "preocupado"},
+    {"clave": "1914", "accion": "observar"}, {"clave": "26 metros", "accion": "palanca", "color": "azul"},
+    {"clave": "selva"}, {"clave": "ascensor", "accion": "palanca"}, {"clave": "200 millones", "color": "azul"},
+    {"clave": "llueve", "accion": "preocupado"}, {"clave": "comercio", "accion": "celebrar"},
 ]
 
 if __name__ == "__main__":
@@ -290,10 +332,9 @@ if __name__ == "__main__":
     palabras = voz.narrar(DEMO_NARRACION, out / "voz.mp3")  # una sola toma continua
     dur = voz.masterizar(out / "voz.mp3", palabras[-1][1], out / "voz.m4a")
     print(f"Voz: {dur:.2f}s, {voz.lufs(out / 'voz.m4a'):.1f} LUFS, última palabra termina en {palabras[-1][1]:.2f}s")
-    plan = planificar(DEMO_NARRACION, DEMO, palabras, dur)
+    plan = planificar(DEMO_NARRACION, DEMO, palabras, dur, "esclusa")
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
-    print("Escenas:", " | ".join(f"{e['fin'] - e['ini']:.2f}s {e['clave']}" for e in plan))
+    print("Actos:", " | ".join(f"{e['dur']:.2f}s {len(e['focos'])} zonas" for e in plan))
     for modo in a.formatos:
         print(renderizar(plan, modo, out / f"demo_{modo}.mp4", audio=out / "voz.m4a"))
-    print(miniatura({"texto": "El ascensor que mueve el planeta", "resaltar": "planeta", "escena": "esclusa",
-                     "accion": "palanca"}, out / "miniatura.jpg"))
+    print(miniatura({"texto": "El ascensor que mueve el planeta", "resaltar": "planeta", "escenario": "esclusa"}, out / "miniatura.jpg"))

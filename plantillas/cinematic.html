@@ -5,9 +5,7 @@
 :root{--ac:#F5C400}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090909}
 #escena{position:absolute;inset:0;overflow:hidden;background:#090909}
-#mundo{position:absolute;inset:0}
-.capa{position:absolute;left:-9%;top:-9%;width:118%;height:118%;will-change:transform;transform-origin:50% 55%}
-.capa>svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+#mundo,#fondo,#primer{position:absolute;inset:0;width:100%;height:100%;display:block}
 #sub{position:absolute;text-align:center;font-family:Inter,sans-serif;font-weight:800;color:#F2F0EA;line-height:1.14;
   letter-spacing:-.01em;text-shadow:0 3px 18px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.95)}
 #sub span{display:inline-block;opacity:.36;transform-origin:50% 85%}
@@ -29,292 +27,571 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090909}
   <feGaussianBlur in="d" stdDeviation="9" result="db"/><feFlood flood-color="#000" flood-opacity=".45"/>
   <feComposite in2="db" operator="in" result="e"/><feComposite in="e" in2="SourceAlpha" operator="in" result="sombra"/>
   <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sombra"/><feMergeNode in="rim"/></feMerge></filter>
- <filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
  <filter id="bm" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
  <linearGradient id="gMarfil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBF9F3"/><stop offset=".6" stop-color="#E6E2D7"/><stop offset="1" stop-color="#BDB7AA"/></linearGradient>
  <linearGradient id="gMarfilB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D8D3C6"/><stop offset="1" stop-color="#9C968A"/></linearGradient>
  <linearGradient id="gTubo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A4845"/><stop offset=".45" stop-color="#2A2927"/><stop offset="1" stop-color="#151514"/></linearGradient>
- <linearGradient id="gConc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#66625B"/><stop offset="1" stop-color="#34322E"/></linearGradient>
- <linearGradient id="gCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0A0A"/><stop offset=".75" stop-color="#211D16"/><stop offset="1" stop-color="#2F281C"/></linearGradient>
+ <linearGradient id="gConc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#77726A"/><stop offset="1" stop-color="#3A3833"/></linearGradient>
+ <linearGradient id="gEdif" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2A2722"/><stop offset="1" stop-color="#181613"/></linearGradient>
+ <linearGradient id="gCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0A0A"/><stop offset=".72" stop-color="#211D16"/><stop offset="1" stop-color="#33291B"/></linearGradient>
  <linearGradient id="gAgua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A8EF0" stop-opacity=".92"/><stop offset="1" stop-color="#0B1E3F" stop-opacity=".97"/></linearGradient>
  <linearGradient id="gMar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E6BD0"/><stop offset=".5" stop-color="#123063"/><stop offset="1" stop-color="#06142A"/></linearGradient>
+ <linearGradient id="gCalor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EF4444" stop-opacity="0"/><stop offset="1" stop-color="#EF4444" stop-opacity=".45"/></linearGradient>
+ <radialGradient id="gMagma"><stop offset="0" stop-color="#F5C400"/><stop offset=".45" stop-color="#EF4444"/><stop offset="1" stop-color="#7A1D1D" stop-opacity=".9"/></radialGradient>
+ <radialGradient id="gCopa" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="#5A503F"/><stop offset=".5" stop-color="#2D2922"/><stop offset="1" stop-color="#14120F"/></radialGradient>
  <radialGradient id="gHalo"><stop offset="0" stop-color="#F5C400" stop-opacity=".5"/><stop offset=".45" stop-color="#F5C400" stop-opacity=".1"/><stop offset="1" stop-color="#F5C400" stop-opacity="0"/></radialGradient>
- <radialGradient id="gHaloM"><stop offset="0" stop-color="#F2F0EA" stop-opacity=".5"/><stop offset="1" stop-color="#F2F0EA" stop-opacity="0"/></radialGradient>
  <pattern id="pRoca" width="96" height="72" patternUnits="userSpaceOnUse"><path d="M6 14l16-4M44 32l12 5M74 12l10-6M16 56l14 3M62 60l16-5M30 40l6-8" stroke="#000" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/>
   <path d="M26 10l10 2M80 44l8 4M50 50l6 3" stroke="#F2F0EA" stroke-opacity=".08" stroke-width="2" stroke-linecap="round"/><circle cx="52" cy="18" r="3" fill="#000" fill-opacity=".35"/><circle cx="12" cy="36" r="2" fill="#F2F0EA" fill-opacity=".08"/></pattern>
  <pattern id="pConc" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="8" cy="9" r="1.6" fill="#000" fill-opacity=".3"/><circle cx="28" cy="22" r="1.2" fill="#000" fill-opacity=".25"/><circle cx="17" cy="33" r="1" fill="#F2F0EA" fill-opacity=".14"/></pattern>
- <pattern id="pPanel" width="220" height="150" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="214" height="144" rx="6" fill="#1A1A1A" stroke="#0C0C0C" stroke-width="4"/>
-  <circle cx="14" cy="14" r="3" fill="#2E2E2E"/><circle cx="206" cy="14" r="3" fill="#2E2E2E"/><circle cx="14" cy="136" r="3" fill="#2E2E2E"/><circle cx="206" cy="136" r="3" fill="#2E2E2E"/></pattern>
- <pattern id="pRayas" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="20" height="40" fill="#F5C400"/><rect x="20" width="20" height="40" fill="#111"/></pattern>
 </defs></svg>
-<div id="escena"><div id="mundo"></div><div id="vineta"></div><canvas id="grano"></canvas><div id="sub"></div><div id="titulo"></div></div>
+<div id="escena"><svg id="fondo" preserveAspectRatio="none"></svg><svg id="mundo" preserveAspectRatio="none"></svg><svg id="primer"></svg>
+<div id="vineta"></div><canvas id="grano"></canvas><div id="sub"></div><div id="titulo"></div></div>
 <script>
-// Escenas ilustradas a pantalla completa con vista en corte: entorno físico (superficie + subsuelo/agua/interior),
-// mecanismo animado con flechas de fuerza y el Observador Marfil articulado actuando dentro. Todo determinista en t.
+// Historia visual continua: UN lienzo ilustrado amplio por video (coordenadas de mundo, suelo en y=1000) que evoluciona
+// en 4 actos (1 intacto/problema · 2 corte en rayos X con la obra paso a paso · 3 mecanismo de cerca · 4 obra completa).
+// Cada palabra clave mueve la cámara (viewBox) a una zona nueva del lienzo: sin cortes dentro del acto. Determinista en t.
 const COLORES = {amarillo: '#F5C400', verde: '#10B981', rojo: '#EF4444', azul: '#3B82F6'};
-let W, H, V, U, CW, CH, X0, X1, Y0, Y1, E = null, CAPAS = [], ESCENA = null, SITIO = null;
+const G = 1000, BX0 = -2500, BX1 = 5500, BY0 = -2500, BY1 = 5000;
+let W, H, V, E = null, ESCENA = null, CAMK = [], FASES = [], NPASOS = 1, ANIMS = {}, CURF = -1;
 const $ = s => document.querySelector(s), byId = s => document.getElementById(s);
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const oc = x => 1 - Math.pow(1 - x, 3);
 const tramo = (t, a, b) => cl((t - a) / Math.max(.01, b - a));
 const f1 = x => (+x).toFixed(1);
-const q = (h, v) => V ? v : h;  // valor horizontal / vertical
 const xml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const norm = s => String(s).normalize('NFKD').replace(/[^\w]/g, '').toLowerCase();
+const rad = a => a * Math.PI / 180;
 function rng(s) { s = (s >>> 0) || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
 
-// ------------------------------------------------------------------ piezas de dibujo
-function linea(r, x0, x1, y, amp, pasos = 48) {  // borde natural irregular y determinista
-  const f = [1 + r() * 2, 3 + r() * 4, 8 + r() * 6], p = [r() * 6, r() * 6, r() * 6], pts = [];
-  for (let i = 0; i <= pasos; i++) {
-    const u = i / pasos;
-    pts.push([x0 + (x1 - x0) * u, y + amp * (.55 * Math.sin(u * f[0] * 3 + p[0]) + .3 * Math.sin(u * f[1] * 3 + p[1]) + .15 * Math.sin(u * f[2] * 3 + p[2]))]);
-  }
-  return pts;
+// ------------------------------------------------------------------ piezas de dibujo (unidades de mundo)
+const perfil = (fn, pasos = 200) => Array.from({length: pasos + 1}, (_, i) => { const x = BX0 + (BX1 - BX0) * i / pasos; return [x, fn(x)]; });
+function linea(r, x0, x1, y, amp, pasos = 160) {
+  const f = [1 + r() * 2, 3 + r() * 4, 8 + r() * 6], p = [r() * 6, r() * 6, r() * 6];
+  return Array.from({length: pasos + 1}, (_, i) => { const u = i / pasos;
+    return [x0 + (x1 - x0) * u, y + amp * (.55 * Math.sin(u * f[0] * 9 + p[0]) + .3 * Math.sin(u * f[1] * 9 + p[1]) + .15 * Math.sin(u * f[2] * 9 + p[2]))]; });
+}
+function yAt(pts, x) {
+  const u = (x - pts[0][0]) / (pts[pts.length - 1][0] - pts[0][0]) * (pts.length - 1), i = cl(Math.floor(u), 0, pts.length - 2), k = u - i;
+  return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k;
 }
 const poli = pts => pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
 const ruta = pts => 'M' + pts.map(p => f1(p[0]) + ' ' + f1(p[1])).join(' L');
-const TONOS = ['#2F2A22', '#28241E', '#221F1A', '#1C1A16', '#171512', '#121110'];
-function estratos(r, sup, yfin, n = 5) {  // capas de tierra/roca horizontales cortadas por la superficie sup
-  const top = Math.min(...sup.map(p => p[1])), g = (yfin - top) / n;
+const TONOS = ['#302B23', '#29251F', '#231F1A', '#1D1A16', '#181613', '#141210', '#100F0D'];
+function estratos(r, sup, g = 130, n = 7) {  // capas horizontales de tierra/roca cortadas por la superficie
+  const top = Math.min(...sup.map(p => p[1]));
   let s = '', arriba = sup;
   for (let k = 0; k < n; k++) {
     const ond = linea(r, 0, 1, 0, g * .22, sup.length - 1);
-    const abajo = k === n - 1 ? sup.map(p => [p[0], Y1 + 60]) : sup.map((p, i) => [p[0], Math.max(p[1], top + g * (k + 1) + ond[i][1])]);
+    const abajo = k === n - 1 ? sup.map(p => [p[0], BY1]) : sup.map((p, i) => [p[0], Math.max(p[1], top + g * (k + 1) + ond[i][1])]);
     const pol = poli(arriba) + ' ' + poli([...abajo].reverse());
     s += `<polygon points="${pol}" fill="${TONOS[k % TONOS.length]}"/><polygon points="${pol}" fill="url(#pRoca)" opacity=".6"/>`;
-    if (k < n - 1) s += `<polyline points="${poli(abajo)}" fill="none" stroke="#3B352C" stroke-width="2" opacity=".6"/>`;
-    for (let j = 0; j < 5; j++) {
-      const i = Math.floor(r() * sup.length), a = arriba[i][1], b = Math.min(abajo[i][1], Y1), rx = U * (.008 + r() * .018);
-      if (b - a > rx * 2.4) s += `<ellipse cx="${f1(sup[i][0])}" cy="${f1(a + (b - a) * (.3 + .4 * r()))}" rx="${f1(rx)}" ry="${f1(rx * .62)}" fill="#3A342B"/>`;
+    if (k < n - 1) s += `<polyline points="${poli(abajo)}" fill="none" stroke="#3B352C" stroke-width="3" opacity=".6"/>`;
+    for (let j = 0; j < 16; j++) {
+      const x = -300 + r() * 3600, a = yAt(arriba, x), b = Math.min(yAt(abajo, x), top + g * (n + 2)), rx = 12 + r() * 30;
+      if (b - a > rx * 2.4) s += `<ellipse cx="${f1(x)}" cy="${f1(a + (b - a) * (.3 + .4 * r()))}" rx="${f1(rx)}" ry="${f1(rx * .62)}" fill="#3A342B"/>`;
     }
     arriba = abajo;
   }
-  return s + `<polyline points="${poli(sup)}" fill="none" stroke="#5A5040" stroke-width="3"/>`;
+  return s + `<polyline points="${poli(sup)}" fill="none" stroke="#5A5040" stroke-width="5"/>`;
 }
-function cielo(r, hy) {  // cielo cálido, sol con halo y sierra lejana
-  const sx = W * (.2 + r() * .6), cr = linea(r, X0, X1, hy - H * .05, H * .045);
-  return `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${hy - Y0 + H * .1}" fill="url(#gCielo)"/>
-    <circle cx="${f1(sx)}" cy="${f1(hy - H * .14)}" r="${f1(U * .4)}" fill="url(#gHalo)"/><circle cx="${f1(sx)}" cy="${f1(hy - H * .14)}" r="${f1(U * .04)}" fill="#F2F0EA" opacity=".9"/>
-    <polygon points="${X0},${f1(hy + H * .1)} ${poli(cr)} ${X1},${f1(hy + H * .1)}" fill="#1B1915"/>`;
-}
-const agua = (x0, x1, y0, y1) => `<rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(x1 - x0)}" height="${f1(y1 - y0)}" fill="url(#gAgua)"/><path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}" stroke="#BFDBFE" stroke-width="3" opacity=".8"/>`;
-function ola(x0, x1, y, t, amp) {
+// suelo opaco del acto 1 (obra intacta): tapa los estratos hasta que la vista en corte los revela
+const tapa = sup => `<polygon points="${poli(sup)} ${BX1},${BY1} ${BX0},${BY1}" fill="#1A1713"/><polygon points="${poli(sup)} ${BX1},${BY1} ${BX0},${BY1}" fill="url(#pRoca)" opacity=".3"/>
+  <polyline points="${poli(sup)}" fill="none" stroke="#5A5040" stroke-width="5"/>`;
+const rayos = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#F2F0EA" opacity=".035"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="4" stroke-dasharray="18 12"/>`;
+const agua = (x0, x1, y0, y1) => `<rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(x1 - x0)}" height="${f1(y1 - y0)}" fill="url(#gAgua)"/><path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}" stroke="#BFDBFE" stroke-width="4" opacity=".8"/>`;
+function ola(x0, x1, y, t, amp = 6) {
   let d = '';
-  for (let i = 0; i <= 28; i++) { const x = x0 + (x1 - x0) * i / 28; d += (i ? 'L' : 'M') + f1(x) + ' ' + f1(y + amp * Math.sin(x / 70 + t * 3)); }
+  for (let i = 0; i <= 40; i++) { const x = x0 + (x1 - x0) * i / 40; d += (i ? 'L' : 'M') + f1(x) + ' ' + f1(y + amp * Math.sin(x / 60 + t * 3)); }
   return d;
 }
-// flecha de fuerza amarilla con contorno oscuro; setT la hace crecer y vibrar en su dirección
-function flecha(x, y, ang, len, fase = 0) {
+function flecha(x, y, ang, len, fase = 0) {  // flecha de fuerza amarilla con contorno oscuro (crece y vibra en su dirección)
   const w = len * .17, hw = len * .44, hl = len * .4, L = len / 2;
   return `<g data-fl="${f1(x)},${f1(y)},${ang},${fase}"><path d="M${-L} ${-w / 2}L${L - hl} ${-w / 2}L${L - hl} ${-hw / 2}L${L} 0L${L - hl} ${hw / 2}L${L - hl} ${w / 2}L${-L} ${w / 2}Z"
-    fill="#F5C400" stroke="#090909" stroke-width="${f1(Math.max(4, len * .05))}" stroke-linejoin="round"/></g>`;
+    fill="#F5C400" stroke="#090909" stroke-width="${f1(Math.max(5, len * .05))}" stroke-linejoin="round"/></g>`;
 }
-// partícula que recorre (dx, dy) cada `per` s desde (x, y): burbujas, sedimento, flujo interno
 const pt = (x, y, dx, dy, per, fase, rr, fill, op = 1) =>
   `<circle r="${f1(rr)}" fill="${fill}" data-op="${op}" data-pt="${f1(x)},${f1(y)},${f1(dx)},${f1(dy)},${per},${fase.toFixed(3)}"/>`;
+const mv = (x, y, dx, dy, per, fase, inner) => `<g data-mv="${f1(x)},${f1(y)},${f1(dx)},${f1(dy)},${per},${fase}">${inner}</g>`;
+function obstaculo(x, y) {  // el problema del acto 1 (rojo: peligro / pérdida)
+  return `<circle cx="${x}" cy="${y}" r="74" fill="none" stroke="#EF4444" stroke-width="7" data-pulse="1"/><circle cx="${x}" cy="${y}" r="48" fill="#EF4444" stroke="#090909" stroke-width="5"/>
+    <path d="M${x - 18} ${y - 18}L${x + 18} ${y + 18}M${x + 18} ${y - 18}L${x - 18} ${y + 18}" stroke="#F2F0EA" stroke-width="10" stroke-linecap="round"/>`;
+}
+function arbol(r, x, y, h) {  // copa orgánica de varios lóbulos con volumen (luz arriba a la izquierda) y sombra al pie
+  const tw = h * .06;
+  let copa = '';
+  for (let i = 0, n = 6 + (r() * 3 | 0); i < n; i++) {
+    const a = -Math.PI / 2 + (r() - .5) * 2.6, d = h * .2 * r();
+    copa += `<circle cx="${f1(x + Math.cos(a) * d * 1.4)}" cy="${f1(y - h * .64 + Math.sin(a) * d)}" r="${f1(h * (.15 + r() * .11))}" fill="url(#gCopa)"/>`;
+  }
+  return `<ellipse cx="${f1(x + h * .14)}" cy="${f1(y + 2)}" rx="${f1(h * .36)}" ry="${f1(h * .06)}" fill="#000" opacity=".5" filter="url(#bm)"/>
+    <path d="M${f1(x - tw)} ${f1(y)}Q${f1(x - tw * .4)} ${f1(y - h * .32)} ${f1(x - tw * .35)} ${f1(y - h * .6)}L${f1(x + tw * .35)} ${f1(y - h * .6)}Q${f1(x + tw * .4)} ${f1(y - h * .32)} ${f1(x + tw)} ${f1(y)}Z" fill="#1E1B16"/>
+    <path d="M${f1(x)} ${f1(y - h * .45)}l${f1(-h * .12)} ${f1(-h * .12)}M${f1(x)} ${f1(y - h * .5)}l${f1(h * .1)} ${f1(-h * .14)}" stroke="#1E1B16" stroke-width="${f1(tw * .6)}" stroke-linecap="round"/>${copa}
+    <path d="M${f1(x - h * .2)} ${f1(y - h * .78)}q${f1(h * .1)} ${f1(-h * .12)} ${f1(h * .24)} ${f1(-h * .1)}" stroke="#F5C400" stroke-opacity=".28" stroke-width="${f1(h * .025)}" fill="none" stroke-linecap="round"/>`;
+}
+const arboleda = (r, sup, xs, h0 = 140) => xs.map(x => arbol(r, x, yAt(sup, x) + 4, h0 + r() * h0 * .6)).join('');
+function ciudad(r, x0, x1, y, hmax) {  // [edificios, ventanas encendidas (acto 4)]
+  let base = '', luces = '';
+  for (let x = x0; x < x1;) {
+    const w = 90 + r() * 80, h = hmax * (.4 + r() * .6);
+    base += `<rect x="${f1(x)}" y="${f1(y - h)}" width="${f1(w)}" height="${f1(h)}" fill="url(#gEdif)" stroke="#090909" stroke-width="3"/>`;
+    for (let c = 0; c < Math.floor((w - 16) / 30); c++) for (let f = 0; f < Math.floor((h - 20) / 42); f++) {
+      const wx = x + 12 + c * 30, wy = y - h + 16 + f * 42;
+      base += `<rect x="${f1(wx)}" y="${f1(wy)}" width="14" height="20" fill="#2C2822"/>`;
+      if (r() < .6) luces += `<rect x="${f1(wx)}" y="${f1(wy)}" width="14" height="20" fill="#F5C400" opacity=".85"/>`;
+    }
+    x += w + 14 + r() * 20;
+  }
+  return [base, luces];
+}
 function barco(w) {  // casco centrado en x=0 con la línea de flotación en y=0
   const h = w * .16;
-  let s = `<path d="M${-w / 2} ${-h * .7}L${w / 2} ${-h * .7}L${w * .42} ${h * .55}L${-w * .44} ${h * .55}Z" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>`;
-  for (let i = 0; i < 6; i++) s += `<rect x="${f1(-w * .44 + i * w * .12)}" y="${f1(-h * 1.25)}" width="${f1(w * .11)}" height="${f1(h * .55)}" fill="${['#E6E2D7', '#3A3A3A', '#F5C400'][i % 3]}" stroke="#090909" stroke-width="2"/>`;
-  return s + `<rect x="${f1(w * .3)}" y="${f1(-h * 2)}" width="${f1(w * .12)}" height="${f1(h * 1.3)}" fill="url(#gMarfil)" stroke="#090909" stroke-width="2"/>`;
+  let s = `<path d="M${-w / 2} ${-h * .7}L${w / 2} ${-h * .7}L${w * .42} ${h * .55}L${-w * .44} ${h * .55}Z" fill="url(#gTubo)" stroke="#090909" stroke-width="4"/>`;
+  for (let i = 0; i < 6; i++) s += `<rect x="${f1(-w * .44 + i * w * .12)}" y="${f1(-h * 1.25)}" width="${f1(w * .11)}" height="${f1(h * .55)}" fill="${['#E6E2D7', '#3A3A3A', '#F5C400'][i % 3]}" stroke="#090909" stroke-width="3"/>`;
+  return s + `<rect x="${f1(w * .3)}" y="${f1(-h * 2)}" width="${f1(w * .12)}" height="${f1(h * 1.3)}" fill="url(#gMarfil)" stroke="#090909" stroke-width="3"/>`;
+}
+const coche = () => `<rect x="-50" y="-34" width="100" height="24" rx="9" fill="#E6E2D7" stroke="#090909" stroke-width="3"/><rect x="-30" y="-50" width="56" height="20" rx="7" fill="#BDB7AA" stroke="#090909" stroke-width="3"/>
+  <circle cx="-28" cy="-10" r="11" fill="#1A1A1A"/><circle cx="28" cy="-10" r="11" fill="#1A1A1A"/><circle cx="47" cy="-25" r="6" fill="#F5C400"/>`;
+function tren() {  // morro en x=0..220, coches hacia -x, ruedas en y=0
+  let s = `<path d="M0 -112Q160 -104 220 -14L0 -14Z" fill="url(#gMarfil)" stroke="#090909" stroke-width="4"/><path d="M14 -98Q110 -92 166 -50L14 -60Z" fill="#242424"/>`;
+  for (let k = 0; k < 3; k++) { const x = -k * 440 - 430; s += `<rect x="${x}" y="-112" width="428" height="98" rx="18" fill="url(#gMarfil)" stroke="#090909" stroke-width="4"/><rect x="${x + 18}" y="-90" width="392" height="24" rx="8" fill="#242424"/><rect x="${x}" y="-42" width="428" height="10" fill="#F5C400"/>`; }
+  return s;
+}
+function torreElec(x, y, h) {  // apoyo de alta tensión de celosía; brazos en y-h+40
+  let s = `<path d="M${x - 70} ${f1(y)}L${x - 14} ${f1(y - h)}L${x + 14} ${f1(y - h)}L${x + 70} ${f1(y)}" stroke="#8A857C" stroke-width="8" fill="none"/>`;
+  for (let k = 1; k < 5; k++) { const yy = y - h * k / 5, a = 70 - 56 * k / 5, b = 70 - 56 * (k + 1) / 5; s += `<path d="M${f1(x - a)} ${f1(yy + h / 5)}L${f1(x + b)} ${f1(yy)}M${f1(x + a)} ${f1(yy + h / 5)}L${f1(x - b)} ${f1(yy)}" stroke="#6B665E" stroke-width="5"/>`; }
+  return s + `<path d="M${x - 110} ${f1(y - h + 40)}H${x + 110}M${x - 90} ${f1(y - h + 110)}H${x + 90}" stroke="#8A857C" stroke-width="9"/>
+    <circle cx="${x - 110}" cy="${f1(y - h + 52)}" r="9" fill="#E6E2D7"/><circle cx="${x + 110}" cy="${f1(y - h + 52)}" r="9" fill="#E6E2D7"/>`;
+}
+function grua(x, y) {  // grúa pórtico de muelle; pluma en y-594 de x-560 a x+240
+  return `<g stroke="#090909" stroke-width="3"><rect x="${x - 92}" y="${y - 560}" width="24" height="560" fill="#E6E2D7"/><rect x="${x + 68}" y="${y - 560}" width="24" height="560" fill="#E6E2D7"/>
+    <path d="M${x - 80} ${y - 40}L${x + 80} ${y - 300}M${x + 80} ${y - 40}L${x - 80} ${y - 300}" stroke="#BDB7AA" stroke-width="10"/>
+    <rect x="${x - 560}" y="${y - 594}" width="800" height="34" fill="#F5C400"/><rect x="${x - 110}" y="${y - 650}" width="170" height="58" fill="#E6E2D7"/>
+    <path d="M${x - 10} ${y - 650}L${x - 400} ${y - 594}M${x - 10} ${y - 650}L${x + 230} ${y - 594}" stroke="#BDB7AA" stroke-width="6"/></g>`;
 }
 function tuneladora(L, h) {  // frente de corte en x=0, suelo en y=0, avanza hacia +x
-  let dientes = '';
-  for (let k = -1; k < 9; k++) dientes += `<path d="M${f1(h * .04)} ${f1(-h + k * h / 8)}l${f1(h * .07)} ${f1(h / 16)}l${f1(-h * .07)} ${f1(h / 16)}Z" fill="#BDB7AA" stroke="#090909" stroke-width="2"/>`;
-  return `<rect x="${f1(-L)}" y="${f1(-h * .9)}" width="${f1(L * .96)}" height="${f1(h * .82)}" rx="${f1(h * .12)}" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>
+  let d = '';
+  for (let k = -1; k < 9; k++) d += `<path d="M${f1(h * .04)} ${f1(-h + k * h / 8)}l${f1(h * .08)} ${f1(h / 16)}l${f1(-h * .08)} ${f1(h / 16)}Z" fill="#BDB7AA" stroke="#090909" stroke-width="3"/>`;
+  return `<rect x="${f1(-L)}" y="${f1(-h * .9)}" width="${f1(L * .96)}" height="${f1(h * .82)}" rx="${f1(h * .12)}" fill="url(#gTubo)" stroke="#090909" stroke-width="4"/>
     ${[.25, .5, .75].map(f => `<rect x="${f1(-L * f)}" y="${f1(-h * .9)}" width="${f1(L * .04)}" height="${f1(h * .82)}" fill="#F5C400" opacity=".85"/>`).join('')}
-    <clipPath id="cDientes"><rect x="0" y="${f1(-h)}" width="${f1(h * .2)}" height="${f1(h)}"/></clipPath>
-    <g clip-path="url(#cDientes)"><g id="dientes">${dientes}</g></g>
-    <rect x="${f1(-h * .1)}" y="${f1(-h)}" width="${f1(h * .14)}" height="${f1(h)}" rx="${f1(h * .05)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`;
+    <clipPath id="cDientes"><rect x="0" y="${f1(-h)}" width="${f1(h * .2)}" height="${f1(h)}"/></clipPath><g clip-path="url(#cDientes)"><g id="dientes">${d}</g></g>
+    <rect x="${f1(-h * .1)}" y="${f1(-h)}" width="${f1(h * .14)}" height="${f1(h)}" rx="${f1(h * .05)}" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>`;
 }
-const polvo = r => Array.from({length: 14}, () => pt(X0 + r() * (X1 - X0), Y0 + r() * (Y1 - Y0), (r() - .5) * U * .08, -U * .06, 5 + r() * 4, r(), U * (.002 + r() * .004), '#F2F0EA', .25)).join('');
+function cielo(r) {  // va en su propia capa con paralaje; el horizonte cae en y=G como en el mundo
+  const sx = 400 + r() * 2200, cr = linea(r, BX0, BX1, G - 150, 70);
+  return `<rect x="${BX0}" y="${BY0}" width="${BX1 - BX0}" height="${G + 400 - BY0}" fill="url(#gCielo)"/>
+    <circle cx="${f1(sx)}" cy="440" r="800" fill="url(#gHalo)"/><circle cx="${f1(sx)}" cy="440" r="62" fill="#F2F0EA" opacity=".92"/>
+    <polygon points="${BX0},${G + 400} ${poli(cr)} ${BX1},${G + 400}" fill="#1B1915"/>`;
+}
 
-// ------------------------------------------------------------------ escenarios en corte
-// Cada uno devuelve {fondo, base, anim, frente?, a(t, dur), sitio(accion) -> {x, y, h, flip?, nada?, avance?}}
+// ------------------------------------------------------------------ los 12 lienzos
+// Cada uno devuelve {capas: [[fase, svg]], zonas: {1..4: [[x, y, w, h, anclaX?, anclaY?]]}, sitios: {1..4: {...}}, a(t, est)}.
+// Fases: sup (siempre) · pre (intacto, acto 1) · obst (el problema, acto 1) · corte (rayos X, actos 2-4) ·
+// pasoK (la obra aparece paso a paso en el acto 2) · mec (mecanismo, actos 3-4) · fin (obra operando, acto 4) · fig (Observador).
 const ESC = {
-  esclusa(r, e) {  // la cámara se llena desde el lago por un conducto bajo el suelo y eleva el barco
-    const gy = q(H * .45, H * .47), piso = q(H * .86, H * .83), lo = q(H * .7, H * .68), hi = gy + U * .03, hf = q(H * .3, H * .17);
-    const x0 = q(W * .12, W * .1), x1 = q(W * .33, W * .33), x2 = q(W * .72, W * .8), mw = U * .035;
-    const c0 = x1 + mw / 2, c1 = x2 - mw / 2, ancho = c1 - c0, bx = c0 + ancho * .64, bw = ancho * .52, tubY = piso + U * .06, tubH = U * .05;
-    const muro = x => `<rect x="${f1(x - mw / 2)}" y="${f1(gy - U * .04)}" width="${f1(mw)}" height="${f1(piso - gy + U * .04)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>
-      <rect x="${f1(x - mw / 2)}" y="${f1(gy - U * .04)}" width="${f1(mw)}" height="${f1(piso - gy + U * .04)}" fill="url(#pConc)"/>`;
-    const hueco = (a, b) => `<rect x="${f1(a)}" y="${f1(gy - 2)}" width="${f1(b - a)}" height="${f1(piso - gy + 2)}" fill="#0C0E11"/>`;
-    const base = estratos(r, linea(r, X0, X1, gy, 2), Y1, 5) + hueco(X0, x0) + agua(X0, x0, lo, piso) + hueco(c0, c1) + hueco(x2, X1) + agua(x2 + mw / 2, X1, hi, piso) +
-      `<rect x="${X0}" y="${f1(piso)}" width="${f1(X1 - X0)}" height="${f1(U * .025)}" fill="url(#gConc)"/>
-       <rect x="${f1(c0 + ancho * .2)}" y="${f1(tubY - tubH / 2)}" width="${f1(X1 - c0 - ancho * .2)}" height="${f1(tubH)}" rx="${f1(tubH / 2)}" fill="#0E1C33" stroke="#4A4640" stroke-width="${f1(U * .01)}"/>
-       ${[.3, .5, .7].map(f => `<rect x="${f1(c0 + ancho * f - U * .012)}" y="${f1(piso - 2)}" width="${f1(U * .024)}" height="${f1(tubY - piso)}" fill="#0E1C33"/>`).join('')}
-       <rect x="${f1(x2 + U * .08)}" y="${f1(piso - 2)}" width="${f1(U * .03)}" height="${f1(tubY - piso)}" fill="#0E1C33"/>${muro(x1)}${muro(x2)}`;
-    let anim = `<rect id="agC" x="${f1(c0)}" width="${f1(ancho)}" fill="url(#gAgua)"/><g id="barco">${barco(bw)}</g>
-      <path id="agCs" fill="none" stroke="#BFDBFE" stroke-width="3" opacity=".85"/>`;
-    for (let j = 0; j < 10; j++) anim += pt(X1 - U * .02, tubY + (r() - .5) * tubH * .5, -(X1 - c0 - ancho * .3), 0, 1.6, j / 10, U * .006, '#BFDBFE', .85);
-    for (const f of [.3, .5, .7]) for (let j = 0; j < 3; j++) anim += pt(c0 + ancho * f + (r() - .5) * U * .02, piso, 0, -U * .14, 1.1, j / 3 + r() * .2, U * .007, '#DBEAFE', .7);
-    anim += [.3, .5, .7].map((f, i) => flecha(c0 + ancho * f, piso - U * .13, -90, U * .12, i)).join('') + flecha(x2, tubY, 180, U * .09, 3);
-    const nivel = (t, dur) => lo + (hi - lo) * io(tramo(t, .15, Math.max(1.6, dur * .95)));
-    return {fondo: cielo(r, gy), base, anim, frente: `<rect id="agF" x="${f1(c0)}" width="${f1(ancho)}" fill="#3B82F6" opacity=".3"/>`,
-      a(t, dur) {
-        const L = nivel(t, dur);
-        for (const id of ['agC', 'agF']) { const el = byId(id); el.setAttribute('y', f1(L)); el.setAttribute('height', f1(piso - L)); }
-        byId('agCs').setAttribute('d', ola(c0, c1, L, t, U * .005));
-        byId('barco').setAttribute('transform', `translate(${f1(bx)} ${f1(L + Math.sin(t * 2) * 2)})`);
-      },
-      sitio: acc => acc === 'nadar' ? {x: c0 + ancho * .17, y: (t, dur) => nivel(t, dur) + hf * .58, h: hf, nada: true}
-                                    : {x: (x0 + x1) / 2 - (acc === 'palanca' ? hf * .14 : 0), y: gy, h: hf}};
+  esclusa(r) {
+    const mar = 1180, c0 = 900, c1 = 1900, fl = 1700, tb = 1765;
+    const sup = perfil(x => G + (x < 470 || x > 2470 ? 620 : 0) + 4 * Math.sin(x / 90));
+    const loma = perfil(x => G - 260 * Math.exp(-(((x - 1400) / 450) ** 2)));
+    const muro = x => `<rect x="${x - 25}" y="${G - 60}" width="50" height="${fl - G + 80}" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><rect x="${x - 25}" y="${G - 60}" width="50" height="${fl - G + 80}" fill="url(#pConc)"/>`;
+    let mec = `<rect id="agC" x="${c0 + 25}" width="${c1 - c0 - 50}" fill="url(#gAgua)"/><g id="barcoC">${barco(520)}</g><path id="agCs" fill="none" stroke="#BFDBFE" stroke-width="5"/>`;
+    for (let j = 0; j < 12; j++) mec += pt(2600, tb + (r() - .5) * 24, -1400, 0, 1.6, j / 12, 9, '#BFDBFE', .9);
+    for (const x of [1150, 1400, 1650]) for (let j = 0; j < 3; j++) mec += pt(x + (r() - .5) * 30, fl, 0, -150, 1.1, j / 3 + r() * .2, 10, '#DBEAFE', .7);
+    mec += [1150, 1400, 1650].map((x, i) => flecha(x, 1560, -90, 150, i)).join('') + flecha(2200, tb, 180, 120, 3);
+    const [cb, cl] = ciudad(r, 2700, 3300, G, 260);
+    return {capas: [
+      ['sup', estratos(r, sup) + agua(BX0, 470, mar, 1640) + agua(2470, BX1, G, 1640) + `<g transform="translate(150 ${mar})">${barco(380)}</g>` + cb],
+      ['pre', tapa(sup) + `<polygon points="${poli(loma)} ${BX1},${G + 6} ${BX0},${G + 6}" fill="#1E1C17"/>` + arboleda(r, loma, [620, 780, 950, 1120, 1280, 1460, 1620, 1790, 1960, 2140, 2300])],
+      ['obst', obstaculo(1400, 610)],
+      ['corte', rayos(540, G - 40, 1860, 900)],
+      ['paso0', `<rect x="${c0}" y="${G - 2}" width="${c1 - c0}" height="${fl - G + 2}" fill="#0C0E11"/>`],
+      ['paso1', muro(c0) + muro(c1) + `<rect x="${c0 - 25}" y="${fl}" width="${c1 - c0 + 50}" height="34" fill="url(#gConc)"/>`],
+      ['paso2', `<rect x="1100" y="${tb - 22}" width="1550" height="44" rx="22" fill="#0E1C33" stroke="#4A4640" stroke-width="10"/>` +
+        [1150, 1400, 1650].map(x => `<rect x="${x - 14}" y="${fl}" width="28" height="${tb - fl}" fill="#0E1C33"/>`).join('') + `<rect x="2586" y="1640" width="28" height="${tb - 1640}" fill="#0E1C33"/>`],
+      ['paso3', `<rect x="1930" y="${G - 150}" width="190" height="150" fill="url(#gEdif)" stroke="#090909" stroke-width="4"/><rect x="1955" y="${G - 120}" width="140" height="34" fill="#2C2822"/>`],
+      ['mec', mec], ['fig'],
+      ['fin', cl + `<rect x="1955" y="${G - 120}" width="140" height="34" fill="#F5C400" opacity=".85"/>` + mv(-600, mar, 700, 0, 14, 0, barco(380)) + mv(2700, G, 900, 0, 16, .3, barco(420))],
+    ],
+    zonas: {1: [[-200, 250, 3400, 1500], [500, 450, 1800, 700, 1400, 620], [2300, 600, 1200, 600, 2900, 850]],
+            2: [[700, 800, 1400, 1000, 1400, 1000], [750, 950, 1300, 900, 1400, 1700], [1000, 1450, 1800, 450, 1800, 1765], [1700, 700, 700, 500, 2020, 860]],
+            3: [[850, 820, 1150, 950, 1400, 1250], [1600, 1500, 1200, 420, 2100, 1765]],
+            4: [[400, 450, 2400, 1300], [-400, 150, 3800, 1800]]},
+    sitios: {1: {x: 640, y: yAt(loma, 640), acc: ['observar', 'senalar', 'preocupado']}, 2: {x: 790, y: G, acc: ['excavar', 'senalar', 'observar']},
+             3: {x: 2010, y: G, flip: true, acc: ['palanca', 'senalar', 'observar']}, 4: {x: 760, y: G, acc: ['celebrar', 'senalar', 'observar']}},
+    a(t, est) {
+      if (est.acto < 3) return;
+      const L = mar - (mar - G) * io(tramo(est.ta, .4, est.dur * (est.acto === 3 ? .9 : .55))), el = byId('agC');
+      el.setAttribute('y', f1(L)); el.setAttribute('height', f1(fl - L));
+      byId('agCs').setAttribute('d', ola(c0 + 25, c1 - 25, L, t));
+      byId('barcoC').setAttribute('transform', `translate(1460 ${f1(L + Math.sin(t * 2) * 3)})`);
+    }};
   },
-  tunel(r, e) {  // montaña en corte (rayos X): la tuneladora avanza y el peso de la roca presiona la bóveda
-    const gy = q(H * .72, H * .68), hf = q(H * .23, H * .14), th = hf * 1.5, tf = gy - U * .02, tt = tf - th;
-    const px = q(W * .56, W * .52), py = q(H * .24, H * .27), dig = e.accion === 'excavar';
-    const ridge = [];
-    for (let i = 0; i <= 60; i++) {
-      const x = X0 + (X1 - X0) * i / 60, d = (x - px) / q(W * .3, W * .45);
-      ridge.push([x, gy - (gy - py) * Math.exp(-d * d) * (1 + .05 * Math.sin(i * .9 + r() * .5))]);
-    }
-    const nieve = ridge.filter(p => p[1] < py + (gy - py) * .15);
-    const lm = q(hf * 2.2, hf * 1.2), xa = q(W * .46, W * .5), xb = q(W * .72, W * .78), xf = (t, dur) => xa + (xb - xa) * tramo(t, 0, Math.max(2, dur));
-    const base = estratos(r, ridge, Y1, 6) + (nieve.length > 2 ? `<polygon points="${poli(nieve)}" fill="#F2F0EA" opacity=".85"/>` : '') +
-      `<polyline points="${poli(ridge)}" fill="none" stroke="#F2F0EA" stroke-opacity=".4" stroke-width="3" stroke-dasharray="14 10"/>`;
+  tunel(r) {
+    const ridge = perfil(x => G - 750 * Math.exp(-(((x - 1500) / 700) ** 2)) * (1 + .03 * Math.sin(x / 60)));
+    const t0 = 860, t1 = 2140, tf = 990, th = 260, tt = tf - th;
+    const nieve = ridge.filter(p => p[1] < 390);
     let esc = '';
-    for (let j = 0; j < 10; j++) esc += pt(U * .01, tt + th * (.15 + .7 * r()), -U * .05 * r(), th * .5, .7 + r() * .4, r(), U * (.005 + r() * .006), '#8A8275', .95);
-    const anim = `<defs><pattern id="pTun" x="0" y="${f1(tt)}" width="${f1(U * .07)}" height="${f1(th)}" patternUnits="userSpaceOnUse">
-        <path d="M${f1(U * .01)} 0Q${f1(U * .03)} ${f1(th / 2)} ${f1(U * .01)} ${f1(th)}" stroke="#2A2A2A" stroke-width="5" fill="none"/><circle cx="${f1(U * .04)}" cy="${f1(th * .12)}" r="${f1(U * .005)}" fill="#F5C400"/></pattern></defs>
-      <rect id="tun" x="${X0}" y="${f1(tt)}" height="${f1(th)}" fill="#0A0A0A"/><rect id="tunL" x="${X0}" y="${f1(tt)}" height="${f1(th)}" fill="url(#pTun)"/>
-      <line id="riel" x1="${X0}" y1="${f1(tf - 3)}" y2="${f1(tf - 3)}" stroke="#6B665E" stroke-width="4"/>
-      ${dig ? '' : `<g id="tbm"><g transform="translate(0 ${f1(tf)})">${tuneladora(lm, th)}</g></g>`}<g id="escombro">${esc}</g>
-      <g id="presion">${[-1, 0, 1].map((k, i) => flecha(k * U * .1 - hf * .6, tt - U * (.11 + .02 * Math.abs(k)), 90 - k * 16, U * .11, i)).join('')}${dig ? '' : flecha(U * .08, tt + th / 2, 0, U * .09, 3)}</g>`;
-    return {fondo: cielo(r, gy - H * .05), base, anim,
-      a(t, dur) {
-        const x = xf(t, dur);
-        for (const id of ['tun', 'tunL']) byId(id).setAttribute('width', f1(x - X0));
-        byId('riel').setAttribute('x2', f1(x));
-        for (const id of ['tbm', 'escombro', 'presion']) { const g = byId(id); if (g) g.setAttribute('transform', `translate(${f1(x)} 0)`); }
-        const d = byId('dientes'); if (d) d.setAttribute('transform', `translate(0 ${f1((t * th * .8) % (th / 8))})`);
-      },
-      sitio: acc => acc === 'excavar' ? {x: (t, dur) => xf(t, dur) - hf * .45, y: tf, h: hf}
-                  : acc === 'caminar' ? {x: q(W * .08, W * .06), y: tf, h: hf, avance: W * .05}
-                  : {x: Math.max(W * .08, xa - lm - hf * .45), y: tf, h: hf}};
+    for (let j = 0; j < 12; j++) esc += pt(10, tt + th * (.15 + .7 * r()), -60 * r(), th * .5, .7 + r() * .4, r(), 7 + r() * 8, '#8A8275', .95);
+    const carretera = (a, b) => `<rect x="${a}" y="${G - 8}" width="${b - a}" height="14" fill="#2A2A2A"/><path d="M${a} ${G - 1}H${b}" stroke="#F5C400" stroke-width="3" stroke-dasharray="30 30"/>`;
+    const capNieve = nieve.length > 2 ? `<polygon points="${poli(nieve)}" fill="#F2F0EA" opacity=".88"/>` : '';
+    return {capas: [
+      ['sup', estratos(r, ridge) + capNieve + carretera(BX0, 760) + carretera(2240, BX1) + arboleda(r, ridge, [-200, 60, 300, 520, 2480, 2700, 2950, 3200])],
+      ['pre', tapa(ridge) + capNieve + `<path d="${ruta(ridge.filter(p => p[0] > 500 && p[0] < 2500).map(([x, y]) => [x, y - 14]))}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="6" stroke-dasharray="20 16"/>`],
+      ['obst', obstaculo(1500, 150)],
+      ['corte', `<polyline points="${poli(ridge)}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="5" stroke-dasharray="22 14"/><polygon points="${poli(ridge)}" fill="#F2F0EA" opacity=".03"/>
+        <defs><pattern id="pTun" x="0" y="${tt}" width="90" height="${th}" patternUnits="userSpaceOnUse"><path d="M14 0Q40 ${th / 2} 14 ${th}" stroke="#2A2A2A" stroke-width="7" fill="none"/><circle cx="55" cy="${th * .12}" r="6" fill="#F5C400"/></pattern></defs>
+        <rect id="tun" x="${t0}" y="${tt}" height="${th}" fill="#0A0A0A"/><rect id="tunL" x="${t0}" y="${tt}" height="${th}" fill="url(#pTun)"/>
+        <line id="riel" x1="${t0}" y1="${tf - 4}" y2="${tf - 4}" stroke="#6B665E" stroke-width="6"/>
+        <path d="M${t0 - 30} ${tf}V${tt - 20}H${t0 + 30}V${tf}" fill="none" stroke="url(#gConc)" stroke-width="26"/>
+        <g id="tbm" transform="translate(${t0} ${tf})">${tuneladora(420, th)}</g><g id="escombro">${esc}</g>`],
+      ['mec', [1700, 1820, 1940].map((x, i) => flecha(x, tt - 150, 90 + (i - 1) * 14, 150, i)).join('') + flecha(1950, tt + th / 2, 0, 110, 3)], ['fig'],
+      ['fin', `<path d="M${t1 + 30} ${tf}V${tt - 20}H${t1 - 30}V${tf}" fill="none" stroke="url(#gConc)" stroke-width="26"/>` +
+        [0, .33, .66].map(f => mv(-200, tf - 6, 3400, 0, 5, f, coche())).join('')],
+    ],
+    zonas: {1: [[-100, 100, 3200, 1100], [900, 100, 1200, 650, 1500, 240]],
+            2: [[500, 600, 1000, 650, 900, 860], [900, 600, 1000, 650, 1300, 860], [1300, 600, 1000, 650, 1700, 860]],
+            3: [[1450, 520, 760, 600, 1800, 760], [1500, 380, 800, 640, 1820, 600]],
+            4: [[600, 450, 1800, 800], [-300, 100, 3600, 1300]]},
+    sitios: {1: {x: 420, y: G, acc: ['observar', 'senalar', 'preocupado']}, 2: {x: 700, y: G, acc: ['senalar', 'observar', 'caminar'], avance: 70},
+             3: {x: 1380, y: tf, h: 210, acc: ['observar', 'senalar', 'palanca']}, 4: {x: 2400, y: G, flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a(t, est) {
+      const x = est.acto === 1 ? t0 : est.acto === 2 ? t0 + (1800 - t0) * io(tramo(est.ta, .3, est.dur * .95)) : est.acto === 3 ? 1800 + 60 * tramo(est.ta, 0, est.dur) : t1;
+      for (const id of ['tun', 'tunL']) byId(id).setAttribute('width', f1(x - t0));
+      byId('riel').setAttribute('x2', f1(x));
+      byId('tbm').setAttribute('transform', `translate(${f1(x)} ${tf})`); byId('tbm').setAttribute('opacity', est.acto === 4 ? 0 : 1);
+      byId('escombro').setAttribute('transform', `translate(${f1(x)} 0)`); byId('escombro').setAttribute('opacity', est.acto === 4 ? 0 : 1);
+      byId('dientes').setAttribute('transform', `translate(0 ${f1((t * th * .8) % (th / 8))})`);
+    }};
   },
-  lecho(r, e) {  // fondo marino en corte: el cable de datos en el lecho, sus capas en la lupa y la presión del agua
-    const sy = q(H * .2, H * .2), by = q(H * .74, H * .76), hf = q(H * .28, H * .17);
-    const sup = linea(r, X0, X1, by, U * .015), yAt = x => sup[Math.round((x - X0) / (X1 - X0) * (sup.length - 1))][1];
-    const xb = q(W * .82, W * .84), cable = sup.map(([x, y]) => [x, y - U * .012 + U * .07 * cl((x - xb) / (U * .1))]);
-    const xl = q(W * .64, W * .62), yl = yAt(xl) - U * .012, lr = U * .11, ly = yl - U * .24;
-    let rayos = '';
-    for (let k = 0; k < 5; k++) { const x = W * (.05 + k * .24 + r() * .08); rayos += `<polygon points="${f1(x)},${f1(sy)} ${f1(x + U * .06)},${f1(sy)} ${f1(x + U * .2)},${f1(by)} ${f1(x - U * .02)},${f1(by)}" fill="#BFDBFE" opacity=".05"/>`; }
-    const anillos = [.95, .78, .62, .46, .3, .14].map((k, i) => `<circle cx="${f1(xl)}" cy="${f1(ly)}" r="${f1(lr * k)}" fill="${['#242424', '#F2F0EA', '#3A3A3A', '#F5C400', '#1A1A1A', '#E6E2D7'][i]}"/>`).join('');
-    const base = `<rect x="${X0}" y="${f1(sy)}" width="${f1(X1 - X0)}" height="${f1(by - sy + U * .05)}" fill="url(#gMar)"/>${rayos}` + estratos(r, sup, Y1, 5) +
-      `<path id="cable" d="${ruta(cable)}" fill="none" stroke="#0E0E0E" stroke-width="${f1(U * .024)}" stroke-linecap="round"/>
-       <path d="${ruta(cable)}" fill="none" stroke="#4A4845" stroke-width="${f1(U * .008)}"/>
-       <line x1="${f1(xl)}" y1="${f1(yl)}" x2="${f1(xl)}" y2="${f1(ly + lr)}" stroke="#F2F0EA" stroke-opacity=".6" stroke-width="3" stroke-dasharray="6 6"/>
-       <circle cx="${f1(xl)}" cy="${f1(ly)}" r="${f1(lr * 1.1)}" fill="#06142A" stroke="#F2F0EA" stroke-width="4"/>${anillos}`;
-    let anim = `<path id="sup" fill="none" stroke="#BFDBFE" stroke-width="4"/>`;
-    for (let j = 0; j < 22; j++) anim += pt(X0 + r() * (X1 - X0), sy + r() * (by - sy) * .6, U * .03, H * .3, 6 + r() * 3, r(), U * .004, '#DBEAFE', .5);
-    for (let j = 0; j < 7; j++) anim += `<circle id="dp${j}" r="${f1(U * .012)}" fill="${COLORES[e.color] || COLORES.amarillo}" stroke="#090909" stroke-width="2"/>`;
-    for (let j = 0; j < 6; j++) anim += `<circle id="fib${j}" cx="${f1(xl + lr * .07 * Math.cos(j * 1.047))}" cy="${f1(ly + lr * .07 * Math.sin(j * 1.047))}" r="${f1(lr * .035)}" fill="#F5C400"/>`;
-    anim += flecha(xl - lr * 1.65, ly, 0, U * .1, 0) + flecha(xl + lr * 1.65, ly, 180, U * .1, 1) + flecha(xl, ly - lr * 1.65, 90, U * .1, 2) + flecha(q(W * .42, W * .4), q(H * .44, H * .46), 90, U * .12, 3);
-    return {fondo: `<rect x="${X0}" y="${Y0}" width="${f1(X1 - X0)}" height="${f1(sy - Y0 + 4)}" fill="url(#gCielo)"/><circle cx="${f1(W * .7)}" cy="${f1(sy - U * .05)}" r="${f1(U * .3)}" fill="url(#gHalo)"/>`,
-      base, anim, frente: `<rect x="${X0}" y="${f1(sy)}" width="${f1(X1 - X0)}" height="${f1(by - sy)}" fill="#3B82F6" opacity=".1"/>`,
-      a(t) {
-        byId('sup').setAttribute('d', ola(X0, X1, sy, t, U * .008));
-        const c = byId('cable'), L = c.getTotalLength();
-        for (let j = 0; j < 7; j++) { const p = c.getPointAtLength(((t * .16 + j / 7) % 1) * L), d = byId('dp' + j); d.setAttribute('cx', f1(p.x)); d.setAttribute('cy', f1(p.y)); }
-        for (let j = 0; j < 6; j++) byId('fib' + j).setAttribute('opacity', (.3 + .7 * Math.abs(Math.sin(t * 4 + j))).toFixed(2));
-      },
-      sitio: acc => acc === 'nadar' ? {x: q(W * .3, W * .28), y: t => q(H * .52, H * .54) + Math.sin(t * 1.6) * U * .01, h: hf, nada: true}
-                                    : {x: q(W * .24, W * .22), y: yAt(q(W * .24, W * .22)), h: hf}};
+  cable(r) {
+    const sl = 560, lecho = x => { const f = cl((x - 250) / 500) * cl((2750 - x) / 500), s = f * f * (3 - 2 * f); return 525 + 975 * s + 12 * Math.sin(x / 70) * s; };
+    const sup = perfil(lecho), cab = sup.filter(p => p[0] >= 150 && p[0] <= 2850).map(([x, y]) => [x, y - 14]);
+    const mar = [[250, sl], ...sup.filter(p => p[0] > 250 && p[0] < 2750), [2750, sl]];
+    let rayosSol = '', nieve = '';
+    for (let k = 0; k < 6; k++) { const x = 350 + k * 420 + r() * 80; rayosSol += `<polygon points="${f1(x)},${sl} ${f1(x + 90)},${sl} ${f1(x + 300)},1500 ${f1(x - 30)},1500" fill="#BFDBFE" opacity=".05"/>`; }
+    for (let j = 0; j < 30; j++) nieve += pt(300 + r() * 2400, sl + r() * 500, 40, 500, 7 + r() * 3, r(), 5, '#DBEAFE', .5);
+    const [ib, il] = ciudad(r, -500, 170, 525, 300), [db, dl] = ciudad(r, 2830, 3500, 525, 300);
+    const lx = 1500, ly = 1120, lr = 150, cy = yAt(sup, lx) - 14;
+    let mec = `<line x1="${lx}" y1="${f1(cy)}" x2="${lx}" y2="${ly + lr}" stroke="#F2F0EA" stroke-opacity=".6" stroke-width="5" stroke-dasharray="10 10"/>
+      <circle cx="${lx}" cy="${ly}" r="${lr * 1.1}" fill="#06142A" stroke="#F2F0EA" stroke-width="6"/>` +
+      [.95, .78, .62, .46, .3, .14].map((k, i) => `<circle cx="${lx}" cy="${ly}" r="${f1(lr * k)}" fill="${['#242424', '#F2F0EA', '#3A3A3A', '#F5C400', '#1A1A1A', '#E6E2D7'][i]}"/>`).join('');
+    for (let j = 0; j < 8; j++) mec += `<circle id="dp${j}" r="14" fill="#F5C400" stroke="#090909" stroke-width="3"/>`;
+    mec += flecha(lx - 270, ly, 0, 130, 0) + flecha(lx + 270, ly, 180, 130, 1) + flecha(lx, ly - 270, 90, 130, 2) + flecha(900, 800, 90, 150, 3) + flecha(2100, 800, 90, 150, 4);
+    return {capas: [
+      ['sup', estratos(r, sup) + `<polygon points="${poli(mar)}" fill="url(#gMar)"/>${rayosSol}<path id="olas" fill="none" stroke="#BFDBFE" stroke-width="5"/>${nieve}${ib}${db}`],
+      ['pre', tapa(sup) + `<polygon points="${poli(mar)}" fill="url(#gMar)"/>${ib}${db}<path d="M200 470H2800" stroke="#EF4444" stroke-width="6" stroke-dasharray="24 18" opacity=".8"/>`],
+      ['obst', obstaculo(1500, 400)],
+      ['corte', `<polyline points="${poli(sup.filter(p => p[0] > 150 && p[0] < 2850))}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="5" stroke-dasharray="22 14"/>
+        <path id="cab" d="${ruta(cab)}" fill="none" stroke="#0E0E0E" stroke-width="26" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/>
+        <path id="cabL" d="${ruta(cab)}" fill="none" stroke="#4A4845" stroke-width="9" pathLength="1" stroke-dasharray="1 1"/>
+        <g id="buque">${barco(380)}</g><path id="cat" fill="none" stroke="#0E0E0E" stroke-width="10"/>`],
+      ['mec', mec], ['fig'], ['fin', il + dl],
+    ],
+    zonas: {1: [[-500, 150, 4000, 1500], [-350, 250, 1100, 600, 150, 470], [1900, 250, 1400, 600, 2850, 470]],
+            2: [[0, 350, 1300, 1000, 600, 1100], [900, 600, 1300, 1000, 1500, 1480], [1700, 350, 1300, 1000, 2400, 1100]],
+            3: [[1200, 880, 600, 600, 1500, 1120], [1100, 1200, 800, 450, 1500, 1490]],
+            4: [[200, 250, 2600, 1400], [-700, 0, 4400, 1800]]},
+    sitios: {1: {x: 110, y: 525, acc: ['observar', 'senalar', 'preocupado']}, 2: {x: 150, y: 525, acc: ['senalar', 'observar', 'palanca']},
+             3: {x: 1150, y: 1330, nada: true, acc: ['nadar', 'senalar', 'observar']}, 4: {x: 2900, y: 525, flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a(t, est) {
+      byId('olas').setAttribute('d', ola(250, 2750, sl, t, 8));
+      const p = est.acto === 1 ? 0 : est.acto === 2 ? io(tramo(est.ta, .3, est.dur * .95)) : 1, c = byId('cab'), L = c.getTotalLength();
+      for (const id of ['cab', 'cabL']) byId(id).style.strokeDashoffset = (1 - p).toFixed(4);
+      const tp = c.getPointAtLength(p * L), bx = tp.x + 260, b = byId('buque');
+      b.setAttribute('transform', `translate(${f1(bx)} ${f1(sl + Math.sin(t * 2) * 3)})`); b.setAttribute('opacity', est.acto === 2 ? 1 : 0);
+      byId('cat').setAttribute('d', est.acto === 2 ? `M${f1(bx - 150)} ${sl + 20}Q${f1(bx - 160)} ${f1(tp.y)} ${f1(tp.x)} ${f1(tp.y)}` : '');
+      if (est.acto >= 3) for (let j = 0; j < 8; j++) { const q = c.getPointAtLength(((t * .14 + j / 8) % 1) * L), d = byId('dp' + j); d.setAttribute('cx', f1(q.x)); d.setAttribute('cy', f1(q.y)); }
+    }};
   },
-  presa(r, e) {  // presa en corte: presión hidrostática creciente con la profundidad y agua por la tubería hasta la turbina
-    const top = q(H * .34, H * .36), gy = q(H * .8, H * .78), dl = q(W * .42, W * .36), dc = dl + U * .12, dr = q(W * .64, W * .68), wl = top + U * .04, hf = q(H * .27, H * .16);
-    const tx = dr - U * .07, ty = gy - U * .05, ex = dl, ey = gy - U * .15;
-    const muro = `${f1(dl)},${f1(top)} ${f1(dc)},${f1(top)} ${f1(dr)},${f1(gy + U * .02)} ${f1(dl)},${f1(gy + U * .02)}`;
-    const base = agua(X0, dl, wl, gy + 2) + estratos(r, linea(r, X0, X1, gy, 2), Y1, 5) + agua(dr, dr + q(W * .14, W * .1), gy - U * .02, gy + 2) +
-      `<polygon points="${muro}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/><polygon points="${muro}" fill="url(#pConc)"/>
-       <path d="M${f1(ex)} ${f1(ey)}L${f1(tx)} ${f1(ty)}" stroke="#2A2A2A" stroke-width="${f1(U * .045)}" stroke-linecap="round"/>
-       <path d="M${f1(ex)} ${f1(ey)}L${f1(tx)} ${f1(ty)}" stroke="#0E1C33" stroke-width="${f1(U * .03)}" stroke-linecap="round"/>
-       <circle cx="${f1(tx)}" cy="${f1(ty)}" r="${f1(U * .05)}" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>`;
-    let anim = `<path id="sup" fill="none" stroke="#BFDBFE" stroke-width="3"/><g data-rot="260,${f1(tx)},${f1(ty)}">${[0, 1, 2, 3, 4, 5].map(k =>
-      `<path d="M${f1(tx)} ${f1(ty)}q${f1(U * .03 * Math.cos(k * 1.047 + .5))} ${f1(U * .03 * Math.sin(k * 1.047 + .5))} ${f1(U * .04 * Math.cos(k * 1.047))} ${f1(U * .04 * Math.sin(k * 1.047))}" stroke="#E6E2D7" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
-    for (let j = 0; j < 9; j++) anim += pt(ex, ey, tx - ex, ty - ey, 1.1, j / 9, U * .007, '#BFDBFE', .9);
-    for (let j = 0; j < 8; j++) anim += pt(tx + U * .04, ty + U * .02, q(W * .14, W * .1), U * .01, 1.4, j / 8, U * .006, '#DBEAFE', .8);
-    for (let k = 0; k < 4; k++) { const y = wl + (gy - wl) * (.18 + .24 * k), len = U * (.05 + .045 * k); anim += flecha(dl - len / 2 - U * .015, y, 0, len, k); }
-    return {fondo: cielo(r, top + H * .05), base, anim,
-      a(t) { byId('sup').setAttribute('d', ola(X0, dl, wl, t, U * .006)); },
-      sitio: acc => acc === 'palanca' ? {x: dl + U * .015, y: top, h: hf * .85} : {x: q(W * .87, W * .87), y: gy, h: hf, flip: true}};
+  presa(r) {
+    const suelo = x => x < -300 ? G : x < 300 ? G + 450 * (x + 300) / 600 : x < 1700 ? 1450 : x < 2300 ? 1450 - 450 * (x - 1700) / 600 : G;
+    const sup = perfil(x => suelo(x) + 4 * Math.sin(x / 80)), nivel = 1020, xr = y => 1260 + (y - 980) / 480 * 240;
+    const capa = k => { const yb = 1460 - 120 * k, yt = k === 3 ? 980 : yb - 120;
+      const pts = `1200,${yt} ${f1(xr(yt))},${yt} ${f1(xr(yb))},${yb} 1200,${yb}`;
+      return `<polygon points="${pts}" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><polygon points="${pts}" fill="url(#pConc)"/>`; };
+    const embalse = [[-273, nivel], [1200, nivel], [1200, 1452], ...sup.filter(p => p[0] < 1200 && p[0] > -273 && p[1] > nivel).reverse()];
+    let mec = `<polygon points="${poli(embalse)}" fill="url(#gAgua)"/><path id="supE" fill="none" stroke="#BFDBFE" stroke-width="5"/>
+      <g data-rot="260,1540,1420">${[0, 1, 2, 3, 4, 5].map(k => `<path d="M1540 1420q${f1(26 * Math.cos(k * 1.05 + .5))} ${f1(26 * Math.sin(k * 1.05 + .5))} ${f1(40 * Math.cos(k * 1.05))} ${f1(40 * Math.sin(k * 1.05))}" stroke="#E6E2D7" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
+    for (let j = 0; j < 10; j++) mec += pt(1205, 1385, 330, 35, 1.1, j / 10, 9, '#BFDBFE', .9);
+    for (let j = 0; j < 10; j++) mec += pt(1600, 1435, 600, 0, 1.6, j / 10, 8, '#DBEAFE', .8);
+    for (let k = 0; k < 4; k++) { const y = nivel + (1450 - nivel) * (.18 + .24 * k), len = 70 + 55 * k; mec += flecha(1200 - len / 2 - 18, y, 0, len, k); }
+    const [cb, cl] = ciudad(r, 2400, 3300, G, 280);
+    let linea = '';
+    for (const x of [1900, 2250]) linea += torreElec(x, yAt(sup, x), 380);
+    linea += `<path d="M1600 1380Q1750 1200 1790 ${f1(yAt(sup, 1900) - 328)}Q2075 ${f1(yAt(sup, 2075) - 250)} 2140 ${f1(yAt(sup, 2250) - 328)}Q2350 800 2450 ${G - 200}" fill="none" stroke="#3A3833" stroke-width="5"/>`;
+    for (let j = 0; j < 8; j++) linea += pt(1600, 1380, 850, -580, 2, j / 8, 9, '#F5C400', .95);
+    return {capas: [
+      ['sup', estratos(r, sup) + agua(300, 1700, 1428, 1452) + cb + arboleda(r, sup, [-450, -250, 2350, 3350, 3550])],
+      ['pre', tapa(sup) + agua(300, 1700, 1428, 1452) + cb], ['obst', obstaculo(2800, 680)],
+      ['corte', rayos(1080, 940, 640, 820) + `<path d="M1230 1460V1760M1330 1460V1760M1430 1470V1760" stroke="#F2F0EA" stroke-opacity=".35" stroke-width="5" stroke-dasharray="14 12"/>`],
+      ['paso0', capa(0)], ['paso1', capa(1)], ['paso2', capa(2)],
+      ['paso3', capa(3) + `<path d="M1205 1385L1535 1420" stroke="#2A2A2A" stroke-width="44" stroke-linecap="round"/><path d="M1205 1385L1535 1420" stroke="#0E1C33" stroke-width="28" stroke-linecap="round"/>
+        <rect x="1480" y="1360" width="150" height="92" fill="url(#gEdif)" stroke="#090909" stroke-width="4"/><circle cx="1540" cy="1420" r="46" fill="url(#gTubo)" stroke="#090909" stroke-width="4"/>`],
+      ['mec', mec], ['fig'], ['fin', cl + linea],
+    ],
+    zonas: {1: [[-300, 450, 3600, 1250], [2300, 600, 1000, 520, 2800, 820], [300, 1000, 1500, 600, 1000, 1440]],
+            2: [[950, 900, 800, 650, 1250, 1400], [950, 820, 800, 650, 1250, 1200], [950, 760, 800, 650, 1240, 1050]],
+            3: [[950, 940, 700, 600, 1200, 1200], [1300, 1250, 500, 330, 1540, 1420]],
+            4: [[300, 650, 2700, 900], [-700, 250, 4400, 1500]]},
+    sitios: {1: {x: 2380, y: G, flip: true, acc: ['observar', 'preocupado', 'senalar']}, 2: {x: 1690, y: 1450, flip: true, acc: ['senalar', 'observar', 'excavar']},
+             3: {x: 1500, y: 1360, h: 200, acc: ['palanca', 'observar', 'senalar']}, 4: {x: 2450, y: G, flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a(t, est) { if (est.acto >= 3) byId('supE').setAttribute('d', ola(-273, 1200, nivel, t, 6)); }};
   },
-  tuberia(r, e) {  // máquina por dentro: la bomba impulsa el fluido por la tubería abierta en corte
-    const fy = q(H * .82, H * .8), py = q(H * .38, H * .42), pr = U * .085, hf = q(H * .29, H * .17), xp = q(W * .36, W * .34), xg = q(W * .56, W * .58);
-    const col = COLORES[e.color] || COLORES.amarillo, gy0 = py - pr - U * .15;
-    let bridas = '';
-    for (let x = W * .1; x < X1; x += W * .22) bridas += `<rect x="${f1(x - U * .012)}" y="${f1(py - pr - U * .03)}" width="${f1(U * .024)}" height="${f1(2 * pr + U * .06)}" fill="#3A3A3A" stroke="#090909" stroke-width="3"/>`;
-    const base = `<rect x="${X0}" y="${f1(fy)}" width="${f1(X1 - X0)}" height="${f1(Y1 - fy)}" fill="#0D0D0D"/><rect x="${X0}" y="${f1(fy)}" width="${f1(X1 - X0)}" height="${f1(U * .014)}" fill="url(#pRayas)"/>
-      <rect x="${f1(xp - U * .03)}" y="${f1(py)}" width="${f1(U * .06)}" height="${f1(fy - py)}" fill="url(#gTubo)" stroke="#090909" stroke-width="3"/>
-      <rect x="${X0}" y="${f1(py - pr)}" width="${f1(X1 - X0)}" height="${f1(2 * pr)}" fill="#0B1220"/>
-      <rect x="${X0}" y="${f1(py - pr - U * .022)}" width="${f1(X1 - X0)}" height="${f1(U * .022)}" fill="url(#gTubo)"/><rect x="${X0}" y="${f1(py + pr)}" width="${f1(X1 - X0)}" height="${f1(U * .022)}" fill="url(#gTubo)"/>
-      ${bridas}<circle cx="${f1(xp)}" cy="${f1(py)}" r="${f1(pr * 1.9)}" fill="url(#gTubo)" stroke="#090909" stroke-width="4"/><circle cx="${f1(xp)}" cy="${f1(py)}" r="${f1(pr * 1.55)}" fill="#0B1220"/>
-      <rect x="${f1(xg - U * .008)}" y="${f1(gy0)}" width="${f1(U * .016)}" height="${f1(py - pr - gy0)}" fill="#3A3A3A"/>
-      <circle cx="${f1(xg)}" cy="${f1(gy0)}" r="${f1(U * .055)}" fill="#E6E2D7" stroke="#2A2A2A" stroke-width="7"/>
-      <path d="M${f1(xg - U * .035)} ${f1(gy0)}A${f1(U * .035)} ${f1(U * .035)} 0 0 1 ${f1(xg + U * .035)} ${f1(gy0)}" fill="none" stroke="#EF4444" stroke-width="5" stroke-dasharray="${f1(U * .02)} 200" stroke-dashoffset="${f1(-U * .09)}"/>`;
-    let anim = `<g data-rot="320,${f1(xp)},${f1(py)}">${[0, 1, 2, 3, 4, 5].map(k => `<path d="M${f1(xp)} ${f1(py)}q${f1(pr * .8 * Math.cos(k * 1.047 + .6))} ${f1(pr * .8 * Math.sin(k * 1.047 + .6))} ${f1(pr * 1.35 * Math.cos(k * 1.047))} ${f1(pr * 1.35 * Math.sin(k * 1.047))}" stroke="#E6E2D7" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')}
-      <circle cx="${f1(xp)}" cy="${f1(py)}" r="${f1(pr * .22)}" fill="#F5C400" stroke="#090909" stroke-width="3"/></g>
-      <line id="aguja" x1="${f1(xg)}" y1="${f1(gy0)}" x2="${f1(xg)}" y2="${f1(gy0 - U * .042)}" stroke="#090909" stroke-width="5" stroke-linecap="round"/>`;
-    for (let j = 0; j < 30; j++) anim += pt(X0, py + (r() - .5) * pr * 1.4, X1 - X0, 0, 2.2, j / 30 + r() * .03, U * .009, col, .95);
-    anim += flecha(q(W * .56, W * .58), py, 0, U * .11, 0) + flecha(q(W * .84, W * .86), py, 0, U * .11, 1);
-    return {fondo: `<rect x="${X0}" y="${Y0}" width="${f1(X1 - X0)}" height="${f1(Y1 - Y0)}" fill="#141414"/><rect x="${X0}" y="${Y0}" width="${f1(X1 - X0)}" height="${f1(fy - Y0)}" fill="url(#pPanel)"/>
-        <ellipse cx="${f1(W * .5)}" cy="${f1(H * .15)}" rx="${f1(W * .55)}" ry="${f1(H * .4)}" fill="url(#gHaloM)" opacity=".3"/>`, base, anim,
-      a(t) { byId('aguja').setAttribute('transform', `rotate(${f1(-70 + 130 * io(tramo(t, 0, 1.4)) + 3 * Math.sin(t * 9))} ${f1(xg)} ${f1(gy0)})`); },
-      sitio: acc => acc === 'palanca' ? {x: q(W * .8, W * .78), y: fy, h: hf, flip: true} : {x: q(W * .14, W * .16), y: fy, h: hf}};
+  puente(r) {
+    const suelo = x => x < 700 ? G : x < 820 ? G + 650 * (x - 700) / 120 : x < 2180 ? 1650 : x < 2300 ? 1650 - 650 * (x - 2180) / 120 : G;
+    const sup = perfil(x => suelo(x) + 3 * Math.sin(x / 70));
+    const yc = x => { const u = (x - 1000) / 1000; return (1 - u) ** 2 * 320 + 2 * (1 - u) * u * 1400 + u * u * 320; };
+    const torre = x => `<rect x="${x - 44}" y="300" width="30" height="960" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><rect x="${x + 14}" y="300" width="30" height="960" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>
+      <rect x="${x - 44}" y="480" width="88" height="26" fill="url(#gConc)" stroke="#090909" stroke-width="3"/><rect x="${x - 44}" y="860" width="88" height="26" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`;
+    let pend = '';
+    for (let x = 1060; x < 1960; x += 60) pend += `<line x1="${x}" y1="${f1(yc(x))}" x2="${x}" y2="900" stroke="#BDB7AA" stroke-width="4"/>`;
+    const cables = `<path d="M350 990Q700 700 1000 320Q1500 1400 2000 320Q2300 700 2650 990" fill="none" stroke="#E6E2D7" stroke-width="14"/>${pend}
+      <rect x="250" y="950" width="140" height="140" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><rect x="2610" y="950" width="140" height="140" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>`;
+    const tablero = `<rect x="300" y="900" width="2400" height="44" fill="#2A2A2A" stroke="#090909" stroke-width="4"/><path d="M300 900H2700" stroke="#E6E2D7" stroke-width="5"/>` +
+      [420, 590, 2410, 2580].map(x => `<rect x="${x - 16}" y="944" width="32" height="${G - 944}" fill="url(#gConc)"/>`).join('');
+    return {capas: [
+      ['sup', estratos(r, sup) + agua(700, 2300, 1300, 1660) + `<path id="olas" fill="none" stroke="#BFDBFE" stroke-width="5"/>` + arboleda(r, sup, [-300, -80, 150, 2550, 2850, 3100])],
+      ['pre', tapa(sup) + agua(700, 2300, 1300, 1660) + arboleda(r, sup, [-300, -80, 150, 2550, 2850, 3100]) + `<g transform="translate(610 ${G})">${coche()}</g>`], ['obst', obstaculo(1500, 860)],
+      ['corte', rayos(700, 1250, 1600, 700) + `<path d="M700 1820H2300" stroke="#F2F0EA" stroke-opacity=".4" stroke-width="5" stroke-dasharray="20 14"/>`],
+      ['paso0', [1000, 2000].map(x => `<rect x="${x - 80}" y="1240" width="160" height="640" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><rect x="${x - 80}" y="1240" width="160" height="640" fill="url(#pConc)"/>`).join('')],
+      ['paso1', torre(1000) + torre(2000)], ['paso2', cables], ['paso3', tablero],
+      ['mec', flecha(680, 640, 134, 150, 0) + flecha(2320, 640, 46, 150, 1) + flecha(1000, 680, 90, 150, 2) + flecha(2000, 680, 90, 150, 3) +
+        flecha(1350, 820, 90, 110, 4) + flecha(1650, 820, 90, 110, 5) + flecha(1000, 1560, 90, 130, 6)], ['fig'],
+      ['fin', [0, .25, .5, .75].map(f => mv(200, 900, 2600, 0, 6, f, coche())).join('') +
+        [1000, 2000].map(x => `<circle cx="${x}" cy="292" r="14" fill="#EF4444" data-pulse="1"/>`).join('')],
+    ],
+    zonas: {1: [[-200, 250, 3400, 1450], [450, 650, 1000, 500, 760, 990]],
+            2: [[700, 1150, 600, 850, 1000, 1500], [700, 250, 700, 850, 1000, 480], [1000, 280, 1100, 760, 1500, 860], [1150, 650, 1000, 450, 1500, 905]],
+            3: [[750, 230, 560, 700, 1000, 400], [1200, 680, 600, 380, 1500, 900]],
+            4: [[250, 200, 2500, 1300], [-700, 0, 4400, 1900]]},
+    sitios: {1: {x: 560, y: G, acc: ['observar', 'preocupado', 'senalar']}, 2: {x: 470, y: G, acc: ['senalar', 'palanca', 'observar']},
+             3: {x: 1180, y: 900, acc: ['senalar', 'observar', 'sorpresa']}, 4: {x: 2480, y: 900, flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a(t) { byId('olas').setAttribute('d', ola(700, 2300, 1300, t, 7)); }};
   },
-  terreno(r, e) {  // superficie y subsuelo en corte: raíces, roca, acuífero en movimiento y un pozo excavado
-    const gy = q(H * .56, H * .54), hf = q(H * .29, H * .17), xs = q(W * .64, W * .66), sw = U * .12, sd = q(H * .3, H * .24), ya = gy + q(H * .22, H * .19);
-    const sup = linea(r, X0, X1, gy, U * .008);
-    let sobre = '', raices = '';
-    for (let k = 0; k < 4; k++) {
-      const x = W * (.08 + k * .16 + r() * .05), h = U * (.12 + r() * .1);
-      if (Math.abs(x - xs) < sw || Math.abs(x - q(W * .36, W * .3)) < U * .1) continue;
-      sobre += `<rect x="${f1(x - U * .008)}" y="${f1(gy - h)}" width="${f1(U * .016)}" height="${f1(h)}" fill="#1E1B16"/><circle cx="${f1(x)}" cy="${f1(gy - h)}" r="${f1(h * .42)}" fill="#25221C" stroke="#3A342B" stroke-width="3"/>`;
-      raices += `<path d="M${f1(x)} ${f1(gy)}q${f1(-U * .03)} ${f1(U * .05)} ${f1(-U * .06)} ${f1(U * .09)}M${f1(x)} ${f1(gy)}q${f1(U * .02)} ${f1(U * .06)} ${f1(U * .05)} ${f1(U * .1)}" stroke="#3A342B" stroke-width="4" fill="none"/>`;
+  puerto(r) {
+    const sup = perfil(x => x < 1480 ? 1600 + 10 * Math.sin(x / 60) : G);
+    let pilas = '', pilas2 = '';
+    for (let x = 1510; x < 1900; x += 60) pilas += `<rect x="${x}" y="${G + 40}" width="18" height="800" fill="#4A4640"/>`;
+    for (let k = 0; k < 6; k++) for (let f = 0; f < 3 + (k % 2); f++) pilas2 += `<rect x="${1950 + k * 130}" y="${G - 20 - (f + 1) * 62}" width="120" height="58" fill="${['#E6E2D7', '#3A3A3A', '#F5C400', '#8A857C'][(k + f) % 4]}" stroke="#090909" stroke-width="3"/>`;
+    const camion = `<rect x="-90" y="-92" width="130" height="60" fill="#3A3A3A" stroke="#090909" stroke-width="3"/><rect x="40" y="-80" width="50" height="48" fill="#E6E2D7" stroke="#090909" stroke-width="3"/><circle cx="-60" cy="-22" r="16" fill="#111"/><circle cx="60" cy="-22" r="16" fill="#111"/>`;
+    return {capas: [
+      ['sup', estratos(r, sup) + agua(BX0, 1500, 1080, 1610) + `<path id="olas" fill="none" stroke="#BFDBFE" stroke-width="5"/><g transform="translate(200 1080)">${barco(640)}</g>` + arboleda(r, sup, [3000, 3250, 3500])],
+      ['pre', tapa(sup) + `<polygon points="1250,1080 1500,${G} 1520,${G} 1520,1700 1250,1700" fill="#1A1713"/>` + arboleda(r, sup, [1600, 1800, 2100, 2450, 2750])],
+      ['obst', obstaculo(1560, 780)], ['corte', rayos(1400, 980, 700, 900) + pilas],
+      ['paso0', `<rect x="1480" y="${G - 20}" width="${BX1 - 1480}" height="60" fill="#3A3835" stroke="#090909" stroke-width="4"/><path d="M1480 ${G - 20}H${BX1}" stroke="#F5C400" stroke-width="4" stroke-dasharray="40 40"/>
+        <rect x="1480" y="${G - 20}" width="30" height="640" fill="url(#gConc)"/>`],
+      ['paso1', grua(1600, G - 20)], ['paso2', pilas2], ['paso3', grua(2300, G - 20).replace(/E6E2D7/g, 'BDB7AA')],
+      ['mec', `<g transform="translate(1150 1080)">${barco(760)}</g><g id="carro"><rect x="-50" y="${G - 600}" width="100" height="30" fill="#2A2A2A" stroke="#090909" stroke-width="3"/>
+        <line id="cuerda" x1="0" y1="${G - 570}" x2="0" stroke="#2A2A2A" stroke-width="5"/><rect id="conte" x="-60" width="120" height="56" fill="#F5C400" stroke="#090909" stroke-width="4"/></g>` +
+        flecha(1300, 650, -90, 130, 0) + flecha(1450, 330, 0, 140, 1)], ['fig'],
+      ['fin', [0, .5].map(f => mv(1600, G - 20, 1900, 0, 5, f, camion)).join('') + mv(-900, 1080, 900, 0, 18, 0, barco(560))],
+    ],
+    zonas: {1: [[-300, 250, 3600, 1400], [-150, 750, 1300, 500, 300, 1040], [1300, 600, 800, 600, 1700, 900]],
+            2: [[1300, 800, 700, 900, 1500, 1300], [1300, 250, 800, 800, 1600, 500], [1750, 650, 1100, 450, 2200, 860], [2000, 250, 900, 800, 2300, 500]],
+            3: [[1050, 300, 850, 760, 1450, 520], [900, 700, 800, 450, 1150, 1000]],
+            4: [[400, 200, 2600, 1100], [-700, 0, 4400, 1800]]},
+    sitios: {1: {x: 1900, y: G, flip: true, acc: ['observar', 'preocupado', 'senalar']}, 2: {x: 1820, y: G - 20, acc: ['senalar', 'observar', 'palanca']},
+             3: {x: 1830, y: G - 20, flip: true, acc: ['palanca', 'senalar', 'observar']}, 4: {x: 2900, y: G - 20, flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a(t, est) {
+      byId('olas').setAttribute('d', ola(BX0, 1500, 1080, t, 7));
+      if (est.acto < 3) return;
+      const u = (t / 4.5) % 1, ida = u < .5, k = ida ? u / .5 : (u - .5) / .5;  // lleva el contenedor del barco al muelle y vuelve
+      const x = ida ? 1150 + 600 * io(tramo(k, .3, .75)) : 1750 - 600 * io(tramo(k, .2, .7));
+      const alto = ida ? (k < .3 ? 940 - 470 * oc(tramo(k, 0, .3)) : k > .75 ? 470 + 440 * oc(tramo(k, .75, 1)) : 470) : 520;
+      byId('carro').setAttribute('transform', `translate(${f1(x)} 0)`);
+      byId('cuerda').setAttribute('y2', f1(alto)); byId('conte').setAttribute('y', f1(alto)); byId('conte').setAttribute('opacity', ida ? 1 : 0);
+    }};
+  },
+  red(r) {
+    const sup = perfil(x => G - 40 * Math.sin(x / 380) - 30 * Math.sin(x / 170 + 1)), xs = [800, 1250, 1700, 2150];
+    const tope = x => [x + 110, yAt(sup, x) - 380 + 52];
+    const pasos = [];
+    let ant = [450, G - 260];
+    xs.forEach(x => { const bx = x - 110, by = yAt(sup, x) - 380 + 52;
+      pasos.push(torreElec(x, yAt(sup, x), 380) + `<path d="M${ant[0]} ${f1(ant[1])}Q${f1((ant[0] + bx) / 2)} ${f1(Math.max(ant[1], by) + 90)} ${bx} ${f1(by)}" fill="none" stroke="#3A3833" stroke-width="6"/>`);
+      ant = tope(x); });
+    let energia = '', prev = [450, G - 260];
+    for (const x of xs) { const q = [x - 110, yAt(sup, x) - 328]; for (let j = 0; j < 5; j++) energia += pt(prev[0], prev[1], q[0] - prev[0], q[1] - prev[1] + 40, 1.2, j / 5, 10, '#F5C400', .95); prev = tope(x); }
+    const [cb, cl] = ciudad(r, 2500, 3350, G, 320);
+    const central = `<rect x="60" y="${G - 240}" width="390" height="240" fill="url(#gEdif)" stroke="#090909" stroke-width="4"/><path d="M180 ${G - 240}Q160 ${G - 420} 200 ${G - 520}H320Q360 ${G - 420} 340 ${G - 240}Z" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>`;
+    let vapor = '';
+    for (let j = 0; j < 10; j++) vapor += pt(260 + (r() - .5) * 60, G - 520, (r() - .5) * 80, -380, 3, j / 10, 26 + r() * 20, '#F2F0EA', .3);
+    const subt = `M2150 ${f1(yAt(sup, 2150))}Q2160 1200 2350 1200T2620 ${G}`;
+    return {capas: [
+      ['sup', estratos(r, sup) + central + cb + arboleda(r, sup, [550, 1000, 1480, 1950, 2380, -200, 3500])],
+      ['pre', tapa(sup) + central + cb + arboleda(r, sup, [550, 1000, 1480, 1950, 2380, -200, 3500])], ['obst', obstaculo(2900, 600)],
+      ['corte', rayos(2100, 980, 700, 380) + `<path d="${subt}" fill="none" stroke="#0E0E0E" stroke-width="22"/><path d="${subt}" fill="none" stroke="#F5C400" stroke-width="5" stroke-dasharray="14 14"/>`],
+      ...pasos.map((s, k) => ['paso' + k, s]),
+      ['mec', energia + flecha(1030, yAt(sup, 1030) - 260, 0, 120, 0) + flecha(1930, yAt(sup, 1930) - 260, 0, 120, 1) + flecha(2350, 1140, 0, 110, 2)], ['fig'],
+      ['fin', cl + vapor],
+    ],
+    zonas: {1: [[-300, 250, 3700, 1200], [2300, 450, 1100, 600, 2850, 700], [0, 450, 800, 600, 260, 700]],
+            2: [[500, 400, 700, 700, 800, 620], [950, 400, 700, 700, 1250, 620], [1400, 400, 700, 700, 1700, 620], [1850, 400, 700, 700, 2150, 620]],
+            3: [[1050, 480, 500, 380, 1250, 640], [2150, 820, 520, 480, 2350, 1200]],
+            4: [[0, 300, 3200, 1000], [-700, 0, 4400, 1700]]},
+    sitios: {1: {x: 2400, y: yAt(sup, 2400), flip: true, acc: ['preocupado', 'observar', 'senalar']}, 2: {x: 960, y: yAt(sup, 960), acc: ['senalar', 'palanca', 'observar']},
+             3: {x: 2420, y: yAt(sup, 2420), flip: true, acc: ['palanca', 'senalar', 'observar']}, 4: {x: 2420, y: yAt(sup, 2420), flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a() {}};
+  },
+  acueducto(r) {
+    const sup = perfil(x => G - 200 * Math.exp(-(((x - 250) / 450) ** 2)) + 260 * Math.exp(-(((x - 1500) / 420) ** 2))), canal = 880, xp = 450;
+    let arcos = '', pilas = '';
+    for (let x = 800; x <= 2200; x += 140) {
+      pilas += `<rect x="${x - 18}" y="${canal + 20}" width="36" height="${f1(yAt(sup, x) - canal - 10)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`;
+      if (x < 2200) arcos += `<path d="M${x + 18} ${canal + 110}A52 52 0 0 1 ${x + 122} ${canal + 110}" fill="none" stroke="url(#gConc)" stroke-width="16"/>`;
     }
-    for (let k = 0; k < 3; k++) {
-      const x = W * (.8 + k * .07), h = U * (.1 + r() * .14);
-      sobre += `<rect x="${f1(x)}" y="${f1(gy - h)}" width="${f1(U * .06)}" height="${f1(h)}" fill="#1F1D19" stroke="#2E2A23" stroke-width="2"/>` +
-        [0, 1, 2].map(i => `<rect x="${f1(x + U * .012)}" y="${f1(gy - h + U * (.015 + i * .03))}" width="${f1(U * .012)}" height="${f1(U * .012)}" fill="#F5C400" opacity="${r() < .6 ? .8 : .15}"/>`).join('');
-    }
-    let esc = '';
-    for (let y = gy + U * .03; y < gy + sd; y += U * .03) esc += `<line x1="${f1(xs - sw * .3)}" x2="${f1(xs + sw * .3)}" y1="${f1(y)}" y2="${f1(y)}" stroke="#6B665E" stroke-width="3"/>`;
-    const base = estratos(r, sup, Y1, 6) + raices + `<rect x="${X0}" y="${f1(ya)}" width="${f1(X1 - X0)}" height="${f1(U * .04)}" fill="#3B82F6" opacity=".3"/>` +
-      `<rect x="${f1(xs - sw / 2)}" y="${f1(gy - 2)}" width="${f1(sw)}" height="${f1(sd)}" fill="#0B0B0B" stroke="#4A4640" stroke-width="4"/>
-       <line x1="${f1(xs - sw * .3)}" x2="${f1(xs - sw * .3)}" y1="${f1(gy)}" y2="${f1(gy + sd)}" stroke="#6B665E" stroke-width="4"/><line x1="${f1(xs + sw * .3)}" x2="${f1(xs + sw * .3)}" y1="${f1(gy)}" y2="${f1(gy + sd)}" stroke="#6B665E" stroke-width="4"/>${esc}${sobre}`;
-    let anim = '';
-    for (let j = 0; j < 18; j++) anim += pt(X0, ya + U * .01 + r() * U * .02, X1 - X0, 0, 7, j / 18 + r() * .04, U * .006, '#BFDBFE', .8);
-    anim += flecha(xs, gy + sd * .5, 90, U * .12, 0) + flecha(q(W * .4, W * .36), ya + U * .02, 0, U * .09, 1);
-    return {fondo: cielo(r, gy), base, anim, a() {},
-      sitio: acc => acc === 'caminar' ? {x: q(W * .1, W * .08), y: gy, h: hf, avance: W * .05}
-                  : acc === 'excavar' ? {x: xs - sw / 2 - hf * .32, y: gy, h: hf}
-                  : {x: q(W * .36, W * .3), y: gy, h: hf}};
+    let campos = '', verdes = '';
+    for (let k = 0; k < 9; k++) { const x = 2350 + k * 90; campos += `<path d="M${x} ${G - 6}l60 0" stroke="#5A5040" stroke-width="10" stroke-linecap="round"/>`; verdes += `<path d="M${x} ${G - 10}l60 0" stroke="#10B981" stroke-width="14" stroke-linecap="round"/><circle cx="${x + 30}" cy="${G - 26}" r="16" fill="#10B981" opacity=".8"/>`; }
+    const casas = [2400, 2620, 2840].map(x => `<rect x="${x}" y="${G - 130}" width="150" height="130" fill="url(#gEdif)" stroke="#090909" stroke-width="3"/><path d="M${x - 10} ${G - 130}L${x + 75} ${G - 200}L${x + 160} ${G - 130}Z" fill="#2A2620" stroke="#090909" stroke-width="3"/><rect x="${x + 55}" y="${G - 90}" width="36" height="40" fill="#2C2822"/>`).join('');
+    const bosque = arboleda(r, sup, [-350, -120, 80, 640, 900, 1150, 1850, 2100, 3150, 3350], 160);
+    let mec = '';
+    for (let j = 0; j < 14; j++) mec += pt(-400, 1395 + r() * 40, xp + 400, 0, 4, j / 14, 10, '#BFDBFE', .9);
+    for (let j = 0; j < 8; j++) mec += pt(xp, 1400, 0, -(1400 - yAt(sup, xp)), 2, j / 8, 10, '#BFDBFE', .9);
+    for (let j = 0; j < 16; j++) mec += pt(760, canal + 8, 1480, 0, 3, j / 16, 10, '#3B82F6', .95);
+    mec += flecha(xp, 1150, -90, 140, 0) + flecha(1500, canal - 60, 0, 140, 1) + flecha(0, 1420, 0, 120, 2);
+    return {capas: [
+      ['sup', estratos(r, sup) + `<polygon points="-600,1380 1150,1380 1150,1460 -600,1460" fill="#3B82F6" opacity=".32"/>` + campos + casas + bosque],
+      ['pre', tapa(sup) + campos + casas + bosque + [2380, 2560, 2760, 2950].map(x => `<path d="M${x} ${G - 2}l30 -4l22 6l28 -5" stroke="#3A342B" stroke-width="4" fill="none"/>`).join('')],
+      ['obst', obstaculo(2620, 720)], ['corte', rayos(-300, 1000, 1600, 560)],
+      ['paso0', `<rect x="${xp - 40}" y="${f1(yAt(sup, xp) - 4)}" width="80" height="${f1(1440 - yAt(sup, xp))}" fill="#0B0B0B" stroke="#4A4640" stroke-width="6"/>`],
+      ['paso1', `<rect x="${xp - 70}" y="${f1(yAt(sup, xp) - 120)}" width="140" height="120" fill="url(#gEdif)" stroke="#090909" stroke-width="4"/><path d="M${xp + 70} ${f1(yAt(sup, xp) - 80)}L760 ${canal + 8}" stroke="#2A2A2A" stroke-width="26"/>`],
+      ['paso2', pilas + arcos],
+      ['paso3', `<rect x="760" y="${canal - 6}" width="1480" height="30" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><rect x="760" y="${canal}" width="1480" height="14" fill="#0E1C33"/>
+        <path d="M2240 ${canal + 8}Q2330 ${canal + 8} 2340 ${G - 40}" stroke="#2A2A2A" stroke-width="22" fill="none"/>`],
+      ['mec', mec], ['fig'],
+      ['fin', verdes + [2400, 2620, 2840].map(x => `<rect x="${x + 55}" y="${G - 90}" width="36" height="40" fill="#F5C400" opacity=".85"/>`).join('') +
+        Array.from({length: 8}, (_, j) => pt(2340, G - 40, (j - 3.5) * 14, -120, 1.2, j / 8, 8, '#BFDBFE', .9)).join('')],
+    ],
+    zonas: {1: [[-300, 300, 3700, 1250], [2150, 650, 1100, 520, 2620, 880], [1100, 700, 900, 600, 1500, 1240]],
+            2: [[150, 800, 650, 750, xp, 1250], [350, 620, 700, 500, 620, 860], [850, 600, 1000, 700, 1300, 900], [1500, 600, 1000, 700, 1900, 900]],
+            3: [[1150, 690, 700, 380, 1500, 880], [150, 1100, 650, 450, xp, 1400]],
+            4: [[-100, 350, 3200, 1100], [-700, 0, 4400, 1700]]},
+    sitios: {1: {x: 2330, y: G, acc: ['preocupado', 'observar', 'senalar']}, 2: {x: 560, y: yAt(sup, 560), flip: true, acc: ['excavar', 'senalar', 'observar']},
+             3: {x: 640, y: yAt(sup, 640), acc: ['palanca', 'senalar', 'observar']}, 4: {x: 2560, y: G, acc: ['celebrar', 'observar', 'senalar']}},
+    a() {}};
   },
-  gravedad(r, e) {  // acantilado en corte: la roca cae en parábola y la flecha de la gravedad crece con la velocidad
-    const ct = q(H * .4, H * .42), xe = q(W * .4, W * .48), gy = q(H * .84, H * .84), hf = q(H * .25, H * .15), rr = U * .045;
-    const cara = Array.from({length: 13}, (_, i) => [xe + U * .04 * i / 12 + (i && i < 12 ? (r() - .5) * U * .03 : 0), ct + (gy - ct) * i / 12]);
-    const acant = [[X0, ct], ...cara, [X0, gy]];
-    const x0 = xe - rr * 1.2, dx = q(W * .2, W * .26);
-    const tray = Array.from({length: 21}, (_, i) => [x0 + dx * i / 20, ct - rr + (gy - ct) * (i / 20) ** 2]);
+  geotermica(r) {
+    const sup = perfil(x => G + 5 * Math.sin(x / 90)), volcan = perfil(x => G - 650 * Math.exp(-(((x - 3200) / 600) ** 2)));
+    const pozo = (x, col) => `<rect x="${x - 14}" y="${G}" width="28" height="1150" fill="#0B0B0B" stroke="${col}" stroke-width="6"/>`;
+    const planta = `<rect x="1330" y="${G - 220}" width="380" height="220" fill="url(#gEdif)" stroke="#090909" stroke-width="4"/><path d="M1760 ${G}Q1740 ${G - 200} 1780 ${G - 300}H1900Q1940 ${G - 200} 1920 ${G}Z" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>`;
+    let mec = `<g data-rot="300,1520,${G - 110}">${[0, 1, 2, 3, 4, 5].map(k => `<path d="M1520 ${G - 110}q${f1(30 * Math.cos(k * 1.05 + .5))} ${f1(30 * Math.sin(k * 1.05 + .5))} ${f1(52 * Math.cos(k * 1.05))} ${f1(52 * Math.sin(k * 1.05))}" stroke="#F5C400" stroke-width="8" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
+    for (let j = 0; j < 10; j++) mec += pt(1000, 2150, 0, -1150, 2, j / 10, 12, '#F2F0EA', .9);
+    for (let j = 0; j < 10; j++) mec += pt(2000, G, 0, 1100, 2.4, j / 10, 11, '#3B82F6', .9);
+    for (let j = 0; j < 10; j++) mec += pt(1840 + (r() - .5) * 60, G - 300, (r() - .5) * 100, -420, 3, j / 10, 30 + r() * 20, '#F2F0EA', .3);
+    mec += flecha(1000, 1750, -90, 160, 0) + flecha(2000, 1800, 90, 140, 1) + flecha(1500, 1950, -90, 170, 2) + flecha(1250, 2000, -90, 130, 3);
+    const [cb, cl] = ciudad(r, 2500, 3100, G, 260);
+    let vapores = '';
+    for (const x of [700, 2300]) for (let j = 0; j < 5; j++) vapores += pt(x, G, (r() - .5) * 60, -260, 3, j / 5, 18 + r() * 14, '#F2F0EA', .25);
+    const volc = `<polygon points="${poli(volcan)} ${BX1},${G + 10} ${BX0},${G + 10}" fill="#1C1915"/>`;
+    return {capas: [
+      ['sup', volc + estratos(r, sup, 200, 8) + vapores + cb],
+      ['pre', tapa(sup) + vapores + cb], ['obst', obstaculo(2800, 600)],
+      ['corte', rayos(700, G, 1600, 1500) + `<rect x="${BX0}" y="1500" width="${BX1 - BX0}" height="1200" fill="url(#gCalor)"/><ellipse cx="1500" cy="2450" rx="950" ry="260" fill="url(#gMagma)"/>`],
+      ['paso0', pozo(1000, '#F2F0EA') + `<path d="M920 ${G}L1000 ${G - 260}L1080 ${G}" fill="none" stroke="#8A857C" stroke-width="10"/>`],
+      ['paso1', pozo(2000, '#3B82F6')], ['paso2', planta],
+      ['paso3', `<path d="M1000 ${G - 30}H1330M1710 ${G - 30}H2000" stroke="#4A4845" stroke-width="22"/>`],
+      ['mec', mec], ['fig'],
+      ['fin', cl + `<path d="M1700 ${G - 220}Q2100 ${G - 330} 2500 ${G - 230}" fill="none" stroke="#3A3833" stroke-width="5"/>` +
+        Array.from({length: 8}, (_, j) => pt(1700, G - 220, 800, -10, 1.4, j / 8, 9, '#F5C400', .95)).join('')],
+    ],
+    zonas: {1: [[-300, 250, 3700, 1300], [2300, 450, 1000, 600, 2700, 820], [500, 650, 900, 500, 700, 960]],
+            2: [[700, 550, 700, 1700, 1000, 1300], [1700, 550, 700, 1700, 2000, 1300], [1150, 450, 900, 700, 1500, 800], [800, 650, 1500, 600, 1500, 970]],
+            3: [[780, 1150, 700, 1350, 1000, 1800], [1250, 560, 700, 500, 1520, 890]],
+            4: [[0, 200, 3000, 2500], [-800, -300, 4600, 3200]]},
+    sitios: {1: {x: 600, y: G, acc: ['observar', 'senalar', 'preocupado']}, 2: {x: 1140, y: G, acc: ['palanca', 'senalar', 'observar']},
+             3: {x: 1250, y: G, acc: ['senalar', 'observar', 'sorpresa']}, 4: {x: 2420, y: G, flip: true, acc: ['celebrar', 'observar', 'senalar']}},
+    a() {}};
+  },
+  rascacielos(r) {
+    const sup = perfil(x => G + 3 * Math.sin(x / 70)), roca = 1720;
+    let pilotes = '';
+    for (let x = 1260; x <= 1740; x += 80) pilotes += `<rect x="${x - 14}" y="${G}" width="28" height="${roca - G + 70}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`;
+    const pisos = (x0, x1, ya, yb) => { let s = `<rect x="${x0}" y="${ya}" width="${x1 - x0}" height="${yb - ya}" fill="url(#gEdif)" stroke="#090909" stroke-width="4"/>`;
+      for (let y = ya + 20; y < yb - 20; y += 50) for (let x = x0 + 18; x < x1 - 30; x += 40) s += `<rect x="${x}" y="${y}" width="20" height="26" fill="#2C2822"/>`; return s; };
+    let luces = '';
+    const rr = rng(77);
+    for (let y = -630; y < G - 60; y += 50) for (let x = 1268; x < 1720; x += 40) if (rr() < .55 && !(y < 210 && (x < 1308 || x > 1680))) luces += `<rect x="${x}" y="${y}" width="20" height="26" fill="#F5C400" opacity=".85"/>`;
+    const [ib, il] = ciudad(r, 150, 980, G, 520), [db, dl] = ciudad(r, 2050, 2950, G, 560);
+    return {capas: [
+      ['sup', estratos(r, sup, 120, 6) + ib + db],
+      ['pre', tapa(sup) + ib + db + `<path d="M1120 ${G - 70}H1880" stroke="#8A857C" stroke-width="5" stroke-dasharray="6 14"/><path d="M1300 ${G + 4}l40 18l30 -10l50 24M1600 ${G + 4}l30 22l40 -6" stroke="#0E0C0A" stroke-width="5" fill="none"/>`],
+      ['obst', obstaculo(1500, 850)],
+      ['corte', rayos(1100, G, 800, 900) + `<rect x="${BX0}" y="${roca}" width="${BX1 - BX0}" height="${BY1 - roca}" fill="#0D0C0A" opacity=".75"/><path d="M${BX0} ${roca}H${BX1}" stroke="#F2F0EA" stroke-opacity=".5" stroke-width="5" stroke-dasharray="24 14"/>`],
+      ['paso0', pilotes], ['paso1', `<rect x="1200" y="${G - 10}" width="600" height="70" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>`],
+      ['paso2', pisos(1250, 1750, 200, G - 10)],
+      ['paso3', pisos(1290, 1710, -650, 210) + `<path d="M1480 -650L1500 -940L1520 -650Z" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`],
+      ['mec', flecha(1500, -300, 90, 180, 0) + flecha(1500, 450, 90, 180, 1) + flecha(1340, 1400, 90, 150, 2) + flecha(1660, 1400, 90, 150, 3) + flecha(1500, roca + 40, 90, 110, 4) +
+        flecha(1220, 1250, -90, 100, 5)], ['fig'],
+      ['fin', il + dl + luces + `<circle cx="1500" cy="-945" r="16" fill="#EF4444" data-pulse="1"/>`],
+    ],
+    zonas: {1: [[0, 150, 3000, 1300], [1050, 600, 900, 650, 1500, 920]],
+            2: [[1050, 950, 900, 1000, 1500, 1500], [1050, 700, 900, 700, 1500, 1020], [1050, 0, 900, 1100, 1500, 500], [1000, -980, 1000, 1300, 1500, -700]],
+            3: [[1100, 850, 800, 1100, 1500, 1350], [1180, 1500, 640, 450, 1500, 1760]],
+            4: [[300, -1050, 2400, 3000], [-500, -1250, 4000, 3500]]},
+    sitios: {1: {x: 1060, y: G, acc: ['observar', 'preocupado', 'senalar']}, 2: {x: 1060, y: G, acc: ['palanca', 'senalar', 'observar']},
+             3: {x: 1080, y: G, acc: ['senalar', 'observar', 'sorpresa']}, 4: {x: 1960, y: G, flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a() {}};
+  },
+  tren(r) {
+    const sup = perfil(x => G - 160 * Math.exp(-(((x - 150) / 450) ** 2)) - 200 * Math.exp(-(((x - 2850) / 450) ** 2)) + 380 * Math.exp(-(((x - 1500) / 480) ** 2))), via = 880;
+    let pilas = '', postes = '';
+    const viejo = [];
+    for (let x = 700; x <= 2300; x += 200) pilas += `<rect x="${x - 22}" y="${via + 50}" width="44" height="${f1(yAt(sup, x) - via + 200)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/>`;
+    for (let x = 300; x <= 2700; x += 240) postes += `<line x1="${x}" y1="${via - 10}" x2="${x}" y2="${via - 170}" stroke="#8A857C" stroke-width="7"/><line x1="${x - 40}" y1="${via - 150}" x2="${x + 40}" y2="${via - 150}" stroke="#8A857C" stroke-width="5"/>`;
+    for (let x = 300; x <= 2700; x += 60) viejo.push([x, yAt(sup, x) - 10 + 40 * Math.sin(x / 120)]);
+    const bosque = arboleda(r, sup, [-300, -50, 250, 500, 900, 2100, 2450, 2700, 3000, 3300], 150);
+    return {capas: [
+      ['sup', estratos(r, sup) + agua(1250, 1750, 1355, 1385) + bosque],
+      ['pre', tapa(sup) + agua(1250, 1750, 1355, 1385) + bosque + `<path d="${ruta(viejo)}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="7" stroke-dasharray="20 14"/>`],
+      ['obst', obstaculo(1500, 1150)], ['corte', rayos(650, 900, 1700, 780)],
+      ['paso0', pilas], ['paso1', `<rect x="500" y="${via + 4}" width="2000" height="50" fill="url(#gConc)" stroke="#090909" stroke-width="4"/>`],
+      ['paso2', `<path d="M${BX0} ${via}H${BX1}" stroke="#4A4845" stroke-width="12"/><path d="M${BX0} ${via - 4}H${BX1}" stroke="#BDB7AA" stroke-width="4"/>`],
+      ['paso3', postes + `<path d="M${BX0} ${via - 150}H${BX1}" stroke="#2A2A2A" stroke-width="3"/>`],
+      ['mec', mv(-1500, via - 4, 6000, 0, 3.2, 0, tren()) + flecha(1500, via - 260, 0, 170, 0) + flecha(900, 1100, 90, 130, 1) + flecha(1500, 1150, 90, 130, 2) + flecha(2100, 1100, 90, 130, 3)], ['fig'],
+      ['fin', mv(4500, via - 4, -6000, 0, 4, .5, `<g transform="scale(-1 1)">${tren()}</g>`)],
+    ],
+    zonas: {1: [[-300, 300, 3600, 1300], [900, 700, 1200, 700, 1500, 1300]],
+            2: [[700, 850, 900, 800, 1100, 1300], [500, 650, 1300, 500, 1100, 900], [1300, 650, 1300, 500, 2000, 880], [400, 560, 1300, 420, 1500, 730]],
+            3: [[1150, 620, 700, 380, 1500, 860], [1250, 840, 600, 520, 1500, 1150]],
+            4: [[200, 400, 2600, 1100], [-700, 100, 4400, 1700]]},
+    sitios: {1: {x: 520, y: yAt(sup, 520), acc: ['observar', 'senalar', 'preocupado']}, 2: {x: 440, y: yAt(sup, 440), acc: ['senalar', 'palanca', 'observar']},
+             3: {x: 2560, y: yAt(sup, 2560), flip: true, acc: ['senalar', 'sorpresa', 'observar']}, 4: {x: 2600, y: yAt(sup, 2600), flip: true, acc: ['celebrar', 'senalar', 'observar']}},
+    a() {}};
+  },
+  gravedad(r) {
+    const sup = perfil(x => (x < 1400 ? 500 : x < 1470 ? 500 + (x - 1400) / 70 * 500 : G) + 4 * Math.sin(x / 50));
+    const xl = 1900, yl = G - 45, rr = 60;
     const roca = Array.from({length: 9}, (_, i) => { const a = i / 9 * Math.PI * 2, k = rr * (.85 + r() * .3); return [k * Math.cos(a), k * Math.sin(a)]; });
-    const base = estratos(r, linea(r, X0, X1, gy, 2), Y1, 4) +
-      `<clipPath id="cAc"><polygon points="${poli(acant)}"/></clipPath><g clip-path="url(#cAc)">${estratos(r, linea(r, X0, xe + U * .05, ct, 2), gy, 5)}</g>
-       <polyline points="${poli(cara)}" fill="none" stroke="#F2F0EA" stroke-opacity=".35" stroke-width="3"/>
-       <path d="${ruta(tray)}" fill="none" stroke="#F2F0EA" stroke-opacity=".35" stroke-width="3" stroke-dasharray="8 10"/>`;
-    const anim = `${[0, 1, 2].map(j => `<ellipse id="nube${j}" cx="${f1(x0 + dx + (j - 1) * rr * 1.4)}" cy="${f1(gy - rr * .3)}" rx="${f1(rr * 1.1)}" ry="${f1(rr * .5)}" fill="#8A8275" opacity="0"/>`).join('')}
-      <g id="gfl"><path d="M0 ${f1(-U * .012)}L${f1(U * .06)} ${f1(-U * .012)}L${f1(U * .06)} ${f1(-U * .03)}L${f1(U * .1)} 0L${f1(U * .06)} ${f1(U * .03)}L${f1(U * .06)} ${f1(U * .012)}L0 ${f1(U * .012)}Z" fill="#F5C400" stroke="#090909" stroke-width="4" stroke-linejoin="round"/></g>
-      <g id="roca"><polygon points="${poli(roca)}" fill="url(#gConc)" stroke="#090909" stroke-width="3"/><polygon points="${poli(roca)}" fill="url(#pConc)"/></g>`;
-    return {fondo: cielo(r, ct + H * .08), base, anim,
-      a(t, dur) {
-        const t0 = .3, t1 = Math.max(1.3, dur * .8), p = tramo(t, t0, t1), x = x0 + dx * p, y = ct - rr + (gy - ct) * p * p;
-        byId('roca').setAttribute('transform', `translate(${f1(x + (t < t0 ? Math.sin(t * 40) * 2 : 0))} ${f1(y)}) rotate(${f1(p * 240)})`);
-        byId('gfl').setAttribute('transform', `translate(${f1(x)} ${f1(y + rr * 1.1)}) rotate(90) scale(${(.5 + 1.3 * p).toFixed(3)} 1)`);
-        byId('gfl').setAttribute('opacity', p > 0 && p < 1 ? 1 : 0);
-        for (let j = 0; j < 3; j++) { const n = byId('nube' + j), k = tramo(t, t1, t1 + .7); n.setAttribute('opacity', (k > 0 ? .7 * (1 - k) : 0).toFixed(2)); n.setAttribute('transform', `translate(${f1((j - 1) * k * rr)} 0)`); }
-      },
-      sitio: () => ({x: q(W * .18, W * .2), y: ct, h: hf})};
+    const tray = Array.from({length: 21}, (_, i) => [1340 + (xl - 1340) * i / 20, 440 + (yl - 440) * (i / 20) ** 2]);
+    const bosque = arboleda(r, sup, [200, 420, 700, 900, 2300, 2600, 2900], 150);
+    return {capas: [
+      ['sup', estratos(r, sup, 110, 7) + bosque],
+      ['pre', tapa(sup) + bosque], ['obst', obstaculo(1340, 300)],
+      ['corte', `<polyline points="${poli(sup.filter(p => p[0] > 1380 && p[0] < 1500))}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="5" stroke-dasharray="18 12"/>` + rayos(900, 500, 600, 520)],
+      ['paso0', `<path d="M1270 500l-14 60l18 40" stroke="#0A0908" stroke-width="9" fill="none"/>`], ['paso1', `<path d="M1274 600l-20 70l26 60l-10 50" stroke="#0A0908" stroke-width="9" fill="none"/>`],
+      ['paso2', `<path d="M1270 780l-30 70l20 80" stroke="#0A0908" stroke-width="9" fill="none"/>`],
+      ['mec', `<path d="${ruta(tray)}" fill="none" stroke="#F2F0EA" stroke-opacity=".45" stroke-width="5" stroke-dasharray="14 14"/>
+        <g id="gfl"><path d="M0 -14L80 -14L80 -36L130 0L80 36L80 14L0 14Z" fill="#F5C400" stroke="#090909" stroke-width="5" stroke-linejoin="round"/></g>`],
+      ['fig'],
+      ['sup', `${[0, 1, 2].map(j => `<ellipse id="nube${j}" cx="${xl + (j - 1) * 80}" cy="${yl + 20}" rx="70" ry="32" fill="#8A8275" opacity="0"/>`).join('')}
+        <g id="roca"><polygon points="${poli(roca)}" fill="url(#gConc)" stroke="#090909" stroke-width="4"/><polygon points="${poli(roca)}" fill="url(#pConc)"/></g>`],
+    ],
+    zonas: {1: [[300, 100, 1700, 1000], [1000, 200, 700, 450, 1340, 420]],
+            2: [[900, 350, 900, 800, 1270, 650], [950, 450, 800, 800, 1270, 850]],
+            3: [[1050, 250, 900, 600, 1400, 450], [1350, 450, 1000, 650, 1800, 900]],
+            4: [[600, 200, 2000, 1000], [-600, -100, 4200, 1900]]},
+    sitios: {1: {x: 1080, y: 500, acc: ['observar', 'senalar', 'preocupado']}, 2: {x: 1040, y: 500, acc: ['senalar', 'observar', 'palanca']},
+             3: {x: 1120, y: 500, acc: ['sorpresa', 'senalar', 'observar']}, 4: {x: 1200, y: 500, acc: ['senalar', 'observar', 'celebrar']}},
+    a(t, est) {
+      const t0 = .5, t1 = Math.max(1.6, est.dur * .8), p = est.acto < 3 ? 0 : est.acto === 4 ? 1 : tramo(est.ta, t0, t1);
+      const x = 1340 + (xl - 1340) * p, y = 440 + (yl - 440) * p * p, tiembla = est.acto === 2 ? Math.sin(t * 30) * 2 : 0;
+      byId('roca').setAttribute('transform', `translate(${f1(x + tiembla)} ${f1(y)}) rotate(${f1(p * 260)})`);
+      byId('gfl').setAttribute('transform', `translate(${f1(x)} ${f1(y + rr * 1.1)}) rotate(90) scale(${(.5 + 1.4 * p).toFixed(3)} 1)`);
+      byId('gfl').setAttribute('opacity', est.acto === 3 && p < 1 ? 1 : 0);
+      const k = est.acto === 4 ? tramo(est.ta, 0, 1.5) : est.acto === 3 ? tramo(est.ta, t1, t1 + .8) : 0;
+      for (let j = 0; j < 3; j++) { const n = byId('nube' + j); n.setAttribute('opacity', (k > 0 ? .7 * (1 - k * .6) : 0).toFixed(2)); n.setAttribute('transform', `translate(${f1((j - 1) * k * 60)} ${f1(-k * 20)})`); }
+    }};
   },
 };
 
@@ -333,14 +610,14 @@ const ACC = {
   celebrar: t => ({tor: -2, cab: -8, bD: -155 + 8 * Math.sin(t * 6), aD: -10, bI: -150 - 8 * Math.sin(t * 6), aI: -10, dy: -26 * Math.abs(Math.sin(t * 4.5))}),
 };
 function pose(acc, t) {
-  const A = (ACC[acc] || ACC.observar)(t), e = acc === 'sorpresa' ? 1 : oc(tramo(t, 0, .3)), p = {};
-  for (const k in BASE) p[k] = BASE[k] + ((A[k] ?? BASE[k]) - BASE[k]) * e;
+  const A = (ACC[acc] || ACC.observar)(t), p = {};
+  for (const k in BASE) p[k] = A[k] ?? BASE[k];
   p.tor += 1.2 * Math.sin(t * 2.2);  // respiración
   p.dy = A.dy || 0;
   return p;
 }
-const rad = a => a * Math.PI / 180, vec = (a, L) => [-L * Math.sin(rad(a)), L * Math.cos(rad(a))];
-function manoD(p) {  // mano delantera en coordenadas del cuerpo (pies en 0,0): para que la palanca siga la mano
+const vec = (a, L) => [-L * Math.sin(rad(a)), L * Math.cos(rad(a))];
+function manoD(p) {  // mano delantera en coordenadas del cuerpo (pies en 0,0): la palanca sigue la mano
   const s = vec(p.tor, -100), u = vec(p.tor + p.bD, 62), f = vec(p.tor + p.bD + p.aD, 60);
   return [s[0] + u[0] + f[0], -138 + s[1] + u[1] + f[1]];
 }
@@ -363,17 +640,9 @@ function cuerpo(p, acc) {
     <g transform="rotate(${f1(p.tor)})"><g transform="translate(0 -100)">${brazo(p.bD, p.aD, fF, acc === 'excavar' ? pico : '')}</g></g></g>`;
 }
 
-// ------------------------------------------------------------------ montaje
-function capa(z, inner) {
-  const d = document.createElement('div');
-  d.className = 'capa'; d.z = z;
-  d.innerHTML = `<svg viewBox="0 0 ${CW} ${CH}"><g transform="translate(${W * .09} ${H * .09})">${inner}</g></svg>`;
-  $('#mundo').appendChild(d); CAPAS.push(d); return d;
-}
-
+// ------------------------------------------------------------------ montaje y cámara
 function init(cfg) {
-  W = innerWidth; H = innerHeight; V = H > W; U = Math.min(W, H); CW = W * 1.18; CH = H * 1.18;
-  X0 = -W * .09; X1 = W * 1.09; Y0 = -H * .09; Y1 = H * 1.09;
+  W = innerWidth; H = innerHeight; V = H > W;
   const g = $('#grano'), n = 512; g.width = g.height = n;
   const ctx = g.getContext('2d'), img = ctx.createImageData(n, n), r = rng(99);
   for (let i = 0; i < n * n; i++) { const v = r() * 255 | 0; img.data.set([v, v, v, 255], i * 4); }
@@ -381,73 +650,150 @@ function init(cfg) {
   g.style.left = g.style.top = '-256px'; g.style.width = (W + 512) + 'px'; g.style.height = (H + 512) + 'px'; g.style.imageRendering = 'pixelated';
   return document.fonts.ready.then(() => true);
 }
+const camRect = z => { const aw = Math.max(z[2] * (V ? .62 : 1), z[3] * W / H); return [z[0] + z[2] / 2, z[1] + z[3] / 2, aw]; };
 
+// e = acto: {acto 1-4, dur, escenario, semilla, focos: [{t, clave, accion, color}], frases: [{t, palabras: [{w, t, k}]}]}
 function mostrar(e) {
-  E = e; CAPAS = [];
-  $('#mundo').innerHTML = ''; $('#titulo').style.display = 'none';
-  document.documentElement.style.setProperty('--ac', COLORES[e.color] || COLORES.amarillo);
-  const r = rng(e.semilla || 1);
-  ESCENA = (ESC[e.escena] || ESC.terreno)(r, e);
-  SITIO = ESCENA.sitio(e.accion);
-  capa(.15, ESCENA.fondo); capa(.5, ESCENA.base); capa(.5, ESCENA.anim);
-  capa(.5, `<g id="figura">${SITIO.nada ? '' : '<ellipse cx="10" cy="2" rx="66" ry="11" fill="#000" opacity=".55" filter="url(#bm)"/>'}<g id="fig" filter="url(#vol)"></g></g>`);
-  if (ESCENA.frente) capa(.5, ESCENA.frente);
-  capa(.85, polvo(r));
-  // subtítulo arriba: la frase de este plano, palabra a palabra; la clave y las cifras en el color de acento
-  const s = $('#sub'), ps = e.palabras || [];
-  s.innerHTML = ps.map((p, i) => `<span class="${i === e.ki || /\d/.test(p.w) ? 'k' : ''}">${xml(p.w)}</span>`).join(' ');
-  let fs = V ? 66 : 54;
+  E = e; CURF = -1;
+  $('#titulo').style.display = 'none';
+  const r = rng(e.semilla || 1000);  // misma semilla en los 4 actos: el lienzo es siempre el mismo
+  ESCENA = (ESC[e.escenario] || ESC.acueducto)(r);
+  byId('fondo').innerHTML = cielo(rng((e.semilla || 1000) + 1));
+  let capas = ESCENA.capas;
+  if (!capas.some(c => c[0] === 'fig')) capas = [...capas, ['fig']];
+  const figura = `<g id="figura"><ellipse id="sombra" cx="10" cy="2" rx="66" ry="11" fill="#000" opacity=".55" filter="url(#bm)"/><g id="fig" filter="url(#vol)"></g></g>`;
+  byId('mundo').innerHTML = capas.map(([f, s]) => f === 'fig' ? figura : f.startsWith('paso') ? `<g data-f="paso" data-k="${f.slice(4)}">${s}</g>` : `<g data-f="${f}">${s}</g>`).join('') +
+    `<g id="rot"><line x1="0" y1="0" x2="0" y2="-92" stroke="#F2F0EA" stroke-width="3"/><circle r="10" fill="var(--ac)" stroke="#090909" stroke-width="3"/>
+     <circle r="22" fill="none" stroke="var(--ac)" stroke-width="3" opacity=".7"/><text id="rotT" y="-106" text-anchor="middle" font-family="Inter" font-weight="800"
+     font-size="${V ? 46 : 36}" fill="#F2F0EA" stroke="#090909" stroke-width="9" paint-order="stroke"></text></g>`;
+  const rp = rng(4242);
+  byId('primer').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  byId('primer').innerHTML = Array.from({length: 16}, () => pt(rp() * W, rp() * H, (rp() - .5) * 60, -50, 5 + rp() * 4, rp(), 1.5 + rp() * 3, '#F2F0EA', .3)).join('');
+  FASES = [...document.querySelectorAll('[data-f]')];
+  NPASOS = Math.max(1, ...FASES.filter(g => g.dataset.f === 'paso').map(g => +g.dataset.k + 1));
+  ANIMS = {fl: [...document.querySelectorAll('[data-fl]')], pt: [...document.querySelectorAll('[data-pt]')], mv: [...document.querySelectorAll('[data-mv]')],
+           rot: [...document.querySelectorAll('[data-rot]')], pulse: [...document.querySelectorAll('[data-pulse]')]};
+  // cámara: cada foco (palabra clave) es un plano de una zona nueva del lienzo; en el acto 4 termina en el plano general
+  // acto 4: recorre las zonas de la obra (ya terminada y operando) y acaba abriendo al plano general
+  const zs = e.acto === 4 ? [...ESCENA.zonas[2], ...ESCENA.zonas[4]] : ESCENA.zonas[e.acto], st = ESCENA.sitios[e.acto];
+  const fy = typeof st.y === 'function' ? st.y(0, e.dur) : st.y, fh = (st.h || 250) * 1.15;
+  const plano = z => {  // la zona se amplía para meter al Observador si cabe sin alejarse demasiado
+    const x0 = Math.min(z[0], st.x - 130), x1 = Math.max(z[0] + z[2], st.x + 130), y0 = Math.min(z[1], fy - fh), y1 = Math.max(z[1] + z[3], fy + 40);
+    const cabe = x1 - x0 <= z[2] * 1.7 && y1 - y0 <= z[3] * 1.7, r = cabe ? [x0, y0, x1 - x0, y1 - y0] : z;
+    return [r[0] + r[2] / 2, r[1] + r[3] / 2, Math.max(r[2] * (V && !cabe ? .62 : 1), r[3] * W / H)];
+  };
+  e.focos = e.focos && e.focos.length ? e.focos : [{t: 0, clave: '', accion: ''}];
+  CAMK = e.focos.map((f, i) => { const z = zs[e.acto === 4 ? i % (zs.length - 1) : i % zs.length]; return {t: f.t, c: plano(z), ancla: [z[4] ?? z[0] + z[2] / 2, z[5] ?? z[1] + z[3] / 2]}; });
+  if (e.acto === 4) { const tf = Math.max(CAMK[CAMK.length - 1].t + 1.2, e.dur * .55), z = zs[zs.length - 1];
+    CAMK = CAMK.filter(k => k.t < tf).concat([{t: tf, c: camRect(z), ancla: CAMK[CAMK.length - 1].ancla}]); }
+  const s = $('#sub');
+  s.innerHTML = '';
   s.style.width = (V ? W * .86 : W * .78) + 'px'; s.style.left = (V ? W * .07 : W * .11) + 'px'; s.style.top = (V ? H * .075 : H * .055) + 'px';
-  s.style.fontSize = fs + 'px';
-  while (s.offsetHeight > fs * 1.14 * 3.2 && fs > 30) { fs -= 3; s.style.fontSize = fs + 'px'; }
   return true;
+}
+
+function camara(t) {
+  let i = 0;
+  while (i + 1 < CAMK.length && CAMK[i + 1].t <= t) i++;
+  const k = CAMK[i], fin = i + 1 < CAMK.length ? CAMK[i + 1].t : E.dur, ultimo = i === CAMK.length - 1;
+  const deriva = (h, u) => E.acto === 4 && u ? 1 + .06 * h : 1 - .05 * h;  // acercamiento lento continuo (alejamiento al final)
+  let c = [...k.c];
+  if (i) {
+    const pr = CAMK[i - 1], ini = [...pr.c]; ini[2] *= deriva(1, false);
+    const e = io(tramo(t, k.t, k.t + Math.min(1.4, Math.max(.5, (k.t - pr.t) * .8))));
+    c = [0, 1, 2].map(j => ini[j] + (k.c[j] - ini[j]) * e);
+  }
+  c[2] *= deriva(tramo(t, k.t, fin), ultimo);
+  return {c, i};
 }
 
 function setT(t) {
-  const dur = Math.max(.1, E.fin - E.ini), p = io(cl(t / dur)), cam = E.camara || 'dolly', f = Math.round(t * 60);
-  for (const d of CAPAS) {
-    const z = d.z;
-    let s = 1.03, x = (p - .5) * W * .01 * z, y = 0;
-    if (cam === 'dolly') s = 1.03 + .06 * p * (.35 + z);
-    if (cam === 'retro') s = 1.03 + .06 * (1 - p) * (.35 + z);
-    if (cam === 'panl' || cam === 'panr') { x += (cam === 'panl' ? 1 : -1) * (p - .5) * W * .05 * (.25 + z); s = 1.05; }
-    if (cam === 'grua') { y = (.5 - p) * H * .04 * (.25 + z); s = 1.04 + .02 * p; }
-    d.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+  const dur = E.dur, est = {acto: E.acto, ta: t, dur};
+  // fases del acto: lo intacto desaparece, el corte se revela, la obra crece paso a paso, el mecanismo y la obra operan
+  const rampa = a => oc(tramo(t, a, a + .8));
+  const val = {sup: 1, pre: E.acto === 1 ? 1 : E.acto === 2 ? 1 - rampa(0) : 0, obst: E.acto === 1 ? rampa(.5) : 0,
+               corte: E.acto === 1 ? 0 : E.acto === 2 ? rampa(.1) : 1, mec: E.acto < 3 ? 0 : E.acto === 3 ? rampa(.1) : 1, fin: E.acto < 4 ? 0 : rampa(.2)};
+  for (const g of FASES) {
+    let o = val[g.dataset.f];
+    if (g.dataset.f === 'paso') {
+      const k = +g.dataset.k, t0 = dur * (k + .25) / NPASOS;
+      o = E.acto === 1 ? 0 : E.acto === 2 ? oc(tramo(t, t0, t0 + .7)) : 1;
+      g.setAttribute('transform', `translate(0 ${f1(40 * (1 - o))})`);
+    }
+    g.setAttribute('opacity', o.toFixed(3)); g.style.display = o > .001 ? '' : 'none';
   }
-  document.querySelectorAll('[data-fl]').forEach(g => {
-    const [x, y, a, fa] = g.dataset.fl.split(',').map(Number), k = oc(tramo(t, .1 + fa * .12, .5 + fa * .12)), o = 9 * Math.sin(t * 5 + fa * 1.3);
+  for (const g of ANIMS.fl) {
+    const [x, y, a, fa] = g.dataset.fl.split(',').map(Number), k = oc(tramo(t, .2 + fa * .12, .6 + fa * .12)), o = 12 * Math.sin(t * 5 + fa * 1.3);
     g.setAttribute('transform', `translate(${f1(x + Math.cos(rad(a)) * o)} ${f1(y + Math.sin(rad(a)) * o)}) rotate(${a}) scale(${k.toFixed(3)})`);
-  });
-  document.querySelectorAll('[data-pt]').forEach(c => {
+  }
+  for (const c of ANIMS.pt) {
     const [x, y, dx, dy, per, fa] = c.dataset.pt.split(',').map(Number), u = ((t / per + fa) % 1 + 1) % 1;
     c.setAttribute('cx', f1(x + dx * u)); c.setAttribute('cy', f1(y + dy * u)); c.setAttribute('opacity', (Math.sin(Math.PI * u) * +c.dataset.op).toFixed(3));
-  });
-  document.querySelectorAll('[data-rot]').forEach(g => { const [v, cx, cy] = g.dataset.rot.split(',').map(Number); g.setAttribute('transform', `rotate(${f1(v * t)} ${cx} ${cy})`); });
-  ESCENA.a(t, dur);
-  // el Observador: pose de la acción en t, colocado en su sitio de la escena
-  const P = pose(E.accion, t), st = SITIO, k = st.h / 330, dir = st.flip ? -1 : 1;
-  const fx = (typeof st.x === 'function' ? st.x(t, dur) : st.x) + (E.accion === 'caminar' ? (st.avance || W * .03) * t * dir : 0);
-  const fy = typeof st.y === 'function' ? st.y(t, dur) : st.y;
-  byId('figura').setAttribute('transform', `translate(${f1(fx)} ${f1(fy + P.dy * k)}) scale(${(dir * k).toFixed(4)} ${k.toFixed(4)})`);
-  byId('fig').innerHTML = cuerpo(P, E.accion);
-  // corte con barrido: 8 cuadros de desenfoque al entrar
-  const ent = cl(t / .13);
-  $('#mundo').style.filter = ent < 1 ? `blur(${(9 * (1 - ent)).toFixed(1)}px) brightness(${(1.3 - .3 * ent).toFixed(3)})` : 'none';
-  const spans = $('#sub').children, ps = E.palabras || [];
-  for (let i = 0; i < spans.length; i++) {
-    const on = t >= ps[i].t - .02;
-    spans[i].classList.toggle('on', on);
-    spans[i].style.transform = on && spans[i].classList.contains('k') ? `scale(${(1 + .12 * (1 - oc(tramo(t, ps[i].t, ps[i].t + .3)))).toFixed(3)})` : 'none';
   }
-  const r = rng(f * 7919 + 13);
-  $('#grano').style.transform = `translate(${(r() * 512) | 0}px,${(r() * 512) | 0}px)`;
+  for (const g of ANIMS.mv) { const [x, y, dx, dy, per, fa] = g.dataset.mv.split(',').map(Number), u = ((t / per + fa) % 1 + 1) % 1; g.setAttribute('transform', `translate(${f1(x + dx * u)} ${f1(y + dy * u)})`); }
+  for (const g of ANIMS.rot) { const [v, cx, cy] = g.dataset.rot.split(',').map(Number); g.setAttribute('transform', `rotate(${f1(v * t)} ${cx} ${cy})`); }
+  for (const g of ANIMS.pulse) g.setAttribute('opacity', (.35 + .65 * Math.abs(Math.sin(t * 3))).toFixed(3));
+  ESCENA.a(t, est);
+  // cámara continua sobre el lienzo (viewBox); el cielo se mueve menos (paralaje) con el horizonte alineado
+  const {c, i} = camara(t), [cx, cy, aw] = c, ah = aw * H / W;
+  byId('mundo').setAttribute('viewBox', `${f1(cx - aw / 2)} ${f1(cy - ah / 2)} ${f1(aw)} ${f1(ah)}`);
+  const aw2 = aw * .55 + 1500, ah2 = aw2 * H / W, sy = (G - (cy - ah / 2)) / ah;
+  byId('fondo').setAttribute('viewBox', `${f1(cx * .5 + 750 - aw2 / 2)} ${f1(G - sy * ah2)} ${f1(aw2)} ${f1(ah2)}`);
+  // foco vigente: rótulo en su zona, color de acento y acción del Observador
+  const F = E.focos;
+  let fi = 0;
+  while (fi + 1 < F.length && F[fi + 1].t <= t) fi++;
+  document.documentElement.style.setProperty('--ac', COLORES[F[fi].color] || COLORES.amarillo);
+  const rot = byId('rot'), an = CAMK[Math.min(i, CAMK.length - 1)].ancla, pop = oc(tramo(t, F[fi].t + .25, F[fi].t + .65));
+  byId('rotT').textContent = F[fi].clave || '';
+  rot.setAttribute('transform', `translate(${f1(an[0])} ${f1(an[1])}) scale(${(aw / W * (.6 + .4 * pop)).toFixed(4)})`);
+  rot.setAttribute('opacity', F[fi].clave ? pop.toFixed(3) : 0);
+  figura(t, fi);
+  const ent = cl(t / .13);  // entrada de acto: 8 cuadros de barrido
+  $('#escena').style.filter = ent < 1 ? `blur(${(9 * (1 - ent)).toFixed(1)}px) brightness(${(1.3 - .3 * ent).toFixed(3)})` : 'none';
+  subtitulo(t);
+  const rg = rng(Math.round(t * 60) * 7919 + 13 + E.acto * 100003);
+  $('#grano').style.transform = `translate(${(rg() * 512) | 0}px,${(rg() * 512) | 0}px)`;
   return true;
 }
 
-// miniatura: la escena ilustrada + 2-4 palabras gigantes arriba (una en el color de acento)
+function figura(t, fi) {
+  const st = ESCENA.sitios[E.acto], F = E.focos;
+  const accDe = j => st.acc.includes(F[j].accion) ? F[j].accion : st.acc[j % st.acc.length];
+  const a1 = accDe(fi), a0 = fi ? accDe(fi - 1) : a1, tl = t - F[fi].t, e = oc(tramo(tl, 0, .35));
+  const p1 = pose(a1, tl), p0 = pose(a0, t - (fi ? F[fi - 1].t : 0)), P = {};
+  for (const k in p1) P[k] = p0[k] + (p1[k] - p0[k]) * e;
+  let anda = 0;  // solo avanza mientras camina
+  for (let j = 0; j <= fi; j++) if (accDe(j) === 'caminar') anda += Math.max(0, Math.min(t, j + 1 < F.length ? F[j + 1].t : 1e9) - F[j].t);
+  const k = (st.h || 250) / 330, dir = st.flip ? -1 : 1;
+  byId('figura').setAttribute('transform', `translate(${f1(st.x + anda * (st.avance || 60) * dir)} ${f1(st.y + P.dy * k)}) scale(${(dir * k).toFixed(4)} ${k.toFixed(4)})`);
+  byId('fig').innerHTML = cuerpo(P, a1);
+  byId('sombra').style.display = st.nada ? 'none' : '';
+}
+
+function subtitulo(t) {  // la frase en curso, arriba, palabra a palabra; la clave y las cifras en el color de acento
+  const fr = E.frases || [], s = $('#sub');
+  let j = -1;
+  while (j + 1 < fr.length && fr[j + 1].t <= t + .05) j++;
+  if (j !== CURF) {
+    CURF = j;
+    s.innerHTML = j < 0 ? '' : fr[j].palabras.map(p => `<span class="${p.k ? 'k' : ''}">${xml(p.w)}</span>`).join(' ');
+    let fs = V ? 66 : 54; s.style.fontSize = fs + 'px';
+    while (s.offsetHeight > fs * 1.14 * 2.2 && fs > 32) { fs -= 3; s.style.fontSize = fs + 'px'; }
+  }
+  if (j < 0) return;
+  const ps = fr[j].palabras;
+  [...s.children].forEach((sp, i) => {
+    const on = t >= ps[i].t - .02;
+    sp.classList.toggle('on', on);
+    sp.style.transform = on && ps[i].k ? `scale(${(1 + .12 * (1 - oc(tramo(t, ps[i].t, ps[i].t + .3)))).toFixed(3)})` : 'none';
+  });
+}
+
+// miniatura: el plano general de la obra completa (acto 4) + 2-4 palabras gigantes arriba (una en el color de acento)
 function miniatura(d) {
-  mostrar({escena: d.escena || 'esclusa', accion: d.accion || 'senalar', ini: 0, fin: 3, palabras: [], camara: 'dolly', semilla: 7, color: 'amarillo'});
-  setT(1.4);
+  mostrar({escenario: d.escenario || 'esclusa', acto: 4, dur: 3, semilla: 1000, focos: [{t: 0, clave: '', accion: 'senalar'}], frases: []});
+  setT(2.6);
   const ti = $('#titulo');
   ti.style.display = 'block'; ti.style.left = (W * .05) + 'px'; ti.style.top = (H * .06) + 'px'; ti.style.width = (W * .9) + 'px';
   ti.innerHTML = String(d.texto || '').split(' ').map(w => norm(w) === norm(d.resaltar || '') ? `<span>${xml(w)}</span>` : xml(w)).join(' ');
