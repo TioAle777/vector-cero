@@ -5,7 +5,7 @@ Mini-documentales animados 2.5D (es-ES) sobre megaestructuras, ingeniería ocult
 | Pieza | Qué hace |
 |---|---|
 | `investigar.py` | Gemini elige tema → Wikipedia (es+en) como fuente → hechos con cita literal → auditoría estricta de fechas/cifras → comprobación mecánica de cada número → `historial.txt` |
-| `crear_video.py` | Relato continuo en 4 fases (planteamiento → obstáculo → solución → impacto) → UNA toma de voz Edge-TTS (Álvaro +5 %, −14 LUFS, ≤0,4 s tras la última palabra) → plan visual → render → metadatos → subida |
+| `crear_video.py` | Relato continuo en 4 fases (planteamiento → obstáculo → solución → impacto) → UNA toma de voz Edge-TTS a velocidad fija (Álvaro +2 %, −14 LUFS, 0,6 s limpios tras la última palabra) → plan visual → render → metadatos → subida |
 | `motor_cinematic.py` + `plantillas/cinematic.html` | Corta los planos (1,8–3 s) donde la voz pronuncia cada palabra clave (WordBoundary de la pista única); escenarios por capas, cámara, viñeta, grano; 60 fps en paralelo |
 | `observador.py` | Genera las 8 poses del Observador Marfil (`observador/poses/*.svg|png`) |
 | `subir_youtube.py` | Español, categoría 27, lista «Vector Cero · Archivo», programado a hora de Madrid |

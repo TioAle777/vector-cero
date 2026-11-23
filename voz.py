@@ -1,8 +1,9 @@
 """Voz documental: Edge-TTS (es-ES-AlvaroNeural) con tiempos por palabra, recorte final y normalización a -14 LUFS.
 
 UNA sola toma continua: el guion completo entra de una vez en Edge-TTS (nunca un audio por escena ni pausas
-añadidas), así la entonación fluye como en un documental real. Las escenas se sincronizan después con los
-WordBoundary de esa única pista. Sin intro ni outro: el audio termina como máximo COLA s tras la última palabra.
+añadidas), así la entonación fluye como en un documental real y respeta las pausas de puntos y comas. Velocidad fija
+(sin acelerar ni frenar la pista): la duración se ajusta solo con la longitud del guion. Las escenas se sincronizan
+después con los WordBoundary de esa única pista. Sin intro ni outro: el audio termina COLA s tras la última palabra.
 """
 import asyncio
 import json
@@ -16,9 +17,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 VOZ = os.getenv("TTS_VOZ", "es-ES-AlvaroNeural")
-RATE = os.getenv("TTS_RATE", "+5%")
+RATE = os.getenv("TTS_RATE", "+2%")  # narrador documental pausado: ~2,7 palabras/s
 LUFS = float(os.getenv("LUFS_OBJETIVO", "-14"))
-COLA = 0.35  # < 0,4 s exigidos tras la última palabra
+COLA = 0.6  # silencio limpio tras la última palabra: el cierre nunca se corta seco
 
 
 async def _tts(texto, mp3):
@@ -49,21 +50,10 @@ def narrar(texto, mp3):
             time.sleep(5 * (intento + 1))
 
 
-def duracion(ruta):
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(ruta)],
-                         capture_output=True, text=True, check=True).stdout
-    return float(out.strip())
-
-
-def cambiar_tempo(mp3, factor, salida):
-    """Acelera/frena la voz sin cambiar el tono (para encajar la duración objetivo)."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-filter:a", f"atempo={factor:.4f}", str(salida)], check=True)
-
-
 def masterizar(mp3, fin_ultima, salida):
-    """Recorta a fin_ultima + COLA, normaliza en dos pasadas a -14 LUFS (pico real -1.5 dBTP). Devuelve la duración."""
-    dur = round(min(duracion(mp3), fin_ultima + COLA), 3)
-    base = f"atrim=0:{dur},afade=t=out:st={max(0, dur - 0.12):.3f}:d=0.12,aresample=48000"
+    """Recorta (o rellena con silencio) a fin_ultima + COLA, normaliza en dos pasadas a -14 LUFS (pico real -1.5 dBTP). Devuelve la duración."""
+    dur = round(fin_ultima + COLA, 3)
+    base = f"apad=pad_dur={COLA},atrim=0:{dur},afade=t=out:st={max(0, dur - 0.12):.3f}:d=0.12,aresample=48000"
     medir = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mp3), "-af",
                             base + f",loudnorm=I={LUFS}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
                            capture_output=True, text=True, encoding="utf-8", errors="ignore")

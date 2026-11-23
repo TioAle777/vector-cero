@@ -6,6 +6,7 @@ python motor_cinematic.py --demo     prueba local: voz real + video horizontal, 
 """
 import argparse
 import base64
+import math
 import os
 import re
 import subprocess
@@ -23,7 +24,10 @@ PLANTILLA = RAIZ / "plantillas" / "cinematic.html"
 FPS = 60
 FORMATOS = {"largo": (1920, 1080), "short": (1080, 1920)}
 ESCENARIOS = ["oficina", "fabrica", "paisaje", "mapa", "oceano", "archivo"]
-TIPOS = {"figura", "cifra", "mapa", "esquema", "objeto"}
+TIPOS = {"figura", "cifra", "mapa", "esquema", "objeto", "interaccion", "esclusa", "ruta", "escala", "grafico", "flujo"}
+DIAGRAMAS = {"esclusa", "ruta", "escala", "grafico", "flujo"}  # ilustraciones 2D sobre plano técnico (DIAG en cinematic.html)
+OBSERVADOR = {"figura", "interaccion"}  # el Observador sale como mucho en 1 de cada 3 planos
+COMODINES = ["objeto", "interaccion", "figura", "mapa"]  # siempre dibujables: garantizan no repetir composición
 OBJETOS = ["barco", "presa", "cable", "engranaje", "contenedor", "torre", "globo"]  # = OBJ en cinematic.html
 CAMARAS = ["dolly", "panl", "grua", "retro", "panr"]
 VACIAS = set("""cuando porque aunque mientras entonces tambien donde desde hasta sobre entre contra durante
@@ -76,6 +80,45 @@ def _coincide(token, clave):
     return bool(o) and (n == o or (len(o) >= 4 and n.startswith(o)))
 
 
+def _num(v):
+    """Número de un dato de Gemini: 82, "82", "316.907" (miles es-ES) o "0,36"."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v) if math.isfinite(v) else None
+    t = re.sub(r"[^\d.,-]", "", str(v))
+    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", t):
+        t = t.replace(".", "")
+    try:
+        return float(t.replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _datos(v):
+    pares = [(d, _num(d.get("v"))) for d in v.get("datos") or [] if isinstance(d, dict)]
+    return [{"n": str(d.get("n", ""))[:16], "v": x} for d, x in pares if x is not None][:7]
+
+
+def _nodos(v):
+    return [str(n)[:18] for n in v.get("nodos") or [] if str(n).strip()][:4]
+
+
+def _dibujable(tipo, v):
+    n, d = len(_nodos(v)), _datos(v)
+    anos = all(x["v"] == int(x["v"]) and 1500 <= x["v"] <= 2100 for x in d)  # comparar años como cantidades no explica nada
+    return {"cifra": bool(re.search(r"\d", str(v.get("clave", "")))), "esquema": n >= 2, "flujo": n >= 2, "ruta": n >= 2,
+            "escala": len(d) >= 2 and not anos, "grafico": len(d) >= 3}.get(tipo, tipo in TIPOS)
+
+
+def _tipo(v, previos):
+    """Composición: la pedida si se puede dibujar, no repite la anterior y no satura de Observador; si no, un comodín."""
+    pedido = v.get("tipo") or ("cifra" if re.search(r"\d", str(v.get("clave", ""))) else "objeto")
+    for t in [pedido, "cifra"] + COMODINES:
+        if _dibujable(t, v) and t != (previos or [None])[-1] and not (t in OBSERVADOR and OBSERVADOR & set(previos[-2:])):
+            return t
+
+
 def planificar(narracion, visuales, palabras, dur):
     """Narración continua (una sola toma de voz) + visuales en orden [{clave, tipo, ...}] -> escenas.
 
@@ -122,31 +165,26 @@ def planificar(narracion, visuales, palabras, dur):
                 # la clave es la palabra con más peso del nuevo plano (normalmente la del propio corte)
                 pieza = [n for n in range(k, len(toks)) if tt[n] < fin_pieza and peso(n)] or [k]
                 kc = pieza[0] if peso(k) else max(pieza, key=lambda n: (bool(re.search(r"\d", toks[n])), len(norm(toks[n]))))
-                cortes.insert(i + 1, (tt[k] - ANTICIPO, kc, {"clave": _limpia(toks[kc]).upper(), "_relleno": True}))
+                hereda = {c: cortes[i][2].get(c) for c in ("objeto", "pose", "color", "nodos")}  # sigue el mismo asunto
+                cortes.insert(i + 1, (tt[k] - ANTICIPO, kc, {**hereda, "clave": _limpia(toks[kc]).upper(), "_relleno": True}))
                 continue
         i += 1
     salida, previo, lado = [], None, 1
     for i, (a, k, v) in enumerate(cortes):
         b = cortes[i + 1][0] if i + 1 < len(cortes) else dur
-        tipo = v.get("tipo") if v.get("tipo") in TIPOS else ("cifra" if re.search(r"\d", v.get("clave", "")) else "objeto")
+        tipo = _tipo(v, [s["tipo"] for s in salida])
         objeto = v.get("objeto") if v.get("objeto") in OBJETOS else OBJETOS[i % len(OBJETOS)]
-        if tipo == "figura" and any(s["tipo"] == "figura" for s in salida[-2:]):  # máx. 1 de cada 3
-            tipo = "objeto"
-        if tipo == "objeto" and salida and salida[-1]["tipo"] == "objeto" and salida[-1]["objeto"] == objeto:
-            objeto = OBJETOS[(OBJETOS.index(objeto) + 1) % len(OBJETOS)]
-        if tipo == "mapa" and salida and salida[-1]["tipo"] == "mapa":
-            tipo = "objeto"
         esc = v.get("escenario") if v.get("escenario") in ESCENARIOS else ESCENARIOS[(i * 5) % len(ESCENARIOS)]
         if esc == previo:
             esc = ESCENARIOS[(ESCENARIOS.index(esc) + 1 + i) % len(ESCENARIOS)]
             esc = esc if esc != previo else ESCENARIOS[(ESCENARIOS.index(esc) + 1) % len(ESCENARIOS)]
-        if tipo in ("figura", "objeto"):
+        if tipo in ("figura", "objeto", "interaccion"):
             lado = -lado
         dichas = [(toks[n], tt[n]) for n in range(len(toks)) if a <= tt[n] < b or (i == 0 and tt[n] < b)]
         salida.append({
-            "ini": round(a, 3), "fin": round(b, 3), "tipo": tipo, "escenario": "mapa" if tipo == "mapa" else esc,
+            "ini": round(a, 3), "fin": round(b, 3), "tipo": tipo, "escenario": "mapa" if tipo == "mapa" else "plano" if tipo in DIAGRAMAS else esc,
             "pose": v.get("pose") if v.get("pose") in observador.POSES else "stand", "objeto": objeto,
-            "nodos": v.get("nodos") or [], "clave": v.get("clave") or _limpia(toks[k]).upper(),
+            "nodos": _nodos(v), "datos": _datos(v), "unidad": str(v.get("unidad") or "")[:12], "clave": v.get("clave") or _limpia(toks[k]).upper(),
             "tclave": round(max(0.0, tt[k] - a - 0.05), 3), "color": v.get("color") or "amarillo",
             "acento": bool(v.get("acento")), "etiqueta": v.get("etiqueta", ""), "camara": CAMARAS[i % len(CAMARAS)],
             "semilla": 1000 + i * 37, "lado": lado,
@@ -166,6 +204,13 @@ def _autotest():
     assert all(MIN_RELLENO - 1e-6 <= d <= MAX_ESC + 1e-6 for d in durs), durs
     assert [e["clave"] for e in plan][:3] == ["canal", "1914", "comercio"], [e["clave"] for e in plan]
     assert sum(len(e["palabras"]) for e in plan) == len(pal)  # cada palabra aparece una vez en pantalla
+    seguidos = [{"clave": w, "tipo": "escala" if j % 3 == 0 else "objeto"} for j, w in enumerate(texto.split()[::2])]
+    tipos = [e["tipo"] for e in planificar(texto, seguidos, pal, len(pal) * 0.5)]
+    assert all(a != b for a, b in zip(tipos, tipos[1:])) and "escala" not in tipos, tipos  # escala sin datos: no se dibuja
+    assert _num("316.907") == 316907 and _num("0,36") == 0.36 and _num(82) == 82 and _num("n/d") is None
+    assert _tipo({"tipo": "escala", "datos": [{"n": "A", "v": "1"}, {"n": "B", "v": 2}]}, ["objeto"]) == "escala"
+    assert _tipo({"tipo": "figura"}, ["interaccion", "cifra"]) == "objeto"
+    assert _tipo({"tipo": "escala", "clave": "1855", "datos": [{"n": "a", "v": 1850}, {"n": "b", "v": 1855}]}, []) == "cifra"
 
 
 _autotest()
