@@ -8,6 +8,7 @@ python crear_video.py --modo largo --tema "Presa de las Tres Gargantas"
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import unicodedata
@@ -20,16 +21,17 @@ from gemini import extraer_json, generar
 from investigar import FASES, MESES, castellano, investigar, registrar
 
 RAIZ = Path(__file__).parent
-MADRID = ZoneInfo("Europe/Madrid")
+ZONA_PROD = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
+MADRID = ZONA_PROD
 CONFIG = {  # duración objetivo (s), tope tolerado si el último intento se pasa, y palabras del guion
-    # a voz fija +2 % Álvaro lee ~2,2 palabras/s en un guion real (cifras y comas frenan): (dur - COLA) * 2,2 = palabras
+    # a voz documental (~2,2 palabras/s): (dur - COLA) * 2,2 = palabras
     "largo": {"dur": (70.0, 80.0), "tope": 95.0, "palabras": (150, 175)},
-    "short": {"dur": (60.0, 65.0), "tope": 75.0, "palabras": (125, 145)},
+    "short": {"dur": (38.0, 58.0), "tope": 60.0, "palabras": (80, 125)},
 }
-ESCENARIOS = """"esclusa" (canal con esclusas que elevan barcos), "tunel" (túnel bajo una montaña), "cable" (cable submarino entre
-  continentes), "presa" (presa hidroeléctrica), "puente" (puente colgante), "puerto" (puerto de contenedores), "red" (red
-  eléctrica de la central a la ciudad), "acueducto" (agua subterránea y acueducto), "geotermica" (central geotérmica),
-  "rascacielos" (rascacielos y sus cimientos), "tren" (ferrocarril de alta velocidad con viaducto) o "gravedad" (caídas y física)"""
+ESCENARIOS = """"rascacielos" (ciudad, finanzas, corporaciones, riqueza, sociedad, poder), "red" (tecnología, sistemas, conexiones, información, control),
+  "cable" (geopolítica, comunicaciones globales), "puerto" (comercio, mercados, economía, intercambio), "gravedad" (caída de sistemas, mente, psicología, leyes universales),
+  "acueducto" (Roma, civilizaciones de la antigüedad, historia, recursos), "presa" (imperios, contención, energía, poder acumulado), "puente" (estrategia, historia, alianzas, diplomacia),
+  "tunel" (disciplina, introspección, superar obstáculos), "tren" (revolución industrial, progreso, tiempo), "esclusa" (movilidad social, ascensos y trampas), "geotermica" (fuerzas de transformación, crisis)"""
 
 R_VISUALES = """VISUALES: el video es UNA historia visual continua sobre un único lienzo ilustrado (el "escenario") que evoluciona
 en 4 actos: la obra intacta o el problema, el corte en rayos X de la construcción, el mecanismo funcionando de cerca y la
@@ -43,24 +45,24 @@ del lienzo y aparece su rótulo, y el Observador Marfil (humanoide articulado si
 - "color": "amarillo" por defecto; "verde" solo crecimiento/éxito, "rojo" solo peligro/pérdida, "azul" solo agua/frío.
 """
 
-P_GUION = """Eres el guionista de "Vector Cero", canal español (es-ES) de mini-documentales animados de estilo cinematográfico.
+P_GUION = """Eres el guionista jefe de "ALESSANDRO", canal de documentales animados cinematográficos en {dialecto} (ALESSANDRO CINEMATIC) sobre el mundo, la mente humana, el dinero, la historia, la sociedad y las ideas que transforman la realidad.
 Escribe la narración de un video {formato} sobre «{tema}» de unas {n} palabras.
 
 HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
 1. Planteamiento: {planteamiento}
 2. Obstáculo: {obstaculo}
-3. Cómo se resolvió: {solucion}
+3. Cómo se resolvió / Mecanismo: {solucion}
 4. Impacto real: {impacto}
-GANCHO: la PRIMERA frase va directa al choque en 12 palabras como mucho (menos de 4 segundos): una paradoja, un peligro
-o un récord imposible. PROHIBIDO abrir con contexto, fechas, definiciones o introducciones académicas.
+GANCHO: la PRIMERA frase va directa al choque {gancho_txt}: una paradoja, un peligro,
+un dilema humano o un hecho sorprendente. PROHIBIDO abrir con contexto, fechas, definiciones o introducciones académicas.
 Cierra con una frase que dé sentido a todo el relato.
 
 Escribe el relato en 4 bloques ("relato" en el JSON), uno por fase, de 2 a 3 frases cada uno, que se leerán seguidos
 sin pausa como un único párrafo: la última frase de cada bloque prepara el siguiente. En cada fase usa los hechos marcados
 con esa fase. Dentro de cada fase, orden cronológico.
 
-ESTILO: documental cinematográfico e inmersivo en español de España, NUNCA lectura de enciclopedia: el narrador
-mete al espectador dentro de la escena (qué se ve, qué se siente, qué estaba en juego).
+ESTILO: documental cinematográfico, intelectual y absorbente en {dialecto}, NUNCA lectura de enciclopedia ni autoayuda vacía:
+el narrador mete al espectador dentro de la escena (qué se ve, qué se siente, qué mecanismos operan, qué estaba en juego).
 - Alterna frases explicativas de 14 a 26 palabras con golpes cortos de impacto de 5 a 9 palabras (uno o dos por bloque),
   enlazadas con naturalidad: cada frase retoma algo de la anterior. Varía los enlaces; no repitas la misma muletilla.
   Cada golpe corto remata un dato concreto; nunca dos seguidos ni relleno genérico o eslóganes ("la innovación lidera el cambio").
@@ -90,7 +92,7 @@ Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatu
 "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
 "visuales": [{{"clave": "", "accion": "", "color": "amarillo"}}]}}"""
 
-P_VISUALES = """Narración definitiva de un video de Vector Cero (no la cambies):
+P_VISUALES = """Narración definitiva de un documental de ALESSANDRO (no la cambies):
 {narracion}
 
 Hechos verificados:
@@ -99,8 +101,8 @@ Hechos verificados:
 """ + R_VISUALES + """
 Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "accion": "", "color": "amarillo"}}]}}"""
 
-P_REESCALAR = """Reescribe esta narración de Vector Cero para que tenga {n} palabras (ahora tiene {actual}).
-Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental
+P_REESCALAR = """Reescribe esta narración de ALESSANDRO para que tenga {n} palabras (ahora tiene {actual}).
+Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental cinematográfico
 y estas palabras clave EXACTAS en este mismo orden: {claves}.
 Frases de 12 a 28 palabras con algún golpe corto de impacto de 5 a 9; la primera (el gancho) de 12 palabras como mucho,
 directa al choque. Tono cinematográfico, no de enciclopedia. Para alargar: AÑADE frases nuevas completas con otros hechos de la lista
@@ -135,12 +137,15 @@ def frases_malas(texto, minimo=5, maximo=34):
 def escribir_guion(inv, modo):
     n = sum(CONFIG[modo]["palabras"]) // 2
     arco = inv.get("arco") or {}
+    dialecto = "español latino neutro" if modo == "short" else "español neutro/castellano documental"
+    gancho_txt = "en 6 a 8 palabras como mucho (menos de 2 segundos)" if modo == "short" else "en 12 palabras como mucho (menos de 4 segundos)"
+    formato_txt = "vertical (YouTube Short de 35 a 60 s)" if modo == "short" else "horizontal de 70 a 80 s"
     for intento in range(3):
         r, _, modelo = generar(P_GUION.format(
-            formato="horizontal de 70-80 s" if modo == "largo" else "vertical (Short) de 60-65 s", tema=inv["tema"], n=n,
+            formato=formato_txt, tema=inv["tema"], n=n, dialecto=dialecto, gancho_txt=gancho_txt,
             planteamiento=arco.get("planteamiento", inv.get("angulo", "")), obstaculo=arco.get("obstaculo", "-"),
             solucion=arco.get("solucion", "-"), impacto=arco.get("impacto", "-"), hechos=_hechos(inv),
-            v_min=n // 7, v_max=n // 5), json_mode=True, temperatura=0.7)
+            v_min=max(5, n // 7), v_max=max(8, n // 5)), json_mode=True, temperatura=0.7)
         g = extraer_json(r)
         relato = g.get("relato") if isinstance(g.get("relato"), dict) else {}
         bloques = [" ".join(str(relato.get(f, "")).split()) for f in FASES]
@@ -151,10 +156,12 @@ def escribir_guion(inv, modo):
         g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
         g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
         malas = frases_malas(g["narracion"])
-        if g.get("titulo") and palabras(g) >= n * 0.6 and len(g["visuales"]) >= 8 and len(malas) <= 1:  # faltan: mas_visuales
-            g = pulir(g, inv)
-            if problemas(g["narracion"]):  # ni inglés, ni abreviaturas, ni gancho largo: borrador rechazado
-                print(f"  Guion rechazado (intento {intento + 1}): {'; '.join(problemas(g['narracion']))}")
+        min_v = 6 if modo == "short" else 8
+        if g.get("titulo") and palabras(g) >= n * 0.6 and len(g["visuales"]) >= min_v and len(malas) <= 1:  # faltan: mas_visuales
+            g = pulir(g, inv, modo=modo)
+            p = problemas(g["narracion"], modo=modo)
+            if p:  # ni inglés, ni abreviaturas, ni gancho largo: borrador rechazado
+                print(f"  Guion rechazado (intento {intento + 1}): {'; '.join(p)}")
                 continue
             print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales ({modelo})")
             return g
@@ -178,7 +185,7 @@ def mas_visuales(g, inv):
     return g
 
 
-P_CIFRAS = """En esta narración de Vector Cero el narrador parte en dos estas cifras porque cierran una frase larga: {cifras}.
+P_CIFRAS = """En esta narración de ALESSANDRO el narrador parte en dos estas cifras porque cierran una frase larga: {cifras}.
 Reescribe SOLO las frases que las contienen para que cada una de esas cifras quede al PRINCIPIO de su frase
 ("En 1992, ..."), con dígitos, sin cambiar datos ni la longitud, y deja igual el resto del texto.
 Conserva estas palabras clave EXACTAS en este orden: {claves}.
@@ -206,40 +213,43 @@ OBRAS_EN = set("works bridge tower dam tunnel port project railway station build
 ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GBP)\b|US\$|[$€£]|km²|km2\b|m²|m³|n\.º")
 
 
-def problemas(texto):
+def problemas(texto, modo="largo"):
     """Lo que delata una lectura de enciclopedia: palabras en inglés, abreviaturas técnicas o un gancho largo."""
     ing = sorted({w for w in re.findall(r"[A-Za-z]+", texto) if (w.lower() in INGLES and (w.islower() or w.lower() in MESES
                                                                                           or w.lower().startswith(("mill", "bill")))) or (w.lower() in OBRAS_EN - {"canal"} and not w.islower())})
     abr = sorted(set(ABREVIATURAS.findall(texto)))
     gancho = len(re.split(r"(?<=[.!?])\s+", texto.strip())[0].split())
+    max_gancho = 9 if modo == "short" else 12
     cortas = [len(f.split()) < 9 for f in re.split(r"(?<=[.!?])\s+", texto.strip())[1:]]  # el gancho va aparte
     seguidas = any(a and b for a, b in zip(cortas, cortas[1:])) or sum(cortas) > 4
     return ([f"palabras en inglés: {', '.join(ing)}"] if ing else []) + ([f"abreviaturas: {', '.join(abr)}"] if abr else []) + \
-        ([f"el gancho tiene {gancho} palabras (máximo 12)"] if gancho > 12 else []) + \
+        ([f"el gancho tiene {gancho} palabras (máximo {max_gancho})"] if gancho > max_gancho else []) + \
         (["golpes cortos seguidos o demasiados: suena entrecortado; únelos a la frase de al lado"] if seguidas else [])
 
 
-P_PULIR = """Corrige esta narración de Vector Cero. Problemas detectados: {problemas}.
-- La PRIMERA frase es el gancho: 12 palabras como mucho, directa al choque (una paradoja, un peligro o un récord
-  imposible), sin introducciones ni contexto.
-- Todo en español de España: ni una palabra en inglés ni abreviaturas; traduce los nombres de obras ("Delta Works" ->
-  "Plan Delta", "Golden Gate Bridge" -> "puente Golden Gate"); escribe "aproximadamente", "francos suizos",
-  "dólares", "kilómetros cuadrados", "millones", "mil millones"). Cifras con dígitos.
+P_PULIR = """Corrige esta narración de ALESSANDRO. Problemas detectados: {problemas}.
+- La PRIMERA frase es el gancho: {gancho_regla}, directa al choque (una paradoja, un peligro o un dilema
+  impactante), sin introducciones ni contexto.
+- En {dialecto}: ni una palabra en inglés ni abreviaturas; traduce los términos extranjeros o nombres
+  ("Poverty trap" -> "trampa de la pobreza", "Milgram experiment" -> "experimento de Milgram"); escribe "aproximadamente",
+  "dólares", "euros", "millones", "mil millones"). Cifras con dígitos.
 Cambia solo lo necesario: mantén los datos, la longitud aproximada y estas palabras clave EXACTAS en este orden: {claves}.
 NARRACIÓN:
 {narracion}
 Devuelve SOLO JSON: {{"narracion": "..."}}"""
 
 
-def pulir(g, inv, extra=()):
+def pulir(g, inv, extra=(), modo="largo"):
     """Ninguna narración llega a la voz con inglés, abreviaturas o un gancho largo: se limpia y, si sigue mal, se reescribe."""
+    gancho_regla = "6 a 8 palabras como mucho (menos de 2 segundos)" if modo == "short" else "12 palabras como mucho"
+    dialecto = "español latino neutro" if modo == "short" else "español neutro/castellano"
     for _ in range(2):
         g["narracion"] = castellano(g["narracion"])
-        p = problemas(g["narracion"]) + list(extra)
+        p = problemas(g["narracion"], modo=modo) + list(extra)
         if not p:
             break
         print(f"  Borrador rechazado y reescrito: {'; '.join(p)}")
-        r, _, _ = generar(P_PULIR.format(problemas="; ".join(p), narracion=g["narracion"],
+        r, _, _ = generar(P_PULIR.format(problemas="; ".join(p), narracion=g["narracion"], gancho_regla=gancho_regla, dialecto=dialecto,
                                          claves=", ".join(f"«{v['clave']}»" for v in g["visuales"])), json_mode=True, temperatura=0.3)
         j = extraer_json(r)
         nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
@@ -292,28 +302,31 @@ def cifras_juntas(g):
 def locucion(g, inv, modo, tmp):
     """UNA toma continua a velocidad fija: la duración se encaja solo reescribiendo el guion (nunca acelerando la voz)."""
     (dmin, dmax), (pmin, pmax), tope = CONFIG[modo]["dur"], CONFIG[modo]["palabras"], CONFIG[modo]["tope"]
+    voz_nombre = voz.VOZ_SHORT if modo == "short" else voz.VOZ_LARGO
+    tope_gancho = 2.5 if modo == "short" else 4.0
     mp3 = tmp / "voz.mp3"
     if not pmin <= palabras(g) <= pmax:  # ajustar la longitud antes de gastar una toma de voz
         g = reescalar(g, inv, (pmin + pmax) // 2)
     for intento in range(4):
-        g = pulir(g, inv)
+        g = pulir(g, inv, modo=modo)
         g["narracion"] = voz.limpiar(g["narracion"])  # un párrafo, sin ; : ni rayas, cifras en dígitos: voz sin cortes
         cifras_juntas(g)
-        pal = voz.narrar(g["narracion"], mp3)
+        pal = voz.narrar(g["narracion"], mp3, voz_nombre=voz_nombre)
         total = pal[-1][1] + voz.COLA
         cortes, gancho = voz.cortes_en_cifras(mp3, pal), duracion_gancho(g["narracion"], pal)
-        print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s), "
-              f"gancho {gancho:.1f}s" + (f", cifras partidas por una pausa: {cortes}" if cortes else ", sin pausas dentro de las cifras"))
+        print(f"  Locución [{voz_nombre}] (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s "
+              f"(objetivo {dmin:.0f}-{dmax:.0f}s), gancho {gancho:.1f}s"
+              + (f", cifras partidas por una pausa: {cortes}" if cortes else ", sin pausas dentro de las cifras"))
         # último intento: se tolera hasta el tope por arriba y un 10 % por abajo (abortar por 1 s no compensa)
-        if (dmin <= total <= dmax and not cortes and gancho < 4) or (intento == 3 and dmin * 0.9 <= total <= tope):
+        if (dmin <= total <= dmax and not cortes and gancho <= tope_gancho) or (intento == 3 and dmin * 0.9 <= total <= tope):
             break
         if intento == 3:
             raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tolerado {dmin * 0.9:.0f}-{tope:.0f}s)")
         if dmin <= total <= dmax:  # la duración vale: solo se corrige lo que falla (cifras partidas, gancho largo)
             if cortes:
                 g = recolocar_cifras(g, inv, [c for c, _ in cortes])
-            if gancho >= 4:
-                g = pulir(g, inv, [f"el gancho tarda {gancho:.1f} s en decirse: déjalo en 8-10 palabras (menos de 4 s)"])
+            if gancho > tope_gancho:
+                g = pulir(g, inv, [f"el gancho tarda {gancho:.1f} s en decirse: déjalo en 6-8 palabras (menos de {tope_gancho:.1f} s)"], modo=modo)
         else:
             g = reescalar(g, inv, round(palabras(g) * ((dmin + dmax) / 2 - voz.COLA) / pal[-1][1]))
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
@@ -329,13 +342,13 @@ def descripcion(g, inv, modo):
     fuentes = "\n".join(f"- {f['titulo']}: {f['url']}" for f in inv["fuentes"])
     tags = " ".join("#" + re.sub(r"\W", "", t.title()) for t in g.get("etiquetas", [])[:3])
     return (f"{g.get('descripcion', '').strip()}\n\nDatos verificados con:\n{fuentes}\n\n"
-            f"Vector Cero · ingeniería, geografía y economía que mueven el mundo.\n{tags}"
+            f"ALESSANDRO · Documentales animados sobre el mundo, la mente humana, el dinero, la historia y el poder.\n{tags}"
             + (" #Shorts" if modo == "short" else ""))
 
 
 def crear(modo, subir=False, tema=None, prueba=False):
     hoy = dt.datetime.now(MADRID).date()
-    print(f"== Vector Cero · {modo} · {hoy}{' · PRUEBA' if prueba else ''}")
+    print(f"== ALESSANDRO · {modo} · {hoy}{' · PRUEBA' if prueba else ''}")
     inv = investigar(modo, tema)
     g = escribir_guion(inv, modo)
     out = RAIZ / "salida" / ("prueba" if prueba else modo)
@@ -359,6 +372,15 @@ def crear(modo, subir=False, tema=None, prueba=False):
     shutil.copy(tmp / "voz.m4a", base.with_name(base.name + "_voz.m4a"))  # para escuchar la toma sola
     base.with_name(base.name + "_plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"  Video: {video}")
+
+    # Control de calidad automático
+    try:
+        import revisar_calidad
+        informe_q = revisar_calidad.auditar(video, meta)
+        revisar_calidad.imprimir_informe(informe_q)
+    except Exception as e:
+        print(f"  Aviso: no se pudo completar la auditoría de calidad: {e}")
+
     if prueba:
         pass  # ni YouTube ni historial.txt: el tema sigue disponible
     elif subir:

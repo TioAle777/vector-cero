@@ -1,8 +1,8 @@
-"""Subida y programación en YouTube de Vector Cero (Shorts 18:00 y largos 19:00, hora de Madrid).
+"""Subida y programación en YouTube de ALESSANDRO (Shorts 18:00 y largos 19:00, hora de Madrid).
 
 python subir_youtube.py --autorizar                         una sola vez: inicia sesión con la cuenta del canal y crea token.json
 python subir_youtube.py salida/largo/2026-11-23_titulo.mp4    sube y programa (lee el .json de metadatos de al lado)
-Cada video queda en español (es), categoría 27 (Educación) y dentro de la lista 'Vector Cero · Archivo'.
+Cada video queda en español (es), categoría 27 (Educación) y dentro de la lista 'ALESSANDRO · Documentales'.
 """
 import argparse
 import datetime as dt
@@ -26,13 +26,20 @@ RAIZ = Path(__file__).parent
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube"]
 SECRETO = RAIZ / os.getenv("YOUTUBE_CLIENT_SECRET", "client_secret.json")
 TOKEN = RAIZ / os.getenv("YOUTUBE_TOKEN", "token.json")
-ZONA = ZoneInfo(os.getenv("ZONA_HORARIA", "Europe/Madrid"))
-HORAS = {"short": os.getenv("HORA_PUBLICACION", "18:00"), "largo": os.getenv("HORA_LARGO", "19:00")}
-LISTA = os.getenv("YOUTUBE_LISTA", "Vector Cero · Archivo")
+ZONA = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
+HORAS = {"short": os.getenv("HORA_PUBLICACION", "19:00"), "largo": os.getenv("HORA_LARGO", "18:00")}
+LISTA = os.getenv("YOUTUBE_LISTA", "ALESSANDRO · Documentales")
 EN_LA_NUBE = bool(os.getenv("GITHUB_ACTIONS"))
 
 
+def esta_autorizado():
+    """Comprueba si existen credenciales de YouTube disponibles para subir videos."""
+    return TOKEN.exists() or SECRETO.exists()
+
+
 def credenciales(forzar=False):
+    if not esta_autorizado():
+        raise FileNotFoundError(f"Falta archivo de credenciales de YouTube: ni {TOKEN.name} ni {SECRETO.name} existen.")
     creds = None if forzar or not TOKEN.exists() else Credentials.from_authorized_user_file(str(TOKEN), SCOPES)
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
@@ -74,7 +81,7 @@ def _etiquetas(tags, limite=480):  # YouTube admite 500 caracteres en total
 
 
 def lista_archivo(yt):
-    """Id de la lista 'Vector Cero · Archivo'; la crea (pública) si no existe."""
+    """Id de la lista de reproducción oficial (por defecto 'ALESSANDRO · Documentales'); la crea si no existe."""
     pagina = None
     while True:
         r = yt.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=pagina).execute()
@@ -86,7 +93,7 @@ def lista_archivo(yt):
             break
     nueva = yt.playlists().insert(part="snippet,status", body={
         "snippet": {"title": LISTA, "defaultLanguage": "es",
-                    "description": "Todos los mini-documentales de Vector Cero: megaestructuras, ingeniería oculta, geografía y economía."},
+                    "description": "Todos los documentales animados de ALESSANDRO: dinero, psicología, historia, sociedad y filosofía."},
         "status": {"privacyStatus": "public"}}).execute()
     print(f"  Lista creada: {LISTA}")
     return nueva["id"]
@@ -103,6 +110,12 @@ def subir(video, meta=None, publicar_en=None):
     meta_path = video.with_suffix(".json")
     meta = meta or json.loads(meta_path.read_text(encoding="utf-8"))
     cuando = publicar_en or proxima_publicacion(hora=HORAS.get(meta.get("modo"), HORAS["short"]))
+    if not esta_autorizado():
+        print(f"  [AVISO YOUTUBE] Sin credenciales configuradas (falta {TOKEN.name} o {SECRETO.name}).")
+        print(f"  El video {video.name} queda preparado localmente con fecha programada {cuando.astimezone(ZONA):%Y-%m-%d %H:%M} ({ZONA}).")
+        meta["programado_local"] = cuando.strftime("%Y-%m-%dT%H:%M:%SZ")
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        return None
     yt = build("youtube", "v3", credentials=credenciales())
     body = {
         "snippet": {"title": _limpio(meta["titulo"], 100), "description": _limpio(meta["descripcion"], 5000),

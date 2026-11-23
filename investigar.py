@@ -1,4 +1,4 @@
-"""Investigación verificada: megaestructuras, ingeniería oculta, geografía y economía.
+"""Investigación verificada para ALESSANDRO: dinero, psicología, historia, sociedad y filosofía.
 
 1. Gemini propone temas concretos (no repetidos según historial.txt) con su artículo de Wikipedia.
 2. Fuente: texto completo de Wikipedia en español + inglés (estable y citable). Gemini extrae hechos
@@ -12,6 +12,7 @@ python investigar.py --modo largo      (prueba: imprime la investigación sin cr
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import unicodedata
 import urllib.parse
@@ -24,17 +25,28 @@ from zoneinfo import ZoneInfo
 from gemini import SinCuota, extraer_json, generar
 
 HISTORIAL = Path(__file__).parent / "historial.txt"
-MADRID = ZoneInfo("Europe/Madrid")
+MADRID = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
 UA = {"User-Agent": "DocumentalEducativo/1.0 (python-urllib)"}
 MIN_HECHOS = {"short": 6, "largo": 8}
 FASES = ("planteamiento", "obstaculo", "solucion", "impacto")  # hilo conductor del relato
-NICHOS = ("megaestructuras", "ingeniería oculta (infraestructuras invisibles que sostienen el mundo)",
-          "geografía extrema", "economía física (cadenas de suministro, puertos, energía, materias primas)")
+
+# Los Cinco Pilares Editoriales de ALESSANDRO
+PILARES = {
+    "dinero": "dinero, riqueza y economía (creación de riqueza, psicología del dinero, sistemas financieros, mercados, desigualdad, movilidad social)",
+    "psicologia": "psicología y comportamiento humano (hábitos, disciplina, sesgos cognitivos, toma de decisiones, experimentos psicológicos, mente)",
+    "historia": "historia y grandes acontecimientos (civilizaciones, imperios, biografías extraordinarias, batallas y descubrimientos cruciales)",
+    "sociedad": "sociedad, poder y mundo moderno (geopolítica, corporaciones, control social, tecnología y sociedad, sistemas de gobierno)",
+    "filosofia": "filosofía y desarrollo personal (estoicismo, sentido de vida, pensadores importantes, autoconocimiento, disciplina y juicio moral)"
+}
+NICHOS = tuple(PILARES.values())
 
 
 # ------------------------------------------------------------------ historial
 def _lineas():
-    return HISTORIAL.read_text(encoding="utf-8").splitlines() if HISTORIAL.exists() else []
+    try:
+        return HISTORIAL.read_text(encoding="utf-8").splitlines() if HISTORIAL.exists() else []
+    except Exception:
+        return []
 
 
 def temas_usados():
@@ -48,8 +60,11 @@ def registrar(modo, inv, titulo, video_id=None):
     bloque = [f"{hoy} | {modo} | {inv['tema']} | {titulo} | {estado}"]
     if not video_id or not any(l.startswith(f"{hoy} | {modo} | {inv['tema']} |") for l in _lineas()):
         bloque += [f"    · {h['dato']}  [{h.get('fuente', '')}]" for h in inv.get("hechos", [])]
-    with HISTORIAL.open("a", encoding="utf-8") as f:
-        f.write("\n".join(bloque) + "\n")
+    try:
+        with HISTORIAL.open("a", encoding="utf-8") as f:
+            f.write("\n".join(bloque) + "\n")
+    except Exception as e:
+        print(f"  [Aviso] No se pudo escribir en historial.txt: {e}")
 
 
 # ------------------------------------------------------------------ Wikipedia
@@ -170,30 +185,28 @@ def respaldado(hecho, docs):
 
 
 # ------------------------------------------------------------------ Gemini
-P_TEMAS = """Eres el documentalista jefe del canal de YouTube "Vector Cero" (España, es-ES): mini-documentales sobre {nichos}.
-Propón 8 temas CONCRETOS y sorprendentes (una obra, lugar, infraestructura o sistema real), cada uno con un artículo
-existente en la Wikipedia en español. Variedad: no más de 2 del mismo nicho. Prohibido repetir estos temas ya publicados:
+P_TEMAS = """Eres el documentalista jefe del canal de YouTube "ALESSANDRO" (España, es-ES): documentales animados sobre {nichos}.
+Propón 8 temas CONCRETOS, profundos y sorprendentes (un concepto económico, fenómeno psicológico, experimento científico, hito histórico, estructura de poder o idea filosófica real), cada uno con un artículo existente en la Wikipedia en español.
+Variedad: distribuidos de manera equilibrada entre los cinco pilares editoriales. Prohibido repetir estos temas ya publicados:
 {usados}
-"wikipedia_es" es el NOMBRE PROPIO real del artículo (ej. "Canal de Panamá", "Presa de las Tres Gargantas", "Puerto de Róterdam"),
+"wikipedia_es" es el NOMBRE PROPIO real del artículo (ej. "Trampa de la pobreza", "Experimento de Milgram", "Marco Aurelio", "Burbuja de los mares del Sur", "Tragedia de los bienes comunes", "Caída del Imperio romano de Occidente"),
 nunca una frase creativa ni una descripción.
-Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "título exacto del artículo", "angulo": "la pregunta que engancha, SIN cifras"}}]"""
+Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "título exacto del artículo", "pilar": "dinero|psicologia|historia|sociedad|filosofia", "angulo": "la pregunta que engancha, SIN cifras"}}]"""
 
-P_IDEA = """Eres el documentalista jefe del canal de YouTube "Vector Cero" (España, es-ES). Un guionista propone esta idea o pregunta:
+P_IDEA = """Eres el documentalista jefe del canal de YouTube "ALESSANDRO" (España, es-ES). Un guionista propone esta idea o pregunta:
 "{idea}"
-Elige los 3 artículos REALES de Wikipedia que mejor la cubren con datos (conceptos, fenómenos, obras o lugares concretos),
-del más al menos pertinente. "wikipedia_es" y "wikipedia_en" son los títulos EXACTOS de los artículos existentes
-(ej. "Trampa de la pobreza" / "Poverty trap"), nunca una frase creativa ni una descripción.
-"angulo" = la pregunta del guionista reformulada como gancho para ese artículo, SIN cifras, conservando su intención.
+Elige los 3 artículos REALES de Wikipedia que mejor la cubren con datos, rigor y profundidad (conceptos económicos, experimentos psicológicos, figuras o acontecimientos históricos, estructuras de poder o ideas filosóficas), del más al menos pertinente.
+"wikipedia_es" y "wikipedia_en" son los títulos EXACTOS de los artículos existentes (ej. "Trampa de la pobreza" / "Poverty trap", "Experimento de Milgram" / "Milgram experiment", "Marco Aurelio" / "Marcus Aurelius"), nunca una frase creativa ni una descripción.
+"angulo" = la pregunta del guionista reformulada como gancho para ese artículo, SIN cifras, conservando su intención profunda.
 Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "...", "wikipedia_en": "...", "angulo": "..."}}]"""
 
-P_HECHOS = """Eres investigador de "Vector Cero". Del TEXTO FUENTE extrae entre 10 y 14 hechos verificables y sorprendentes
-sobre "{tema}" (ángulo: {angulo}): cifras, fechas, dimensiones, costes, récords, consecuencias económicas.
+P_HECHOS = """Eres investigador principal de "ALESSANDRO". Del TEXTO FUENTE extrae entre 10 y 14 hechos verificables y rigurosos sobre "{tema}" (ángulo: {angulo}): fechas exactas, cifras, costes, datos empíricos, leyes demostradas, causas y consecuencias reales.
 REGLAS ESTRICTAS: usa SOLO información que aparece literalmente en el texto fuente; copia cada cifra y fecha tal cual;
 no conviertas unidades, no redondees, no calcules; cada hecho en español de España, una frase corta.
 "cita" = la frase literal del texto fuente (en su idioma original) que demuestra el hecho.
 Además, identifica el HILO NARRATIVO real de la historia según la fuente (sin cifras, una frase por fase):
-planteamiento (qué se quería lograr o qué hace único al tema), obstáculo (el problema de ingeniería, geografía o historia),
-solución (cómo se resolvió), impacto (qué cambió en el mundo real). Asigna cada hecho a la fase que mejor sirve.
+planteamiento (qué enigma, concepto o ambición plantea el tema), obstáculo (la dificultad económica, psicológica, histórica o social),
+solución (cómo se resolvió o qué mecanismo/decisión opera), impacto (qué transformó en el mundo real, la mente humana o la historia). Asigna cada hecho a la fase que mejor sirve.
 Devuelve SOLO JSON: {{"arco": {{"planteamiento": "...", "obstaculo": "...", "solucion": "...", "impacto": "..."}},
 "hechos": [{{"dato": "...", "cita": "...", "fuente": "Wikipedia (es) o Wikipedia (en)", "fase": "planteamiento|obstaculo|solucion|impacto"}}]}}
 TEXTO FUENTE:

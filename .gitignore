@@ -1,7 +1,16 @@
-# Secretos
+# Secretos y credenciales
 .env
+.env.*
+!.env.example
 client_secret*.json
+client_secret.json
 token*.json
+token.json
+*.pid
+*.log
+
+# Respaldo local
+_backup_original/
 
 # Generados
 salida/

@@ -37,10 +37,13 @@ def pendientes(ahora=None):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--decidir", action="store_true")
-    ap.add_argument("--ejecutar", nargs="+", choices=list(TAREAS))
-    ap.add_argument("--sin-subir", action="store_true", help="ensayo: genera pero no publica")
+    ap = argparse.ArgumentParser(description="Piloto automático de producción de ALESSANDRO")
+    ap.add_argument("--decidir", action="store_true", help="evalúa tareas pendientes según franja horaria")
+    ap.add_argument("--ejecutar", nargs="+", choices=list(TAREAS), help="ejecuta producción de los modos indicados")
+    ap.add_argument("--sin-subir", action="store_true", help="ensayo: genera pero no publica en YouTube")
+    ap.add_argument("--forzar", action="store_true", help="fuerza la ejecución inmediata ignorando franja horaria")
+    ap.add_argument("--prueba", action="store_true", help="modo prueba: no escribe en historial ni sube a YouTube")
+    ap.add_argument("--tema", help="tema específico opcional a investigar y producir")
     a = ap.parse_args()
     if a.decidir:
         modos = pendientes()
@@ -55,7 +58,8 @@ def main():
     fallos = []
     for modo in a.ejecutar:  # si uno falla, el otro se intenta igual
         try:
-            crear(modo, subir=not a.sin_subir)
+            print(f"\n[AUTOPILOTO] Iniciando producción autónoma de modo: {modo.upper()}")
+            crear(modo, subir=(not a.sin_subir and not a.prueba), tema=a.tema, prueba=a.prueba)
         except Exception:
             traceback.print_exc()
             fallos.append(modo)

@@ -17,15 +17,17 @@ import edge_tts
 from dotenv import load_dotenv
 
 load_dotenv()
-VOZ = os.getenv("TTS_VOZ", "es-ES-AlvaroNeural")
+VOZ_DEFAULT = os.getenv("TTS_VOZ", "es-ES-AlvaroNeural")
+VOZ_SHORT = os.getenv("TTS_VOZ_SHORT", "es-MX-JorgeNeural")  # Español latino neutro documental
+VOZ_LARGO = os.getenv("TTS_VOZ_LARGO", "es-ES-AlvaroNeural")
 RATE = os.getenv("TTS_RATE", "+4%")  # con PITCH: narrador documental con más fuerza y dinamismo
 PITCH = os.getenv("TTS_PITCH", "+3Hz")
 LUFS = float(os.getenv("LUFS_OBJETIVO", "-14"))
 COLA = 0.6  # silencio limpio tras la última palabra: el cierre nunca se corta seco
 
 
-async def _tts(texto, mp3):
-    com = edge_tts.Communicate(texto, VOZ, rate=RATE, pitch=PITCH, boundary="WordBoundary")
+async def _tts(texto, mp3, voz_nombre=None):
+    com = edge_tts.Communicate(texto, voz_nombre or VOZ_DEFAULT, rate=RATE, pitch=PITCH, boundary="WordBoundary")
     palabras = []
     with open(mp3, "wb") as f:
         async for chunk in com.stream():
@@ -103,12 +105,12 @@ assert limpiar("Una y otra vez, uno de los dos.") == "Una y otra vez, uno de los
 assert limpiar(limpiar("Mil ochocientos ochenta y uno: obras.")) == "1881, obras."
 
 
-def narrar(texto, mp3):
+def narrar(texto, mp3, voz_nombre=None):
     """Narra el guion COMPLETO en una sola toma y devuelve [(inicio_s, fin_s, palabra)] de esa pista."""
     texto = limpiar(texto)  # mismo texto que ya limpió crear_video: así coinciden voz, subtítulos y cronometraje
     for intento in range(4):  # el servicio de Edge corta a veces (NoAudioReceived / red): reintentar
         try:
-            palabras = asyncio.run(_tts(texto, mp3))
+            palabras = asyncio.run(_tts(texto, mp3, voz_nombre=voz_nombre))
             if not palabras:
                 raise RuntimeError("Edge-TTS no devolvió tiempos de palabra")
             return palabras

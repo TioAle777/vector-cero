@@ -1,4 +1,4 @@
-"""Motor de animación explicativa 2D de Vector Cero (historia visual continua en 4 actos sobre un lienzo en corte): plantillas/cinematic.html + Playwright/Chromium -> FFmpeg a 60 fps.
+"""Motor de animación explicativa de ALESSANDRO (ALESSANDRO CINEMATIC): plantillas/cinematic.html + Playwright/Chromium -> FFmpeg a 60 fps.
 
 Cada fotograma es determinista (setT congela cámara, animaciones y grano en el instante t) y se captura por CDP.
 
@@ -20,13 +20,19 @@ RAIZ = Path(__file__).parent
 PLANTILLA = RAIZ / "plantillas" / "cinematic.html"
 FPS = 60
 FORMATOS = {"largo": (1920, 1080), "short": (1080, 1920)}
-ESCENARIOS = {  # lienzo ilustrado (ESC en cinematic.html) -> raíces que lo delatan en el tema o la narración
-    "esclusa": "esclusa canal panama gatun suez", "tunel": "tunel montana gotardo mina tuneladora excav",
-    "cable": "cable submarino internet fibra telegraf", "presa": "presa embalse hidroelectric represa pantano",
-    "puente": "puente colgante golden estrecho", "puerto": "puerto contenedor naviera muelle carguero",
-    "red": "electric apagon red central energia", "acueducto": "acueducto acuifero pozo riego agua",
-    "geotermica": "geotermi volcan magma islandia vapor", "rascacielos": "rascacielos edificio torre burj cimiento",
-    "tren": "tren ferrocarril velocidad shinkansen viaducto", "gravedad": "gravedad caida newton fisica acantilado",
+ESCENARIOS = {  # lienzo ilustrado (ESC en cinematic.html) -> raíces temáticas de los 5 pilares de ALESSANDRO
+    "rascacielos": "rascacielos edificio torre corporacion empresa dinero banco riqueza finanzas mercado sociedad poder wall street capital",
+    "red": "red electric apagon central energia tecnologia comunicacion internet control conexion algoritmo informacion",
+    "cable": "cable submarino internet fibra telegraf geopolitica espionaje vigilancia satelite",
+    "puerto": "puerto contenedor naviera muelle carguero comercio economia riqueza mercado aduana",
+    "gravedad": "gravedad caida newton fisica acantilado mente psicologia cerebro sesgo decision juicio razon pensamiento",
+    "acueducto": "acueducto acuifero pozo riego agua roma imperio historia civilizacion marco aurelio antiguedad",
+    "presa": "presa embalse hidroelectric represa pantano poder imperio contencion barrera fuerza",
+    "puente": "puente colgante golden estrecho alianza historia estrategia guerra diplomacia tratado",
+    "tunel": "tunel montana gotardo mina tuneladora excav disciplina habito introspeccion obstaculo esfuerzo",
+    "tren": "tren ferrocarril velocidad shinkansen viaducto revolucion progreso tiempo maquina",
+    "esclusa": "esclusa canal panama gatun suez movilidad ascenso trampa escala social",
+    "geotermica": "geotermi volcan magma islandia vapor energia transformacion crisis colapso",
 }
 ACCIONES = ["observar", "senalar", "palanca", "nadar", "caminar", "excavar", "sorpresa", "preocupado", "celebrar"]  # = ACC
 ACTOS = (0.25, 0.55, 0.80)  # 1 obra intacta / problema · 2 corte en rayos X · 3 mecanismo de cerca · 4 obra completa
