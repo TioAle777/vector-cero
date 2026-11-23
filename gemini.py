@@ -1,4 +1,4 @@
-"""Cliente Gemini con respaldo automático entre modelos y esperas ante saturación (429/503).
+"""Cliente Gemini con cascada de modelos: ante 429/503/red salta al siguiente al instante, y solo entre rondas espera.
 
 python gemini.py  -> verifica qué modelos tiene activos tu GEMINI_API_KEY (texto y Google Search)
 """
@@ -14,14 +14,17 @@ from google.genai import errors, types
 load_dotenv()
 # Cascada: primero el lite (barato y rápido); si está saturado o sin cuota, los siguientes.
 MODELOS = list(dict.fromkeys([os.getenv("GEMINI_MODELO", "gemini-3.5-flash-lite"), os.getenv("GEMINI_MODELO_LITE", "gemini-3.8-flash"),
-                              *filter(None, os.getenv("GEMINI_RESPALDO", "gemini-3.7-flash,gemini-3.1-flash-lite").split(","))]))
-ESPERAS = (10, 30, 60)  # segundos entre reintentos del mismo modelo antes de pasar al siguiente
+                              *filter(None, os.getenv("GEMINI_RESPALDO", "gemini-3.7-flash,gemini-3.1-flash-lite").split(",")),
+                              # último recurso: modelos más antiguos; los retirados (404) se descartan al primer intento
+                              "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite",
+                              "gemini-1.5-flash"]))
+PAUSAS = (15, 30, 60, 90)  # segundos antes de cada ronda extra, cuando toda la cascada falló
 REINTENTABLES = {429, 500, 502, 503, 504}
 
 # Reintentos los gestionamos nosotros: el SDK por defecto se queda minutos colgado en cada 429.
 _cliente = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
                         http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1), timeout=120_000))
-_caidos = set()  # (modelo, buscar) que fallaron todos sus reintentos en esta ejecución
+_caidos = set()  # (modelo, buscar) con error no temporal (inexistente, sin permiso): no se reintentan en esta ejecución
 
 
 class SinCuota(RuntimeError):
@@ -33,7 +36,7 @@ def _fuentes(resp):
     return [{"titulo": c.web.title, "url": c.web.uri} for c in (meta.grounding_chunks or []) if c.web] if meta else []
 
 
-def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None, esperas=ESPERAS):
+def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None, pausas=PAUSAS):
     """Devuelve (texto, fuentes, modelo). buscar=True activa Google Search Grounding."""
     config = types.GenerateContentConfig(
         temperature=temperatura,
@@ -42,30 +45,30 @@ def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None
     )
     ultimo = None
     candidatos = modelos or MODELOS
-    # cortocircuito: un modelo que ya agotó sus reintentos en esta ejecución se salta (salvo que sea el único)
-    vivos = [m for m in candidatos if (m, buscar) not in _caidos] or candidatos
-    for modelo in vivos:
-        _caidos.add((modelo, buscar))  # se retira si responde
-        for espera in (*esperas, None):
+    vivos = [m for m in candidatos if (m, buscar) not in _caidos] or list(candidatos)
+    for ronda, pausa in enumerate((0, *pausas)):
+        if not vivos:
+            break
+        if pausa:
+            print(f"  Gemini: toda la cascada falló; ronda {ronda + 1} en {pausa}s...")
+            time.sleep(pausa)
+        for modelo in list(vivos):
             try:
                 r = _cliente.models.generate_content(model=modelo, contents=prompt, config=config)
                 if not r.text:
                     raise RuntimeError("respuesta vacía")
-                _caidos.discard((modelo, buscar))
                 return r.text, _fuentes(r), modelo
             except errors.APIError as e:
                 ultimo = e
-                if e.code not in REINTENTABLES or espera is None:
-                    print(f"  [{modelo}] error {e.code}: paso al siguiente modelo")
-                    break
-                print(f"  [{modelo}] {e.code} saturado/cuota, espero {espera}s...")
-                time.sleep(espera)
+                if e.code in REINTENTABLES:  # saturado o cuota: siguiente modelo ya, este vuelve en la próxima ronda
+                    print(f"  [{modelo}] {e.code} temporal: paso al siguiente modelo")
+                else:  # inexistente, sin permiso o petición inválida: reintentarlo no sirve
+                    print(f"  [{modelo}] error {e.code}: descartado")
+                    vivos.remove(modelo)
+                    _caidos.add((modelo, buscar))
             except Exception as e:  # red caída, timeout, respuesta vacía
                 ultimo = e
-                if espera is None:
-                    break
-                print(f"  [{modelo}] {type(e).__name__}: {e}; reintento en {espera}s")
-                time.sleep(espera)
+                print(f"  [{modelo}] {type(e).__name__}: {e}; paso al siguiente modelo")
     raise SinCuota(f"Ningún modelo Gemini respondió ({'con' if buscar else 'sin'} búsqueda): {ultimo}")
 
 
