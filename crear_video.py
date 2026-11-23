@@ -21,9 +21,9 @@ from investigar import FASES, investigar, registrar
 
 RAIZ = Path(__file__).parent
 MADRID = ZoneInfo("Europe/Madrid")
-CONFIG = {  # duración final admitida (s) y palabras iniciales (medido en toma continua: ~2,7 palabras/s)
-    "largo": {"dur": (60.0, 80.0), "palabras": 185},
-    "short": {"dur": (60.0, 65.0), "palabras": 165},
+CONFIG = {  # duración objetivo (s), tope tolerado si el último intento se pasa, y palabras iniciales (~2,7 palabras/s)
+    "largo": {"dur": (60.0, 80.0), "tope": 95.0, "palabras": 185},
+    "short": {"dur": (60.0, 65.0), "tope": 75.0, "palabras": 165},
 }
 POSES = list(motor.observador.POSES)
 OBJETOS = motor.OBJETOS
@@ -149,6 +149,19 @@ def cifras_juntas(g):
     return g
 
 
+MAX_TEMPO = 1.12  # acelerar la voz más de un 12 % ya se nota
+
+
+def tempo_para(total, dmin, dmax, tope, ultimo):
+    """Factor de tempo con el que se acepta la toma, o None si toca reescribir el guion."""
+    factor = total / min(max(total, dmin + 1), dmax - 1)
+    if (0.94 <= factor <= 1.06  # cerca: acelerar/frenar la pista entera sin cambiar el tono
+            or dmax < total <= dmax * 1.125  # p. ej. 80-90 s en largo: acelerar hasta +12 %
+            or (ultimo and dmax < total <= tope)):  # último intento: se tolera hasta el tope, acelerada al máximo
+        return min(factor, MAX_TEMPO)
+    return None
+
+
 def locucion(g, inv, modo, tmp):
     """UNA toma continua de toda la narración, encajada en la duración del formato (reescribiendo, nunca troceando)."""
     dmin, dmax = CONFIG[modo]["dur"]
@@ -160,15 +173,15 @@ def locucion(g, inv, modo, tmp):
         print(f"  Locución (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s (objetivo {dmin:.0f}-{dmax:.0f}s)")
         if dmin <= total <= dmax:
             break
-        factor = total / min(max(total, dmin + 1), dmax - 1)
-        if 0.94 <= factor <= 1.06:  # cerca: acelerar/frenar la pista entera sin cambiar el tono
+        factor = tempo_para(total, dmin, dmax, CONFIG[modo]["tope"], intento == 3)
+        if factor:
             voz.cambiar_tempo(mp3, factor, tmp / "voz_tempo.mp3")
             shutil.move(tmp / "voz_tempo.mp3", mp3)
             pal = [(a / factor, b / factor, w) for a, b, w in pal]
             print(f"  Tempo x{factor:.3f} -> {pal[-1][1] + voz.COLA:.1f}s")
             break
         if intento == 3:
-            raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s")
+            raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tope {CONFIG[modo]['tope']}s)")
         g = reescalar(g, inv, round(palabras(g) * ((dmin + dmax) / 2 - voz.COLA) / pal[-1][1]))
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
     return g, pal, dur, tmp / "voz.m4a"
@@ -226,6 +239,11 @@ def crear(modo, subir=False, tema=None, prueba=False):
 
 assert cifras_juntas({"narracion": "Pesa 463 000 t, 22 500 MW y 0.36 m", "visuales": [{"clave": "463 000"}]}) == \
     {"narracion": "Pesa 463.000 t, 22.500 MW y 0,36 m", "visuales": [{"clave": "463.000"}]}
+assert 1.07 < tempo_para(85, 60, 80, 95, False) < 1.08  # 80-90 s: acelera sin reescribir
+assert tempo_para(93, 60, 80, 95, False) is None  # >90 s: antes se reescribe el guion
+assert tempo_para(93, 60, 80, 95, True) == MAX_TEMPO  # último intento: se acepta (~83 s)
+assert tempo_para(100, 60, 80, 95, True) is None  # por encima del tope sigue fallando
+assert tempo_para(72, 60, 65, 75, False) == MAX_TEMPO  # short: 65-73 s también se acelera
 assert frases_malas("Un gran gigante. Sube lento hacia la cima. Y así, durante cien años, el canal movió el comercio. "
                     + "Y " * 35 + "fin.") == ["Un gran gigante.", "Sube lento hacia la cima.", ("Y " * 35 + "fin.")]
 
