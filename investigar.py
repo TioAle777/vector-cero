@@ -86,9 +86,13 @@ def wikipedia(titulo, idioma="es", buscar=False):
     return t, f"https://{idioma}.wikipedia.org/wiki/{urllib.parse.quote(t.replace(' ', '_'))}", pag["extract"], en
 
 
-def fuentes_de(titulo):
+def fuentes_de(titulo, titulo_en=None):
     """Texto de Wikipedia es (+ en si existe), recortado sin secciones de referencias."""
-    es = wikipedia(titulo, "es") or wikipedia(titulo, "es", buscar=True)
+    es = wikipedia(titulo, "es")
+    if not es and titulo_en:  # título español aproximado: llegar al artículo español por el enlace del inglés
+        en = wikipedia(titulo_en, "en")
+        es = en and en[3] and wikipedia(en[3], "es")
+    es = es or wikipedia(titulo, "es", buscar=True)
     if not es:
         return None
     docs = [{"titulo": f"Wikipedia (es): {es[0]}", "url": es[1], "texto": es[2]}]
@@ -174,6 +178,14 @@ existente en la Wikipedia en español. Variedad: no más de 2 del mismo nicho. P
 nunca una frase creativa ni una descripción.
 Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "título exacto del artículo", "angulo": "la pregunta que engancha, SIN cifras"}}]"""
 
+P_IDEA = """Eres el documentalista jefe del canal de YouTube "Vector Cero" (España, es-ES). Un guionista propone esta idea o pregunta:
+"{idea}"
+Elige los 3 artículos REALES de Wikipedia que mejor la cubren con datos (conceptos, fenómenos, obras o lugares concretos),
+del más al menos pertinente. "wikipedia_es" y "wikipedia_en" son los títulos EXACTOS de los artículos existentes
+(ej. "Trampa de la pobreza" / "Poverty trap"), nunca una frase creativa ni una descripción.
+"angulo" = la pregunta del guionista reformulada como gancho para ese artículo, SIN cifras, conservando su intención.
+Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "...", "wikipedia_en": "...", "angulo": "..."}}]"""
+
 P_HECHOS = """Eres investigador de "Vector Cero". Del TEXTO FUENTE extrae entre 10 y 14 hechos verificables y sorprendentes
 sobre "{tema}" (ángulo: {angulo}): cifras, fechas, dimensiones, costes, récords, consecuencias económicas.
 REGLAS ESTRICTAS: usa SOLO información que aparece literalmente en el texto fuente; copia cada cifra y fecha tal cual;
@@ -204,11 +216,24 @@ def _candidatos():
     return [c for c in extraer_json(texto) if c.get("tema", "").lower() not in usados and c.get("wikipedia_es", "").lower() not in usados]
 
 
+def _desde_idea(idea):
+    """Idea o pregunta libre -> 3 artículos reales de Wikipedia con el ángulo del usuario (los hechos se verifican igual)."""
+    texto, _, _ = generar(P_IDEA.format(idea=idea), json_mode=True, temperatura=0.2)
+    lista = extraer_json(texto)
+    candidatos = [c for c in (lista if isinstance(lista, list) else []) if isinstance(c, dict) and c.get("wikipedia_es")][:3]
+    for c in candidatos:
+        c["angulo"] = f"{idea} — {c['angulo']}" if c.get("angulo") else idea
+        print(f"  Idea «{idea}» -> «{c['wikipedia_es']}» / «{c.get('wikipedia_en', '')}»")
+    # el texto literal va al final: si ya era un título exacto, sigue funcionando aunque Gemini falle
+    literal = [] if any(c["wikipedia_es"].lower() == idea.lower() for c in candidatos) else [{"tema": idea, "wikipedia_es": idea, "angulo": idea}]
+    return candidatos + literal
+
+
 def investigar(modo="largo", tema=None):
     """Devuelve {tema, angulo, arco, hechos:[{dato, fuente, url, fase}], fuentes:[{titulo,url}]} con hechos verificados."""
-    candidatos = [{"tema": tema, "wikipedia_es": tema, "angulo": "lo que casi nadie sabe"}] if tema else _candidatos()
+    candidatos = _desde_idea(tema) if tema else _candidatos()
     for c in candidatos:
-        docs = fuentes_de(c["wikipedia_es"])
+        docs = fuentes_de(c["wikipedia_es"], c.get("wikipedia_en"))
         if not docs or len(docs[0]["texto"]) < 4000:
             print(f"  Descarto «{c['tema']}»: artículo inexistente o corto")
             continue
@@ -255,7 +280,7 @@ _autotest()
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modo", choices=list(MIN_HECHOS), default="largo")
-    ap.add_argument("--tema", help="forzar un artículo de Wikipedia en español")
+    ap.add_argument("--tema", help="idea o pregunta libre (Gemini la traduce a artículos reales de Wikipedia)")
     a = ap.parse_args()
     try:
         print(json.dumps(investigar(a.modo, a.tema), ensure_ascii=False, indent=1))
