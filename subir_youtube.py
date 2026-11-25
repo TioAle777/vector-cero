@@ -103,7 +103,7 @@ def verificar_canal(yt):
     print(f"Canal verificado: {canal['snippet']['title']} ({canal['id']})")
     return canal
 
-def lista_archivo(yt):
+def lista_archivo(yt, crear_si_falta=True):
     """Id de la lista de reproducción oficial (por defecto 'ALESSANDRO · Documentales'); la crea si no existe."""
     pagina = None
     while True:
@@ -114,6 +114,8 @@ def lista_archivo(yt):
         pagina = r.get("nextPageToken")
         if not pagina:
             break
+    if not crear_si_falta:
+        return None
     nueva = yt.playlists().insert(part="snippet,status", body={
         "snippet": {"title": LISTA, "defaultLanguage": "es",
                     "description": "Todos los documentales animados de ALESSANDRO: dinero, psicología, historia, sociedad y filosofía."},
@@ -128,7 +130,7 @@ def autorizar():
     print(f"Autorizado en el canal: {canal}\nLista: {LISTA} ({lista_archivo(yt)})\ntoken.json guardado en {TOKEN}")
 
 
-def subir(video, meta=None, publicar_en=None):
+def subir(video, meta=None, publicar_en=None, crear_lista_si_falta=True):
     if os.getenv("PUBLICAR_YOUTUBE", "false").lower() != "true":
         print("  [BLOQUEO DE SEGURIDAD] Publicación en YouTube desactivada.")
         return None
@@ -180,9 +182,11 @@ def subir(video, meta=None, publicar_en=None):
             print(f"  AVISO: YouTube rechazó la miniatura ({codigo}); el video sigue programado con la miniatura automática. "
                   "Verifica el canal por teléfono en youtube.com/verify para activar miniaturas propias.")
     try:
-        yt.playlistItems().insert(part="snippet", body={"snippet": {
-            "playlistId": lista_archivo(yt), "resourceId": {"kind": "youtube#video", "videoId": vid}}}).execute()
-        print(f"  Añadido a '{LISTA}'")
+        playlist_id = lista_archivo(yt, crear_si_falta=crear_lista_si_falta)
+        if playlist_id:
+            yt.playlistItems().insert(part="snippet", body={"snippet": {
+                "playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": vid}}}).execute()
+        print("  Playlist updated." if playlist_id else "  No existing playlist; left unchanged.")
     except HttpError as e:
         print(f"  AVISO: no se pudo añadir a la lista ({e.resp.status})")
     meta.update({"youtube_id": vid, "publicacion_utc": body["status"]["publishAt"]})
