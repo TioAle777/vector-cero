@@ -1,48 +1,51 @@
-﻿# ==============================================================================
+# ======================================================================
 # INICIAR FÁBRICA DE PRODUCCIÓN CONTINUA · ALESSANDRO
-# ==============================================================================
-# Arranca el motor de producción en segundo plano. Continúa funcionando aunque
-# cierres la ventana o termines la sesión de Antigravity.
-# ==============================================================================
+# Arranque protegido: requiere confirmación manual de facturación Gemini.
+# ======================================================================
+param(
+    [switch]$ConfirmarFacturacionGeminiDesactivada,
+    [int]$ConfirmarPidObsoleto = 0
+)
 
-$Directorio = "C:\Users\Alejandro\Desktop\vector-cero"
-Set-Location $Directorio
-
+$ErrorActionPreference = "Stop"
+$Directorio = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location -LiteralPath $Directorio
 $PidFile = Join-Path $Directorio "fabrica.pid"
 $LogFile = Join-Path $Directorio "fabrica.log"
 
-# Comprobar si ya está en ejecución
-if (Test-Path $PidFile) {
-    $OldPid = Get-Content $PidFile -ErrorAction SilentlyContinue
-    if ($OldPid -and (Get-Process -Id $OldPid -ErrorAction SilentlyContinue)) {
-        Write-Host "La fábrica ya está en ejecución con el PID $OldPid." -ForegroundColor Yellow
-        Write-Host "Para ver el estado ejecuta: .\estado_fabrica.ps1"
-        Write-Host "Para detenerla ejecuta:     .\detener_fabrica.ps1"
-        exit 0
-    } else {
-        Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
-    }
+if (-not $ConfirmarFacturacionGeminiDesactivada) {
+    Write-Output "Inicio bloqueado. Verifica primero que la facturación Gemini esté desactivada y confirma con -ConfirmarFacturacionGeminiDesactivada."
+    exit 2
 }
 
-Write-Host "Iniciando Fábrica Autónoma de Alessandro..." -ForegroundColor Cyan
+$Python = (Get-Command python.exe -ErrorAction Stop).Source
+& $Python -m unittest discover -s tests -q
+if ($LASTEXITCODE -ne 0) { throw "Las pruebas offline fallaron; fábrica detenida." }
+& $Python preflight_fabrica.py
+if ($LASTEXITCODE -ne 0) { throw "El preflight local falló; fábrica detenida." }
 
-# Iniciar proceso python desacoplado en segundo plano redirigiendo logs
-$Proceso = Start-Process -FilePath "python" `
-    -ArgumentList "fabrica.py --daemon --intervalo 1800" `
+if (Test-Path -LiteralPath $PidFile) {
+    $OldPid = (Get-Content -LiteralPath $PidFile -Raw).Trim()
+    $OldPidNumber = [int]$OldPid
+    if (Get-Process -Id $OldPidNumber -ErrorAction SilentlyContinue) {
+        Write-Output "La fábrica ya está en ejecución con PID $OldPid. No se crea otra instancia."
+        exit 0
+    }
+    if ($ConfirmarPidObsoleto -ne $OldPidNumber) {
+        throw "fabrica.pid apunta al PID $OldPid, que no está activo. Confirma ese valor con -ConfirmarPidObsoleto $OldPid solo tras revisarlo."
+    }
+    Remove-Item -LiteralPath $PidFile
+}
+
+Write-Output "Iniciando Fábrica Autónoma de Alessandro en segundo plano..."
+$Proceso = Start-Process -FilePath $Python `
+    -ArgumentList @("fabrica.py", "--daemon", "--intervalo", "1800") `
     -WorkingDirectory $Directorio `
     -RedirectStandardOutput $LogFile `
     -RedirectStandardError (Join-Path $Directorio "fabrica_error.log") `
     -WindowStyle Hidden `
     -PassThru
-
 $Proceso.Id | Out-File -FilePath $PidFile -Encoding ascii
 
-Write-Host "==================================================================" -ForegroundColor Green
-Write-Host "✅ FÁBRICA INICIADA EN SEGUNDO PLANO (PID: $($Proceso.Id))" -ForegroundColor Green
-Write-Host "==================================================================" -ForegroundColor Green
-Write-Host "• Registro de actividad: $LogFile"
-Write-Host "• Ciclo de revisión    : Cada 30 minutos"
-Write-Host "• Objetivo de reserva  : 14 Shorts diarios + 2 Documentales largos"
-Write-Host "• Para consultar estado: .\estado_fabrica.ps1"
-Write-Host "• Para detenerla       : .\detener_fabrica.ps1"
-Write-Host ""
+Write-Output "Fábrica preparada en segundo plano (PID: $($Proceso.Id))."
+Write-Output "Registro: $LogFile | Intervalo: 30 minutos | Estado: .\estado_fabrica.ps1 | Detener: .\detener_fabrica.ps1"

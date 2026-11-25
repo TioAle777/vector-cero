@@ -20,9 +20,17 @@ import datetime as dt
 import json
 import os
 import sys
+import contextlib
+
+# Evitar errores de codificaci?n en Windows y registros en segundo plano.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 import time
 import traceback
 from pathlib import Path
+from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
@@ -35,6 +43,54 @@ import calendario
 import crear_video
 import revisar_calidad
 import subir_youtube
+
+MAX_REINTENTOS_PRODUCCION = max(1, int(os.getenv("FABRICA_MAX_REINTENTOS", "5")))
+REINTENTO_BASE_MIN = max(5, int(os.getenv("FABRICA_REINTENTO_BASE_MIN", "30")))
+PROCESO_EXPIRADO_MIN = max(30, int(os.getenv("FABRICA_PROCESO_EXPIRADO_MIN", "120")))
+
+
+@contextlib.contextmanager
+def bloqueo_proceso():
+    """Bloqueo de sistema operativo: impide dos productores incluso si el PID está obsoleto."""
+    ruta = RAIZ / "fabrica.lock"
+    f = ruta.open("a+b")
+    adquirido = False
+    try:
+        f.seek(0, os.SEEK_END)
+        if f.tell() == 0:
+            f.write(b"\0")
+            f.flush()
+        f.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                adquirido = True
+            except OSError:
+                adquirido = False
+        else:
+            import fcntl
+            try:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                adquirido = True
+            except OSError:
+                adquirido = False
+        if not adquirido:
+            raise RuntimeError("Ya hay otra instancia de la fábrica; no se inicia producción duplicada.")
+        yield
+    finally:
+        if adquirido:
+            try:
+                f.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+        f.close()
 
 
 def producir_item(item):
@@ -50,11 +106,15 @@ def producir_item(item):
     print(f"Tema: «{tema}» | Pilar: {item.get('pilar', 'general')}")
     print("=" * 70)
 
-    calendario.actualizar_item(item_id, {"estado_produccion": "en_proceso"})
+    calendario.actualizar_item(item_id, {
+        "estado_produccion": "en_proceso",
+        "en_proceso_desde": dt.datetime.now(dt.timezone.utc).isoformat(),
+    })
 
     try:
         # 1. Producción y renderizado
-        video_path = crear_video.crear(modo=tipo, subir=False, tema=tema, prueba=False)
+        video_path = crear_video.crear(modo=tipo, subir=False, tema=tema, prueba=False,
+                                       production_id=item_id, intento=int(item.get("reintentos", 0)) + 1)
         video_path = Path(video_path)
 
         meta_path = video_path.with_suffix(".json")
@@ -70,6 +130,10 @@ def producir_item(item):
             "estado_produccion": "producido",
             "estado_render": "renderizado",
             "estado_calidad": calidad_estado,
+            "reintentos": 0,
+            "reintentar_en": None,
+            "en_proceso_desde": None,
+            "error": None,
             "archivo_mp4": str(video_path),
             "titulo_final": meta.get("titulo", tema),
             "duracion": meta.get("duracion"),
@@ -78,6 +142,16 @@ def producir_item(item):
 
         if tipo == "largo" and meta.get("miniatura"):
             cambios["archivo_miniatura"] = meta["miniatura"]
+
+        if not informe_q.get("aprobado", False):
+            cambios.update({
+                "estado_produccion": "producido",
+                "estado_subida": "revision_requerida",
+                "error": "El control de calidad no aprobó el video; se conserva localmente y no se sube.",
+            })
+            calendario.actualizar_item(item_id, cambios)
+            print("[FÁBRICA] Control de calidad rechazó el video. Queda local para revisión; no se subió.")
+            return True
 
         # 3. Publicación o preparación para YouTube
         fecha_utc_dt = dt.datetime.fromisoformat(fecha_utc_str.replace("Z", "+00:00"))
@@ -109,32 +183,63 @@ def producir_item(item):
         error_msg = f"{type(e).__name__}: {e}"
         print(f"[FÁBRICA ALESSANDRO] ❌ Error en producción de {tema}: {error_msg}")
         traceback.print_exc()
+        intentos = int(item.get("reintentos", 0)) + 1
+        espera_min = min(24 * 60, REINTENTO_BASE_MIN * (2 ** min(intentos - 1, 6)))
+        permanente = intentos >= MAX_REINTENTOS_PRODUCCION
+        ahora = dt.datetime.now(dt.timezone.utc)
         calendario.actualizar_item(item_id, {
-            "estado_produccion": "error",
-            "error": error_msg
+            "estado_produccion": "error_permanente" if permanente else "error_reintentable",
+            "reintentos": intentos,
+            "reintentar_en": None if permanente else (ahora + timedelta(minutes=espera_min)).isoformat(),
+            "en_proceso_desde": None,
+            "error": error_msg,
         })
+        if not permanente:
+            print(f"  Reintento {intentos}/{MAX_REINTENTOS_PRODUCCION} disponible después de "
+                  f"{(ahora + timedelta(minutes=espera_min)).astimezone(ZONA):%Y-%m-%d %H:%M} ({ZONA}).")
         return False
 
 
 def subir_listos():
-    """Sube y programa en YouTube los videos que ya están renderizados y pendientes de subida."""
+    """Sube y programa videos pendientes, corrigiendo fechas vencidas."""
     if not subir_youtube.esta_autorizado():
         return 0
 
     cal = calendario.cargar_calendario()
-    listos = [it for it in cal.get("items", []) if it.get("estado_subida") == "listo_para_subir" and it.get("archivo_mp4")]
+    listos = [
+        it for it in cal.get("items", [])
+        if it.get("estado_subida") == "listo_para_subir" and it.get("archivo_mp4")
+    ]
     if not listos:
         return 0
 
-    print(f"\n[FÁBRICA YOUTUBE] Hay {len(listos)} videos listos para subir y programar.")
+    print(f"\n[FÁBRICA YOUTUBE] Hay {len(listos)} videos listos para subir.")
     subidos = 0
+    ahora = dt.datetime.now(dt.timezone.utc)
+
     for it in listos:
         v_path = Path(it["archivo_mp4"])
         if not v_path.exists():
             continue
+
         try:
-            fecha_utc_dt = dt.datetime.fromisoformat(it["fecha_programada_utc"].replace("Z", "+00:00"))
-            vid = subir_youtube.subir(v_path, publicar_en=fecha_utc_dt)
+            fecha = dt.datetime.fromisoformat(
+                it["fecha_programada_utc"].replace("Z", "+00:00")
+            )
+            if fecha <= ahora + dt.timedelta(minutes=15):
+                fecha = subir_youtube.proxima_publicacion(
+                    ahora=ahora, hora=subir_youtube.HORAS.get(
+                        it.get("tipo", "short"), subir_youtube.HORAS["short"]
+                    ), zona=ZONA, tipo=it.get("tipo", "short")
+                )
+                cambios_fecha = {
+                    "fecha_programada_utc": fecha.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "fecha_programada_local": fecha.astimezone(ZONA).strftime("%Y-%m-%d %H:%M"),
+                }
+                calendario.actualizar_item(it["id"], cambios_fecha)
+                print(f"  Reprogramado: {cambios_fecha['fecha_programada_local']}")
+
+            vid = subir_youtube.subir(v_path, publicar_en=fecha)
             if vid:
                 calendario.actualizar_item(it["id"], {
                     "estado_subida": "programado",
@@ -142,6 +247,7 @@ def subir_listos():
                     "youtube_url": f"https://youtu.be/{vid}"
                 })
                 subidos += 1
+
         except Exception as e:
             print(f"  Error al subir {it['tema']}: {e}")
             calendario.actualizar_item(it["id"], {"error": str(e)})
@@ -184,7 +290,7 @@ def ciclo_completo():
         print("Reserva completa (14 Shorts y 2 Largos al día). Nada pendiente.")
 
 
-def modo_daemon(intervalo_s=1800):
+def _modo_daemon_bloqueado(intervalo_s=1800):
     """Ejecución periódica continua en segundo plano."""
     print(f"[FÁBRICA ALESSANDRO] Iniciando modo daemon (ciclo cada {intervalo_s // 60} minutos)...")
     print("Pulsa Ctrl+C para detener.\n")
@@ -193,7 +299,16 @@ def modo_daemon(intervalo_s=1800):
 
     try:
         while True:
-            ciclo_completo()
+            try:
+                ciclo_completo()
+            except KeyboardInterrupt:
+                raise
+            except Exception:
+                error_path = RAIZ / "fabrica_error.log"
+                with error_path.open("a", encoding="utf-8") as log:
+                    log.write(f"\n[{dt.datetime.now(dt.timezone.utc).isoformat()}] Error de ciclo:\n")
+                    traceback.print_exc(file=log)
+                print("[FÁBRICA] Falló el ciclo; se registró el error y el daemon continuará.", flush=True)
             print(f"[FÁBRICA] Próxima revisión en {intervalo_s // 60} minutos...")
             time.sleep(intervalo_s)
     except KeyboardInterrupt:
@@ -201,6 +316,15 @@ def modo_daemon(intervalo_s=1800):
     finally:
         if pid_file.exists():
             pid_file.unlink(missing_ok=True)
+
+
+def modo_daemon(intervalo_s=1800):
+    """Ejecuta un daemon único y mantiene el ciclo periódico recuperable."""
+    try:
+        with bloqueo_proceso():
+            _modo_daemon_bloqueado(max(60, int(intervalo_s)))
+    except RuntimeError as e:
+        print(f"[FÁBRICA] {e}")
 
 
 def main():
@@ -216,15 +340,18 @@ def main():
     args = ap.parse_args()
 
     if args.reponer:
-        calendario.inicializar_reserva()
-        calendario.imprimir_resumen()
+        with bloqueo_proceso():
+            calendario.inicializar_reserva()
+            calendario.imprimir_resumen()
     elif args.producir > 0 or args.lote > 0:
         n = max(args.producir, args.lote)
-        producir_lote(cantidad=n, tipo=args.tipo)
-        calendario.imprimir_resumen()
+        with bloqueo_proceso():
+            producir_lote(cantidad=n, tipo=args.tipo)
+            calendario.imprimir_resumen()
     elif args.ciclo:
-        ciclo_completo()
-        calendario.imprimir_resumen()
+        with bloqueo_proceso():
+            ciclo_completo()
+            calendario.imprimir_resumen()
     elif args.daemon:
         modo_daemon(args.intervalo)
     else:

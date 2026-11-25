@@ -17,6 +17,7 @@ import datetime as dt
 import json
 import os
 import re
+import tempfile
 import unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -129,12 +130,25 @@ def cargar_calendario():
         return {"version": 1, "zona": str(ZONA), "items": []}
     try:
         return json.loads(CALENDARIO_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {"version": 1, "zona": str(ZONA), "items": []}
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        # No tratar un calendario corrupto como vacío: eso permitiría reemplazarlo y perder datos.
+        raise RuntimeError(f"No se pudo leer {CALENDARIO_FILE}; se conserva intacto: {e}") from e
 
 
 def guardar_calendario(data):
-    CALENDARIO_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    CALENDARIO_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporal = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=CALENDARIO_FILE.parent,
+                                         prefix=".calendario-", suffix=".tmp", delete=False) as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+            temporal = Path(f.name)
+        temporal.replace(CALENDARIO_FILE)
+    finally:
+        if temporal and temporal.exists():
+            temporal.unlink(missing_ok=True)
 
 
 def temas_utilizados(cal_data=None):
@@ -302,10 +316,37 @@ def actualizar_item(item_id, cambios):
 
 def obtener_pendientes(tipo=None):
     cal = cargar_calendario()
-    return [
-        it for it in cal.get("items", [])
-        if (tipo is None or it["tipo"] == tipo) and it["estado_produccion"] != "producido"
-    ]
+    ahora = dt.datetime.now(dt.timezone.utc)
+    vencido_proceso = ahora - dt.timedelta(minutes=max(30, int(os.getenv("FABRICA_PROCESO_EXPIRADO_MIN", "120"))))
+    pendientes = []
+    for it in cal.get("items", []):
+        if tipo is not None and it.get("tipo") != tipo:
+            continue
+        if it.get("youtube_id") or it.get("estado_subida") in ("programado", "publicado"):
+            continue
+        estado = it.get("estado_produccion", "pendiente")
+        if estado in ("pendiente", "investigado", "guion_aprobado"):
+            pendientes.append(it)
+        elif estado in ("error", "error_reintentable"):
+            reintentar = it.get("reintentar_en")
+            if not reintentar:
+                pendientes.append(it)  # compatibilidad con errores previos al contador
+            else:
+                try:
+                    if dt.datetime.fromisoformat(reintentar.replace("Z", "+00:00")) <= ahora:
+                        pendientes.append(it)
+                except (ValueError, TypeError):
+                    pendientes.append(it)
+        elif estado == "en_proceso":
+            desde = it.get("en_proceso_desde")
+            try:
+                iniciado = dt.datetime.fromisoformat(desde.replace("Z", "+00:00")) if desde else None
+                if iniciado is None or iniciado <= vencido_proceso:
+                    pendientes.append(it)
+            except (ValueError, TypeError):
+                pendientes.append(it)
+        # error_permanente, producido y revisión manual nunca vuelven a la cola solos.
+    return sorted(pendientes, key=lambda it: it.get("fecha_programada_local", ""))
 
 
 def imprimir_resumen():

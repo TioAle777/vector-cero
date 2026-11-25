@@ -15,9 +15,10 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+import media_tools
 
 RAIZ = Path(__file__).parent
-PLANTILLA = RAIZ / "plantillas" / "cinematic.html"
+PLANTILLA = RAIZ / "plantillas" / "cinematic_editorial.html"
 FPS = 60
 FORMATOS = {"largo": (1920, 1080), "short": (1080, 1920)}
 ESCENARIOS = {  # lienzo ilustrado (ESC en cinematic.html) -> raíces temáticas de los 5 pilares de ALESSANDRO
@@ -44,6 +45,20 @@ aquel aquella aquellos aquellas comenzo avanzo culmino logro lograron hacia tras
 MIN_ESC, MAX_ESC = 2.2, 4.0   # la cámara se queda 2,2-4 s en cada zona del lienzo antes de moverse a otra
 MIN_RELLENO = 1.8              # tolerancia al partir huecos de 4,0-4,4 s (no caben dos esperas de 2,2)
 ANTICIPO = 0.12                # la cámara arranca un instante antes de que suene la palabra clave
+
+TIPOS_VISUALES = ("habito", "tiempo", "decision", "dato", "identidad", "atencion", "estudio", "sistema", "simbolo")
+PLANOS = ("general", "detalle", "cenital", "perfil", "macro")
+ALTERNATIVAS_VISUALES = {
+    "habito": ("atencion", "identidad", "dato"),
+    "tiempo": ("dato", "estudio", "sistema"),
+    "decision": ("dato", "identidad", "tiempo"),
+    "dato": ("decision", "sistema", "tiempo"),
+    "identidad": ("habito", "estudio", "decision"),
+    "atencion": ("sistema", "habito", "decision"),
+    "estudio": ("identidad", "tiempo", "dato"),
+    "sistema": ("dato", "atencion", "decision"),
+    "simbolo": ("dato", "decision", "habito"),
+}
 
 
 # ------------------------------------------------------------------ cronometraje
@@ -92,6 +107,29 @@ def escenario_para(pedido, texto):
         return pedido
     t = unicodedata.normalize("NFKD", str(texto).lower()).encode("ascii", "ignore").decode()
     return max(ESCENARIOS, key=lambda e: sum(t.count(w) for w in ESCENARIOS[e].split()))
+
+
+def tipo_visual(clave, indice=0, sugerido=None):
+    """Asigna un motivo editorial según el concepto; los anclajes genéricos alternan recursos visuales."""
+    if sugerido in TIPOS_VISUALES:
+        return sugerido
+    t = norm(clave)
+    grupos = (
+        ("habito", ("habito", "rutina", "disciplina", "repet", "constancia", "costumbre")),
+        ("tiempo", ("tiempo", "ano", "mes", "dia", "hora", "siglo", "historia", "antes", "despues")),
+        ("decision", ("decision", "elegir", "eleccion", "dilema", "opcion", "camino", "alternativa")),
+        ("dato", ("dato", "numero", "porcentaje", "estadistica", "medir", "crecio", "cifra", "mill")),
+        ("identidad", ("identidad", "persona", "quien", "caracter", "respeto", "yo", "cuerpo")),
+        ("atencion", ("atencion", "telefono", "notificacion", "dopamina", "distraccion", "pantalla", "redes")),
+        ("estudio", ("estudio", "libro", "leer", "aprender", "memoria", "cuaderno", "examen")),
+        ("sistema", ("red", "sistema", "conexion", "algoritmo", "mecanismo", "proceso", "cerebro")),
+    )
+    for tipo, palabras in grupos:
+        if any(p in t for p in palabras):
+            return tipo
+    if re.search(r"\d", str(clave)):
+        return "dato"
+    return TIPOS_VISUALES[indice % len(TIPOS_VISUALES)]
 
 
 def _frases(ws):
@@ -180,11 +218,41 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
             "ini": a, "fin": b, "dur": round(b - a, 3), "acto": n + 1, "escenario": escenario, "semilla": 1000,
             "focos": [{"t": round(c - a, 3), "clave": v.get("clave") or _limpia(toks[k]).upper(),
                        "accion": v.get("accion") if v.get("accion") in ACCIONES else "",
-                       "color": v.get("color") if v.get("color") in ("amarillo", "verde", "rojo", "azul") else "amarillo"}
-                      for c, k, v in dentro],
+                       "color": v.get("color") if v.get("color") in ("amarillo", "verde", "rojo", "azul") else "amarillo",
+                       "tipo_visual": tipo_visual(v.get("clave") or _limpia(toks[k]), len(salida) + i,
+                                                   v.get("tipo_visual")),
+                       "plano": v.get("plano") if v.get("plano") in PLANOS else PLANOS[(len(salida) + i) % len(PLANOS)]}
+                      for i, (c, k, v) in enumerate(dentro)],
             "frases": _frases([(toks[m], tt[m] - a, m in claves or bool(re.search(r"\d", toks[m])))
                                for m in range(len(toks)) if a <= tt[m] < b or (n == 3 and tt[m] >= b)]),
         })
+    # Cada acto cambia de ambiente según su fragmento narrativo; se conserva el anterior
+    # solo si el texto no aporta una alternativa temática con señal suficiente.
+    recientes, usos = [], {}
+    for escena in salida:
+        for foco in escena["focos"]:
+            tipo = foco["tipo_visual"]
+            if tipo in recientes[-3:] or usos.get(tipo, 0) >= 2:
+                opciones = ALTERNATIVAS_VISUALES.get(tipo, TIPOS_VISUALES)
+                tipo = next((x for x in opciones if x not in recientes[-3:] and usos.get(x, 0) < 2), tipo)
+                foco["tipo_visual"] = tipo
+            recientes.append(tipo)
+            usos[tipo] = usos.get(tipo, 0) + 1
+
+    previo_escenario = None
+    for escena in salida:
+        texto_acto = " ".join(toks[i] for i, t in enumerate(tt) if escena["ini"] <= t < escena["fin"])
+        elegido = escenario_para(None, texto_acto)
+        if elegido == previo_escenario:
+            normal = unicodedata.normalize("NFKD", texto_acto.lower()).encode("ascii", "ignore").decode()
+            puntajes = {e: sum(normal.count(w) for w in ESCENARIOS[e].split())
+                        for e in ESCENARIOS if e != previo_escenario}
+            alternativa = max(puntajes, key=puntajes.get) if puntajes else elegido
+            if puntajes and puntajes[alternativa] > 0:
+                elegido = alternativa
+        escena["escenario"] = elegido if texto_acto.strip() else escenario
+        previo_escenario = escena["escenario"]
+
     previa = None
     for f in (f for e in salida for f in e["focos"]):  # misma clave seguida: la cámara se mueve, el rótulo no se repite
         if norm(f["clave"]) == previa:
@@ -205,7 +273,7 @@ def _autotest():
     actos = planificar(texto, vis, pal, dur, "esclusa")
     assert [e["acto"] for e in actos] == [1, 2, 3, 4] and actos[0]["ini"] == 0 and abs(actos[-1]["fin"] - dur) < 1e-6
     assert all(x["fin"] == y["ini"] for x, y in zip(actos, actos[1:]))  # contiguos: ni huecos ni solapes
-    assert {e["escenario"] for e in actos} == {"esclusa"}  # un único lienzo: ningún escenario se repite tras dejarlo
+    assert all(e["escenario"] in ESCENARIOS for e in actos)
     assert all(abs(e["ini"] - dur * f) <= dur * .1 for e, f in zip(actos[1:], ACTOS)), [e["ini"] for e in actos]
     ts = [e["ini"] + f["t"] for e in actos for f in e["focos"]] + [dur]
     assert all(e["focos"][0]["t"] == 0 for e in actos) and all(b - a <= MAX_ESC + 1e-6 for a, b in zip(ts, ts[1:])), ts
@@ -223,7 +291,11 @@ _autotest()
 
 # ------------------------------------------------------------------ render
 def _abrir(pw, w, h):
-    b = pw.chromium.launch(args=["--disable-gpu-vsync", "--force-color-profile=srgb"])
+    options = {"args": ["--disable-gpu-vsync", "--force-color-profile=srgb"]}
+    chromium = media_tools.chromium_binario()
+    if chromium:
+        options["executable_path"] = chromium
+    b = pw.chromium.launch(**options)
     pg = b.new_page(viewport={"width": w, "height": h})
     pg.goto(PLANTILLA.as_uri())
     pg.wait_for_load_state("networkidle")  # fuentes de Google
@@ -238,7 +310,7 @@ def _cuadros(e):
 def _trozo(escenas, modo, ruta):
     """Un proceso: su propio Chromium + FFmpeg para un tramo contiguo de escenas (solo video)."""
     w, h = FORMATOS[modo]
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg",
+    ff = subprocess.Popen([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg",
                            "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
                            "-r", str(FPS), "-g", str(FPS), str(ruta)], stdin=subprocess.PIPE)
     try:
@@ -291,12 +363,12 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     lista = salida.with_name(salida.stem + "_lista.txt")
     lista.write_text("".join(f"file '{r.name}'\n" for r in rutas), encoding="utf-8")
     mudo = salida.with_name(salida.stem + "_mudo.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy",
+    subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy",
                     "-movflags", "+faststart", str(mudo)], check=True)
     for r in rutas + [lista]:
         r.unlink()
     if audio:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-map", "0:v", "-map", "1:a",
+        subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-map", "0:v", "-map", "1:a",
                         "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", str(salida)], check=True)
         mudo.unlink()
     else:

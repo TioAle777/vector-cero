@@ -2,13 +2,13 @@ name: ALESSANDRO · producción
 
 on:
   schedule:
-    # 11-15 UTC = 13:00-16:59 en Madrid en invierno (UTC+1) y en verano (UTC+2): sin mantenimiento anual.
-    # autopiloto.py decide con ZoneInfo("Europe/Madrid") qué toca; las horas sin tarea terminan en segundos.
-    - cron: "5 11-15 * * *"
+    # 19 UTC corresponde a las 14:00 en Bogotá; el cron diario prepara el Short y el largo dominical.
+    # autopiloto.py decide por America/Bogota; los días sin tarea terminan rápidamente.
+    - cron: "0 19 * * *"  # 14:00 America/Bogota; Sunday also prepares the long-form upload.
   workflow_dispatch:
     inputs:
       modo:
-        description: "auto = según la hora de Madrid; o forzar un formato"
+        description: "auto = según la hora de Bogotá; o forzar un formato"
         type: choice
         options: [auto, short, largo]
         default: auto
@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 120
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ZONA_HORARIA: America/Bogota
+      PUBLICAR_YOUTUBE: "true"
       GEMINI_MODELO: gemini-3.5-flash-lite
       GEMINI_MODELO_LITE: gemini-3.8-flash
       GEMINI_RESPALDO: gemini-3.7-flash,gemini-3.1-flash-lite
@@ -48,7 +50,7 @@ jobs:
       - name: Comprobación rápida de sintaxis
         run: python -m py_compile *.py
 
-      - name: ¿Qué toca ahora? (hora de Madrid)
+      - name: ¿Qué toca ahora? (hora de Bogotá)
         id: decidir
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.modo }}" != "auto" ]; then
@@ -86,7 +88,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add historial.txt
           if git diff --cached --quiet; then echo "Nada nuevo que guardar"; exit 0; fi
-          git commit -m "Autopiloto: historial ($(TZ=Europe/Madrid date +%F))"
+          git commit -m "Autopiloto: historial ($(TZ=America/Bogota date +%F))"
           for intento in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
           exit 1
 

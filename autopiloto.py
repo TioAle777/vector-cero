@@ -1,13 +1,6 @@
-"""Piloto automático para GitHub Actions: decide con la hora de Madrid qué toca generar y publicar ahora.
-
-Los crons de GitHub van en UTC y se disparan cada hora entre las 11 y las 15 UTC. Esa franja cubre de 13:00 a 16:59
-en Madrid tanto en invierno (UTC+1) como en verano (UTC+2), así que no hay que tocar nada al cambiar la hora:
-- Short diario: se genera desde las 13:00 y se programa para las 18:00 (Madrid); si falla, reintenta cada hora hasta las 15:59.
-- Largo martes y viernes: se genera desde las 14:00 y se programa para las 19:00, con reintentos hasta las 16:59.
-Lo ya publicado hoy (línea con youtu.be en historial.txt, fecha de Madrid) no se repite.
-
-python autopiloto.py --decidir                 imprime lo pendiente y lo escribe en $GITHUB_OUTPUT
-python autopiloto.py --ejecutar short largo    genera y programa (añade --sin-subir para un ensayo)
+"""Piloto de producción para America/Bogota: Short diario y largo dominical.
+La carga se inicia en la tarde local y programa Shorts a las 19:00 y largos el domingo a las 18:00.
+La publicación del día se consulta en el historial para evitar repetirla.
 """
 import argparse
 import datetime as dt
@@ -17,11 +10,11 @@ import traceback
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ZONA = ZoneInfo("Europe/Madrid")
+ZONA = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
 HISTORIAL = Path(__file__).parent / "historial.txt"
 TAREAS = {  # modo: (días ZONA con 0=lunes, o None = todos; primera hora de generación; hora límite exclusiva)
-    "short": (None, 13, 16),
-    "largo": ({1, 4}, 14, 17),  # martes y viernes
+    "short": (None, 14, 16),
+    "largo": ({6}, 14, 16),  # domingo
 }
 
 
@@ -47,7 +40,7 @@ def main():
     a = ap.parse_args()
     if a.decidir:
         modos = pendientes()
-        print(f"Madrid: {dt.datetime.now(ZONA):%A %Y-%m-%d %H:%M}. Pendiente: {' '.join(modos) or 'nada'}")
+        print(f"Bogotá: {dt.datetime.now(ZONA):%A %Y-%m-%d %H:%M}. Pendiente: {' '.join(modos) or 'nada'}")
         if os.getenv("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
                 f.write(f"modos={' '.join(modos)}\n")
@@ -58,7 +51,7 @@ def main():
     fallos = []
     for modo in a.ejecutar:  # si uno falla, el otro se intenta igual
         try:
-            print(f"\n[AUTOPILOTO] Iniciando producción autónoma de modo: {modo.upper()}")
+            print(f"\n[AUTOPILOTO] Iniciando modo: {modo.upper()}")
             crear(modo, subir=(not a.sin_subir and not a.prueba), tema=a.tema, prueba=a.prueba)
         except Exception:
             traceback.print_exc()

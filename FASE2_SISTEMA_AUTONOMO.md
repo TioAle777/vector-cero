@@ -110,7 +110,7 @@ python revisar_calidad.py --ultimo
 ### Producción autónoma programada (`autopiloto.py`)
 
 ```powershell
-# Consultar si hay tareas pendientes en la franja actual de Madrid
+# Consultar si hay tareas pendientes en la franja actual de Bogota
 python autopiloto.py --decidir
 
 # Forzar la producción inmediata de un Short (ensayo sin subir)
@@ -126,5 +126,5 @@ python autopiloto.py --ejecutar short
 
 El repositorio incluye el flujo `.github/workflows/vector_cero.yml` (Alessandro · producción):
 - Se ejecuta cada hora en la franja de publicación.
-- Genera el Short diario y los documentales largos (martes y viernes).
+- Genera el Short diario y los documental largo de los domingos.
 - Registra el avance en `historial.txt` y hace commit automático.

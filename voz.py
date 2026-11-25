@@ -9,12 +9,15 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import unicodedata
 
 import edge_tts
 from dotenv import load_dotenv
+import cache_local
+import media_tools
 
 load_dotenv()
 VOZ_DEFAULT = os.getenv("TTS_VOZ", "es-ES-AlvaroNeural")
@@ -22,6 +25,7 @@ VOZ_SHORT = os.getenv("TTS_VOZ_SHORT", "es-MX-JorgeNeural")  # Español latino n
 VOZ_LARGO = os.getenv("TTS_VOZ_LARGO", "es-ES-AlvaroNeural")
 RATE = os.getenv("TTS_RATE", "+4%")  # con PITCH: narrador documental con más fuerza y dinamismo
 PITCH = os.getenv("TTS_PITCH", "+3Hz")
+PROVEEDOR = os.getenv("TTS_PROVEEDOR", "edge").strip().lower()
 LUFS = float(os.getenv("LUFS_OBJETIVO", "-14"))
 COLA = 0.6  # silencio limpio tras la última palabra: el cierre nunca se corta seco
 
@@ -36,6 +40,9 @@ async def _tts(texto, mp3, voz_nombre=None):
             elif chunk["type"] == "WordBoundary":  # offset/duración en unidades de 100 ns
                 palabras.append((chunk["offset"] / 1e7, (chunk["offset"] + chunk["duration"]) / 1e7, chunk["text"]))
     return palabras
+
+
+PROVEEDORES_TTS = {"edge": _tts}
 
 
 _NUM = {"un": 1, "uno": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8,
@@ -108,11 +115,30 @@ assert limpiar(limpiar("Mil ochocientos ochenta y uno: obras.")) == "1881, obras
 def narrar(texto, mp3, voz_nombre=None):
     """Narra el guion COMPLETO en una sola toma y devuelve [(inicio_s, fin_s, palabra)] de esa pista."""
     texto = limpiar(texto)  # mismo texto que ya limpió crear_video: así coinciden voz, subtítulos y cronometraje
+    if PROVEEDOR not in PROVEEDORES_TTS:
+        raise RuntimeError(f"Proveedor TTS {PROVEEDOR!r} no configurado. No se cambia automáticamente de servicio.")
+    clave_cache = {"proveedor": PROVEEDOR, "voz": voz_nombre or VOZ_DEFAULT, "rate": RATE,
+                   "pitch": PITCH, "texto": texto, "formato": 1}
+    hash_cache = cache_local.clave("voz", clave_cache)
+    cache_audio = cache_local.CACHE / "voz" / f"{hash_cache}.mp3"
+    cache_tiempos = cache_local.leer("voz", clave_cache)
+    if cache_audio.is_file() and isinstance(cache_tiempos, list) and cache_tiempos:
+        from pathlib import Path
+        Path(mp3).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(cache_audio, mp3)
+        print("  Locución recuperada de caché local (misma voz y guion).")
+        return [tuple(x) for x in cache_tiempos]
     for intento in range(4):  # el servicio de Edge corta a veces (NoAudioReceived / red): reintentar
         try:
-            palabras = asyncio.run(_tts(texto, mp3, voz_nombre=voz_nombre))
+            palabras = asyncio.run(PROVEEDORES_TTS[PROVEEDOR](texto, mp3, voz_nombre=voz_nombre))
             if not palabras:
                 raise RuntimeError("Edge-TTS no devolvió tiempos de palabra")
+            try:
+                cache_audio.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(mp3, cache_audio)
+                cache_local.guardar("voz", clave_cache, palabras)
+            except OSError as e:
+                print(f"  Aviso: no se pudo guardar caché de voz ({type(e).__name__}).")
             return palabras
         except Exception as e:
             if intento == 3:
@@ -124,7 +150,7 @@ def narrar(texto, mp3, voz_nombre=None):
 def cortes_en_cifras(mp3, palabras, minimo=0.25):
     """Cifras que la voz parte con un silencio por dentro (Álvaro lo hace con los años que cierran una frase larga:
     'mil novecientos | noventa y dos'). Devuelve [(cifra, segundo del silencio)]."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mp3), "-af", f"silencedetect=n=-35dB:d={minimo}", "-f", "null", "-"],
+    r = subprocess.run([media_tools.binario("ffmpeg"), "-hide_banner", "-i", str(mp3), "-af", f"silencedetect=n=-35dB:d={minimo}", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
     silencios = [(float(a), float(a) + float(d)) for a, d in zip(re.findall(r"silence_start: ([\d.]+)", r),
                                                                   re.findall(r"silence_duration: ([\d.]+)", r))]
@@ -135,20 +161,20 @@ def masterizar(mp3, fin_ultima, salida):
     """Recorta (o rellena con silencio) a fin_ultima + COLA, normaliza en dos pasadas a -14 LUFS (pico real -1.5 dBTP). Devuelve la duración."""
     dur = round(fin_ultima + COLA, 3)
     base = f"apad=pad_dur={COLA},atrim=0:{dur},afade=t=out:st={max(0, dur - 0.12):.3f}:d=0.12,aresample=48000"
-    medir = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mp3), "-af",
+    medir = subprocess.run([media_tools.binario("ffmpeg"), "-hide_banner", "-i", str(mp3), "-af",
                             base + f",loudnorm=I={LUFS}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
                            capture_output=True, text=True, encoding="utf-8", errors="ignore")
     m = json.loads(re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", medir.stderr)[-1])
     final = (f",loudnorm=I={LUFS}:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
              f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,"
              "aresample=48000")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-af", base + final,
+    subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mp3), "-af", base + final,
                     "-c:a", "aac", "-b:a", "192k", str(salida)], check=True)
     return dur
 
 
 def lufs(ruta):
     """Sonoridad integrada medida (para comprobar el resultado)."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(ruta), "-af", "ebur128", "-f", "null", "-"],
+    r = subprocess.run([media_tools.binario("ffmpeg"), "-hide_banner", "-i", str(ruta), "-af", "ebur128", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="ignore")
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1])

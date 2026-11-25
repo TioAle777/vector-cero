@@ -23,6 +23,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from gemini import SinCuota, extraer_json, generar
+import cache_local
 
 HISTORIAL = Path(__file__).parent / "historial.txt"
 MADRID = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
@@ -58,6 +59,9 @@ def registrar(modo, inv, titulo, video_id=None):
     hoy = dt.datetime.now(MADRID).date()
     estado = f"https://youtu.be/{video_id}" if video_id else "generado sin publicar"
     bloque = [f"{hoy} | {modo} | {inv['tema']} | {titulo} | {estado}"]
+    prefijo = f" | {modo} | {inv['tema']} | {titulo} |"
+    if any(line.startswith(line.split(" | ", 1)[0] + prefijo) for line in _lineas() if line.count(" | ") >= 3):
+        return  # reanudación idempotente: no duplica una producción ya registrada
     if not video_id or not any(l.startswith(f"{hoy} | {modo} | {inv['tema']} |") for l in _lineas()):
         bloque += [f"    · {h['dato']}  [{h.get('fuente', '')}]" for h in inv.get("hechos", [])]
     try:
@@ -244,6 +248,12 @@ def _desde_idea(idea):
 
 def investigar(modo="largo", tema=None):
     """Devuelve {tema, angulo, arco, hechos:[{dato, fuente, url, fase}], fuentes:[{titulo,url}]} con hechos verificados."""
+    cache_key = {"modo": modo, "tema": tema.strip() if tema else None, "fuente_schema": 1}
+    if tema:
+        hit = cache_local.leer("investigacion", cache_key)
+        if hit:
+            print(f"  Investigación recuperada de caché: {hit.get('tema', tema)}")
+            return hit
     candidatos = _desde_idea(tema) if tema else _candidatos()
     for c in candidatos:
         docs = fuentes_de(c["wikipedia_es"], c.get("wikipedia_en"))
@@ -276,8 +286,14 @@ def investigar(modo="largo", tema=None):
             # el título del artículo (no el apodo creativo) es lo que identifica el tema en historial.txt
             orden = {f: i for i, f in enumerate(FASES)}  # hechos ordenados por fase del relato
             finales.sort(key=lambda h: orden.get(h.get("fase"), len(FASES)))
-            return {"tema": docs[0]["titulo"].split(": ", 1)[1], "angulo": c.get("angulo", ""), "arco": arco, "hechos": finales,
-                    "fuentes": [{"titulo": d["titulo"], "url": d["url"]} for d in docs]}
+            resultado = {"tema": docs[0]["titulo"].split(": ", 1)[1], "angulo": c.get("angulo", ""), "arco": arco, "hechos": finales,
+                         "fuentes": [{"titulo": d["titulo"], "url": d["url"]} for d in docs]}
+            if tema:
+                try:
+                    cache_local.guardar("investigacion", cache_key, resultado)
+                except OSError as e:
+                    print(f"  Aviso: no se pudo guardar caché de investigación ({type(e).__name__}).")
+            return resultado
     raise RuntimeError("Ningún tema candidato superó la verificación")
 
 

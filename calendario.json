@@ -8,19 +8,19 @@
       "pilar": "psicologia",
       "tema": "El sesgo de confirmación",
       "angulo": "Por qué el cerebro prefiere una mentira cómoda antes que aceptar la evidencia",
-      "fecha_programada_local": "2026-11-23 19:00",
-      "fecha_programada_utc": "2026-11-24T00:00:00Z",
+      "fecha_programada_local": "2026-11-24 19:00",
+      "fecha_programada_utc": "2026-11-25T00:00:00Z",
       "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-11-23_short_tu-mente-te-miente-para-proteger-tus-creencias.mp4",
       "archivo_miniatura": null,
       "estado_produccion": "producido",
       "estado_render": "renderizado",
       "estado_calidad": "aprobado",
-      "estado_subida": "listo_para_subir",
-      "youtube_id": null,
-      "youtube_url": null,
+      "estado_subida": "programado",
+      "youtube_id": "fetRlkjMRBs",
+      "youtube_url": "https://youtu.be/fetRlkjMRBs",
       "error": null,
       "creado_en": "2026-11-23T16:08:27.166674-05:00",
-      "actualizado_en": "2026-11-23T16:23:59.571804-05:00",
+      "actualizado_en": "2026-11-24T10:05:19.146890-05:00",
       "titulo_final": "Tu mente te miente para proteger tus creencias",
       "duracion": 42.559,
       "fuentes": [
@@ -35,25 +35,6 @@
       ]
     },
     {
-      "id": "short_20261124_la-trampa-de-la-pobreza",
-      "tipo": "short",
-      "pilar": "dinero",
-      "tema": "La trampa de la pobreza",
-      "angulo": "El mecanismo económico silencioso que castiga el esfuerzo individual",
-      "fecha_programada_local": "2026-11-24 19:00",
-      "fecha_programada_utc": "2026-11-25T00:00:00Z",
-      "archivo_mp4": null,
-      "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
-      "estado_render": "pendiente",
-      "estado_calidad": "pendiente",
-      "estado_subida": "pendiente",
-      "youtube_id": null,
-      "youtube_url": null,
-      "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
-    },
-    {
       "id": "short_20261125_la-biblioteca-de-alejandria",
       "tipo": "short",
       "pilar": "historia",
@@ -63,14 +44,15 @@
       "fecha_programada_utc": "2026-11-26T00:00:00Z",
       "archivo_mp4": null,
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
+      "estado_produccion": "error",
       "estado_render": "pendiente",
       "estado_calidad": "pendiente",
       "estado_subida": "pendiente",
       "youtube_id": null,
       "youtube_url": null,
-      "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "error": "SinCuota: Ningún modelo Gemini respondió (sin búsqueda): 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "actualizado_en": "2026-11-25T11:23:57.376651-05:00"
     },
     {
       "id": "short_20261126_la-tragedia-de-los-comunes",
@@ -318,7 +300,39 @@
       "youtube_url": null,
       "error": null,
       "creado_en": "2026-11-23T16:08:27.166674-05:00"
+    },
+    {
+      "id": "short_20261124_la-trampa-de-la-pobreza",
+      "tipo": "short",
+      "pilar": "dinero",
+      "tema": "La trampa de la pobreza",
+      "angulo": "El mecanismo económico silencioso que castiga el esfuerzo individual",
+      "fecha_programada_local": "2026-12-07 19:00",
+      "fecha_programada_utc": "2026-12-08T00:00:00Z",
+      "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-11-24_short_la-trampa-invisible-de-la-movilidad-social.mp4",
+      "archivo_miniatura": null,
+      "estado_produccion": "producido",
+      "estado_render": "renderizado",
+      "estado_calidad": "aprobado",
+      "estado_subida": "programado",
+      "youtube_id": "tRmkGT9HqIA",
+      "youtube_url": "https://youtu.be/tRmkGT9HqIA",
+      "error": null,
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "actualizado_en": "2026-11-24T13:27:08.497957-05:00",
+      "titulo_final": "La trampa invisible de la movilidad social",
+      "duracion": 57.114,
+      "fuentes": [
+        {
+          "titulo": "Wikipedia (es): Movilidad social",
+          "url": "https://es.wikipedia.org/wiki/Movilidad_social"
+        },
+        {
+          "titulo": "Wikipedia (en): Social mobility",
+          "url": "https://en.wikipedia.org/wiki/Social_mobility"
+        }
+      ]
     }
   ],
-  "ultima_actualizacion": "2026-11-23T16:11:11.786771-05:00"
+  "ultima_actualizacion": "2026-11-25T11:23:15.760721-05:00"
 }

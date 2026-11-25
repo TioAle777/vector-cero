@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import motor_cinematic as motor
 import voz
+import cache_local
 from gemini import extraer_json, generar
 from investigar import FASES, MESES, castellano, investigar, registrar
 
@@ -25,7 +26,7 @@ ZONA_PROD = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
 MADRID = ZONA_PROD
 CONFIG = {  # duración objetivo (s), tope tolerado si el último intento se pasa, y palabras del guion
     # a voz documental (~2,2 palabras/s): (dur - COLA) * 2,2 = palabras
-    "largo": {"dur": (70.0, 80.0), "tope": 95.0, "palabras": (150, 175)},
+    "largo": {"dur": (420.0, 540.0), "tope": 600.0, "palabras": (880, 1180)},
     "short": {"dur": (38.0, 58.0), "tope": 60.0, "palabras": (80, 125)},
 }
 ESCENARIOS = """"rascacielos" (ciudad, finanzas, corporaciones, riqueza, sociedad, poder), "red" (tecnología, sistemas, conexiones, información, control),
@@ -33,16 +34,21 @@ ESCENARIOS = """"rascacielos" (ciudad, finanzas, corporaciones, riqueza, socieda
   "acueducto" (Roma, civilizaciones de la antigüedad, historia, recursos), "presa" (imperios, contención, energía, poder acumulado), "puente" (estrategia, historia, alianzas, diplomacia),
   "tunel" (disciplina, introspección, superar obstáculos), "tren" (revolución industrial, progreso, tiempo), "esclusa" (movilidad social, ascensos y trampas), "geotermica" (fuerzas de transformación, crisis)"""
 
-R_VISUALES = """VISUALES: el video es UNA historia visual continua sobre un único lienzo ilustrado (el "escenario") que evoluciona
-en 4 actos: la obra intacta o el problema, el corte en rayos X de la construcción, el mecanismo funcionando de cerca y la
-obra completa operando. Elige entre {v_min} y {v_max} palabras clave de la narración, en el orden en que se dicen,
-separadas entre sí por al menos 5 palabras: cuando el narrador pronuncie cada una, la cámara se desplaza a una zona nueva
-del lienzo y aparece su rótulo, y el Observador Marfil (humanoide articulado sin rostro) cambia de acción.
-- "clave": copia EXACTA de una palabra (o cifra con su unidad) de la narración: sustantivo o cifra con peso,
-  nunca adverbios, verbos auxiliares ni palabras vacías.
-- "accion" del Observador: "observar", "senalar", "palanca" (opera la máquina), "nadar", "caminar", "excavar",
-  "sorpresa", "preocupado" o "celebrar", la que mejor demuestre lo que dice esa frase.
-- "color": "amarillo" por defecto; "verde" solo crecimiento/éxito, "rojo" solo peligro/pérdida, "azul" solo agua/frío.
+R_VISUALES = """VISUALES: crea un storyboard editorial original, no una única ilustración panorámica ni una plantilla de cuatro planos repetida.
+Divide la historia en cuatro actos narrativos: gancho/conflicto, contexto que lo vuelve personal, mecanismo o revelación,
+y conclusión con una acción o imagen que cierre el arco. Elige entre {v_min} y {v_max} anclas de la narración en el orden
+en que se dicen, separadas por al menos cinco palabras. Cada ancla inicia una composición nueva que ilustra literalmente
+la frase: objeto, gesto, contraste, secuencia, lugar o dato específico. La figura minimalista de ALESSANDRO es opcional.
+- "clave": copia EXACTA de una palabra o cifra con peso de la narración; nada de adverbios ni palabras vacías.
+- "tipo_visual": elige el motivo que corresponda entre "habito", "tiempo", "decision", "dato", "identidad", "atencion",
+  "estudio", "sistema" o "simbolo". No uses el mismo motivo en escenas consecutivas salvo que el relato lo requiera.
+- "plano": elige "general", "detalle", "cenital", "perfil" o "macro" y alterna escala y perspectiva.
+- "accion" es opcional y solo describe una acción visible del protagonista si aporta a esa frase.
+- "color": "amarillo", "verde", "rojo" o "azul" solo si el color refuerza el sentido de la frase.
+- Alterna papel editorial, fondos de color, diagramas, objetos, líneas de tiempo, gráficos, split-screen y tipografía cinética.
+  Mueve la cámara con intención, mantén espacio limpio alrededor de subtítulos y usa transiciones suaves entre composiciones.
+- No uses la misma figura caminando/señalando ni la misma metáfora en todo el video. Cada cambio de escena debe añadir
+  información narrativa; evita adornos que no se relacionen con la voz.
 """
 
 P_GUION = """Eres el guionista jefe de "ALESSANDRO", canal de documentales animados cinematográficos en {dialecto} (ALESSANDRO CINEMATIC) sobre el mundo, la mente humana, el dinero, la historia, la sociedad y las ideas que transforman la realidad.
@@ -55,6 +61,8 @@ HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
 4. Impacto real: {impacto}
 GANCHO: la PRIMERA frase va directa al choque {gancho_txt}: una paradoja, un peligro,
 un dilema humano o un hecho sorprendente. PROHIBIDO abrir con contexto, fechas, definiciones o introducciones académicas.
+Planta una pregunta o conflicto central que mantenga curiosidad; cada bloque revela una parte de la respuesta y el cierre
+resuelve la pregunta con una idea memorable, sin eslogan ni llamada genérica a suscribirse.
 Cierra con una frase que dé sentido a todo el relato.
 
 Escribe el relato en 4 bloques ("relato" en el JSON), uno por fase, de 2 a 3 frases cada uno, que se leerán seguidos
@@ -63,6 +71,8 @@ con esa fase. Dentro de cada fase, orden cronológico.
 
 ESTILO: documental cinematográfico, intelectual y absorbente en {dialecto}, NUNCA lectura de enciclopedia ni autoayuda vacía:
 el narrador mete al espectador dentro de la escena (qué se ve, qué se siente, qué mecanismos operan, qué estaba en juego).
+- Usa situaciones concretas reconocibles para enlazar las ideas abstractas; crea mini-revelaciones y transiciones que preparen
+  el bloque siguiente. No prometas "quédate hasta el final" ni repitas el tema en cada bloque.
 - Alterna frases explicativas de 14 a 26 palabras con golpes cortos de impacto de 5 a 9 palabras (uno o dos por bloque),
   enlazadas con naturalidad: cada frase retoma algo de la anterior. Varía los enlaces; no repitas la misma muletilla.
   Cada golpe corto remata un dato concreto; nunca dos seguidos ni relleno genérico o eslóganes ("la innovación lidera el cambio").
@@ -90,7 +100,7 @@ METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-
 "miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
 "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "accion": "", "color": "amarillo"}}]}}"""
+"visuales": [{{"clave": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
 P_VISUALES = """Narración definitiva de un documental de ALESSANDRO (no la cambies):
 {narracion}
@@ -99,7 +109,7 @@ Hechos verificados:
 {hechos}
 
 """ + R_VISUALES + """
-Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "accion": "", "color": "amarillo"}}]}}"""
+Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
 P_REESCALAR = """Reescribe esta narración de ALESSANDRO para que tenga {n} palabras (ahora tiene {actual}).
 Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental cinematográfico
@@ -136,10 +146,16 @@ def frases_malas(texto, minimo=5, maximo=34):
 
 def escribir_guion(inv, modo):
     n = sum(CONFIG[modo]["palabras"]) // 2
+    # Versiona el formato para no reciclar guiones documentales de 70-80 s.
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 3}
+    cacheado = cache_local.leer("guiones", cache_key)
+    if cacheado:
+        print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")
+        return cacheado
     arco = inv.get("arco") or {}
     dialecto = "español latino neutro" if modo == "short" else "español neutro/castellano documental"
     gancho_txt = "en 6 a 8 palabras como mucho (menos de 2 segundos)" if modo == "short" else "en 12 palabras como mucho (menos de 4 segundos)"
-    formato_txt = "vertical (YouTube Short de 35 a 60 s)" if modo == "short" else "horizontal de 70 a 80 s"
+    formato_txt = "vertical (YouTube Short de 38 a 58 s)" if modo == "short" else "documental horizontal de 7 a 9 minutos"
     for intento in range(3):
         r, _, modelo = generar(P_GUION.format(
             formato=formato_txt, tema=inv["tema"], n=n, dialecto=dialecto, gancho_txt=gancho_txt,
@@ -164,6 +180,10 @@ def escribir_guion(inv, modo):
                 print(f"  Guion rechazado (intento {intento + 1}): {'; '.join(p)}")
                 continue
             print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales ({modelo})")
+            try:
+                cache_local.guardar("guiones", cache_key, g)
+            except OSError as e:
+                print(f"  Aviso: no se pudo guardar caché del guion ({type(e).__name__}).")
             return g
         print(f"  Guion rechazado (intento {intento + 1}): {palabras(g)} palabras, {len(g['visuales'])} visuales, "
               f"frases fuera de 5-34 palabras: {[len(f.split()) for f in malas]}")
@@ -346,7 +366,7 @@ def descripcion(g, inv, modo):
             + (" #Shorts" if modo == "short" else ""))
 
 
-def crear(modo, subir=False, tema=None, prueba=False):
+def crear(modo, subir=False, tema=None, prueba=False, production_id=None, intento=1):
     hoy = dt.datetime.now(MADRID).date()
     print(f"== ALESSANDRO · {modo} · {hoy}{' · PRUEBA' if prueba else ''}")
     inv = investigar(modo, tema)
@@ -360,11 +380,25 @@ def crear(modo, subir=False, tema=None, prueba=False):
     plan = motor.planificar(g["narracion"], g["visuales"], pal, dur, g["escenario"])
     print(f"  Plan: escenario «{g['escenario']}» en {len(plan)} actos de "
           + " / ".join(f"{e['fin'] - e['ini']:.1f}s ({len(e['focos'])} zonas)" for e in plan))
-    base = out / f"{hoy}_{modo}_{slug(g['titulo'])}"
+    marca_produccion = f"_{slug(str(production_id))[:24]}" if production_id else ""
+    intento = max(1, int(intento))
+    base = out / f"{hoy}_{modo}_{slug(g['titulo'])}{marca_produccion}_r{intento:02d}"
+    # Nunca se sobreescribe un render previo: cada recuperación obtiene una ruta distinta.
+    def existe_salida(ruta_base):
+        return any(p.exists() for p in (
+            ruta_base.with_suffix(".mp4"), ruta_base.with_suffix(".json"),
+            ruta_base.with_name(ruta_base.name + "_plan.json"),
+            ruta_base.with_name(ruta_base.name + "_voz.m4a"),
+            ruta_base.with_name(ruta_base.name + "_miniatura.jpg"),
+        ))
+
+    while existe_salida(base):
+        intento += 1
+        base = out / f"{hoy}_{modo}_{slug(g['titulo'])}{marca_produccion}_r{intento:02d}"
     video = motor.renderizar(plan, modo, base.with_suffix(".mp4"), audio=audio)
     meta = {"modo": modo, "tema": inv["tema"], "titulo": g["titulo"][:100], "descripcion": descripcion(g, inv, modo),
             "etiquetas": g.get("etiquetas", []), "fuentes": inv["fuentes"], "hechos": inv["hechos"], "duracion": dur,
-            "narracion": g["narracion"], "arco": inv.get("arco", {})}
+            "narracion": g["narracion"], "arco": inv.get("arco", {}), "escenario": g["escenario"]}
     if modo == "largo":
         m = {"texto": g["titulo"], **{k: v for k, v in (g.get("miniatura") or {}).items() if v}, "escenario": g["escenario"]}
         meta["miniatura"] = str(motor.miniatura(m, base.with_name(base.name + "_miniatura.jpg")))
@@ -374,12 +408,16 @@ def crear(modo, subir=False, tema=None, prueba=False):
     print(f"  Video: {video}")
 
     # Control de calidad automático
+    informe_q = {"aprobado": False, "errores": ["No se completó la auditoría."]}
     try:
         import revisar_calidad
         informe_q = revisar_calidad.auditar(video, meta)
         revisar_calidad.imprimir_informe(informe_q)
     except Exception as e:
         print(f"  Aviso: no se pudo completar la auditoría de calidad: {e}")
+
+    if subir and not informe_q.get("aprobado", False):
+        raise RuntimeError("La auditoría de calidad no aprobó el video; se cancela la subida.")
 
     if prueba:
         pass  # ni YouTube ni historial.txt: el tema sigue disponible

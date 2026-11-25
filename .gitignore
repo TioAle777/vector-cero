@@ -7,10 +7,12 @@ client_secret.json
 token*.json
 token.json
 *.pid
+fabrica.lock
 *.log
 
 # Respaldo local
 _backup_original/
+_backup_alessandro20_*/
 
 # Generados
 salida/

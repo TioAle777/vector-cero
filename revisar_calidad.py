@@ -11,13 +11,17 @@ Uso:
   python revisar_calidad.py --ultimo
 """
 import argparse
+import hashlib
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+import media_tools
 
 RAIZ = Path(__file__).parent
+MIN_DOCUMENTAL_SECONDS = 300.0
+FPS_OBJETIVO = 60.0
 ESCENARIOS = {
     "rascacielos", "red", "cable", "puerto", "gravedad", "acueducto",
     "presa", "puente", "tunel", "tren", "esclusa", "geotermica"
@@ -29,7 +33,7 @@ ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GB
 def ffprobe_info(ruta):
     """Extrae metadatos de audio y video usando ffprobe en JSON."""
     cmd = [
-        "ffprobe", "-v", "quiet", "-print_format", "json",
+        media_tools.binario("ffprobe"), "-v", "quiet", "-print_format", "json",
         "-show_format", "-show_streams", str(ruta)
     ]
     try:
@@ -44,14 +48,32 @@ def ffprobe_info(ruta):
 
 def medir_lufs(ruta):
     """Mide Integrated Loudness (LUFS) y True Peak (dBTP) con el filtro ebur128 de ffmpeg."""
-    cmd = ["ffmpeg", "-hide_banner", "-i", str(ruta), "-af", "ebur128", "-f", "null", "-"]
+    cmd = [media_tools.binario("ffmpeg"), "-hide_banner", "-i", str(ruta), "-af", "ebur128=peak=true", "-f", "null", "-"]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore")
         i_lufs = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
-        tp = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", r.stderr)
+        tp = re.findall(r"(?:Peak|TP):\s+(-?[\d.]+) dBFS", r.stderr)
         return (float(i_lufs[-1]) if i_lufs else None, float(tp[-1]) if tp else None)
     except Exception:
         return None, None
+
+
+def _fingerprint(video, meta_json):
+    """Firma el MP4, sus metadatos y el plan para reutilizar una auditoría sin cambios."""
+    st = video.stat()
+    partes = [f"{st.st_size}:{st.st_mtime_ns}", json.dumps(meta_json or {}, sort_keys=True, ensure_ascii=False, default=str)]
+    plan = video.with_name(video.stem + "_plan.json")
+    if plan.exists():
+        pst = plan.stat()
+        partes.append(f"{pst.st_size}:{pst.st_mtime_ns}")
+    return hashlib.sha256("\n".join(partes).encode("utf-8")).hexdigest()
+
+
+def _decodificar_completo(video):
+    """Valida todos los paquetes de audio y video, no solo la cabecera del contenedor."""
+    r = subprocess.run([media_tools.binario("ffmpeg"), "-v", "error", "-i", str(video), "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="ignore")
+    return r.returncode == 0, r.stderr[-1200:]
 
 
 def auditar(video_mp4, meta_json=None):
@@ -68,6 +90,16 @@ def auditar(video_mp4, meta_json=None):
                 meta_json = {}
         else:
             meta_json = {}
+
+    informe_path = video.with_name(video.stem + "_calidad.json")
+    firma = _fingerprint(video, meta_json)
+    try:
+        previo = json.loads(informe_path.read_text(encoding="utf-8"))
+        if previo.get("firma") == firma and isinstance(previo.get("aprobado"), bool):
+            previo["ruta_informe"] = str(informe_path)
+            return previo
+    except (OSError, ValueError, TypeError):
+        pass
 
     modo = meta_json.get("modo", "short" if "short" in video.name.lower() else "largo")
     informe = {
@@ -114,6 +146,25 @@ def auditar(video_mp4, meta_json=None):
         # Codec
         v_codec = v_stream.get("codec_name", "")
         check("CodecVideo", v_codec.lower() in ("h264", "avc1"), f"Codec video {v_codec}", f"Codec {v_codec} no recomendado (esperado h264)")
+        try:
+            num, den = (float(x) for x in v_stream.get("avg_frame_rate", "0/1").split("/", 1))
+            fps = num / den if den else 0
+        except (TypeError, ValueError, ZeroDivisionError):
+            fps = 0
+        check("FPS", abs(fps - FPS_OBJETIVO) < 0.1, f"{fps:g} fps", f"{fps:g} fps; objetivo {FPS_OBJETIVO:g} fps")
+
+    if a_stream:
+        codec_audio = a_stream.get("codec_name", "")
+        check("CodecAudio", codec_audio.lower() in ("aac", "mp3", "opus"), f"Codec de audio {codec_audio}",
+              f"Codec de audio inesperado: {codec_audio}", critico=False)
+        try:
+            dur_audio = float(a_stream.get("duration") or 0)
+            if dur_audio:
+                check("Sincronizacion", abs(dur_audio - float(info.get("format", {}).get("duration", 0))) <= 0.75,
+                      f"Audio y video difieren {abs(dur_audio - float(info.get('format', {}).get('duration', 0))):.2f}s",
+                      f"Audio y video difieren {abs(dur_audio - float(info.get('format', {}).get('duration', 0))):.2f}s")
+        except (TypeError, ValueError):
+            informe["alertas"].append("[Sincronizacion] No se pudo leer la duración independiente del audio.")
 
     # 3. Duración del video
     dur = float(info.get("format", {}).get("duration", 0))
@@ -122,14 +173,18 @@ def auditar(video_mp4, meta_json=None):
         check("Duracion", 33.0 <= dur <= 62.0, f"{dur:.1f}s dentro del objetivo Shorts (35-60s)", f"{dur:.1f}s fuera de rango Shorts (esperado 35-60s)")
     else:
         # Target Largo: 70s - 80s (margen 65s - 95s)
-        check("Duracion", 65.0 <= dur <= 95.0, f"{dur:.1f}s dentro del objetivo Largo (70-80s)", f"{dur:.1f}s fuera de rango Largo (esperado 70-80s)")
+        check("Duracion", dur >= MIN_DOCUMENTAL_SECONDS,
+              f"{dur / 60:.1f} min de documental (mínimo {MIN_DOCUMENTAL_SECONDS / 60:.0f} min)",
+              f"{dur / 60:.1f} min; una muestra breve no califica como documental (mínimo {MIN_DOCUMENTAL_SECONDS / 60:.0f} min)")
 
     # 4. Calidad de Audio (LUFS)
     lufs_val, tp_val = medir_lufs(video)
     if lufs_val is not None:
         check("AudioLUFS", -15.5 <= lufs_val <= -12.5, f"Sonoridad {lufs_val:.1f} LUFS (objetivo -14 LUFS)", f"Sonoridad {lufs_val:.1f} LUFS alejada de -14 LUFS", critico=False)
     if tp_val is not None:
-        check("AudioPico", tp_val <= -0.8, f"True Peak {tp_val:.1f} dBTP (sin distorsión)", f"True Peak {tp_val:.1f} dBTP excede -1.0 dBTP", critico=False)
+        check("AudioPico", tp_val <= -1.0, f"True Peak {tp_val:.1f} dBTP con margen", f"True Peak {tp_val:.1f} dBTP demasiado cerca del clipping")
+    check("AudioMedible", lufs_val is not None and tp_val is not None,
+          "Sonoridad y pico verdadero medidos", "No se pudo medir LUFS y true peak del audio")
 
     # 5. Calidad Editorial y de Contenido
     if meta_json:
@@ -168,19 +223,60 @@ def auditar(video_mp4, meta_json=None):
         if escenario:
             check("Escenario", escenario in ESCENARIOS, f"Escenario «{escenario}» válido", f"Escenario «{escenario}» desconocido", critico=False)
 
+        plan_path = video.with_name(video.stem + "_plan.json")
+        if plan_path.exists():
+            try:
+                plan = json.loads(plan_path.read_text(encoding="utf-8"))
+                actos = plan if isinstance(plan, list) else []
+                check("ActosVisuales", len(actos) >= 4, f"{len(actos)} escenas narrativas", "Menos de cuatro escenas")
+                focos = [f.get("clave", "").strip().casefold() for a in actos for f in a.get("focos", []) if f.get("clave")]
+                variedad = len(set(focos)) / max(1, len(focos))
+                check("VariedadVisual", variedad >= 0.55, f"{len(set(focos))} focos únicos de {len(focos)}",
+                      f"Poca variedad de focos ({len(set(focos))}/{len(focos)})")
+                huecos = [(a.get("ini"), a.get("fin")) for a in actos]
+                contiguo = (bool(huecos) and isinstance(huecos[0][0], (int, float)) and abs(huecos[0][0]) <= 0.02 and
+                            all(isinstance(fin, (int, float)) and isinstance(prox_ini, (int, float)) and
+                                abs(fin - prox_ini) <= 0.02
+                                for (_, fin), (prox_ini, _) in zip(huecos, huecos[1:])) and
+                            isinstance(huecos[-1][1], (int, float)) and abs(huecos[-1][1] - dur) <= 0.75)
+                check("ContinuidadVisual", contiguo, "Escenas cubren el video sin huecos ni solapes",
+                      "El plan tiene huecos, solapes o tiempos inválidos")
+                cartelas = [f for a in actos for f in a.get("frases", [])]
+                n_palabras = [len(f.get("palabras", [])) for f in cartelas]
+                subtitulos_ok = bool(n_palabras) and all(1 <= n <= 10 for n in n_palabras)
+                check("Subtitulos", subtitulos_ok, f"{len(n_palabras)} cartelas de 1-10 palabras",
+                      "Faltan cartelas o hay subtítulos vacíos/demasiado largos")
+                ambientes = [a.get("escenario") for a in actos if a.get("escenario")]
+                diversidad = len(set(ambientes)) >= min(2, len(ambientes))
+                check("VariedadEscenas", diversidad, f"{len(set(ambientes))} ambientes en {len(ambientes)} actos",
+                      "El plan no cambia de ambiente entre actos", critico=False)
+            except (OSError, ValueError, TypeError) as e:
+                check("PlanVisual", False, "Plan visual legible", f"No se pudo auditar el plan: {type(e).__name__}", critico=False)
+        else:
+            check("PlanVisual", False, "Plan visual disponible", "Falta el archivo del plan de escenas", critico=False)
+
         # Miniatura (en modo largo)
         if modo == "largo":
             mini = video.with_name(video.stem + "_miniatura.jpg")
-            check("Miniatura", mini.exists() and mini.stat().st_size > 5000, f"Miniatura {mini.name} generada correctamente", "Miniatura no encontrada o vacía")
+            mini_info = ffprobe_info(mini) if mini.exists() else None
+            mini_stream = next((s for s in (mini_info or {}).get("streams", []) if s.get("codec_type") == "video"), {})
+            mini_ok = mini.exists() and mini.stat().st_size > 5000 and (mini_stream.get("width"), mini_stream.get("height")) == (1280, 720)
+            check("Miniatura", mini_ok, f"Miniatura {mini.name} 1280x720", "Miniatura ausente, vacía o con dimensiones incorrectas")
 
     # Guardar informe
-    informe_path = video.with_name(video.stem + "_calidad.json")
+    decode_ok, decode_error = _decodificar_completo(video)
+    check("IntegridadMP4", decode_ok, "Audio y video se decodifican completos",
+          f"FFmpeg detectó error de decodificación: {decode_error or 'código de salida no cero'}")
+    informe["firma"] = firma
     informe_path.write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
     informe["ruta_informe"] = str(informe_path)
     return informe
 
 
 def imprimir_informe(res):
+    # La consola de Windows puede ser cp1252 y no representar los iconos del informe.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     print("\n" + "=" * 65)
     print(f"AUDITORÍA DE CALIDAD ALESSANDRO · {res.get('modo', '').upper()}")
     print("=" * 65)

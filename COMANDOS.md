@@ -75,7 +75,7 @@ TTS_VOZ_LARGO=es-ES-AlvaroNeural
 TTS_RATE=+4%
 TTS_PITCH=+3Hz
 LUFS_OBJETIVO=-14
-ZONA_HORARIA=Europe/Madrid
+ZONA_HORARIA=America/Bogota
 YOUTUBE_LISTA=ALESSANDRO · Documentales
 "@ | Out-File -FilePath .env -Encoding utf8
 ```

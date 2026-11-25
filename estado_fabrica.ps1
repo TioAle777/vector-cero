@@ -28,11 +28,11 @@ if ($EnEjecucion) {
 }
 
 # Comprobar estado de credenciales de YouTube
-$TieneToken = Test-Path "token.json"
+$TieneToken = Test-Path "token_alessandro.json"
 $TieneSecret = Test-Path "client_secret.json"
 
 if ($TieneToken) {
-    Write-Host "• Conexión con YouTube      : CONECTADO (token.json activo)" -ForegroundColor Green
+    Write-Host "• Conexión con YouTube      : TOKEN ALESSANDRO DETECTADO" -ForegroundColor Green
 } elseif ($TieneSecret) {
     Write-Host "• Conexión con YouTube      : PENDIENTE AUTORIZACIÓN (ejecuta: python subir_youtube.py --autorizar)" -ForegroundColor Yellow
 } else {

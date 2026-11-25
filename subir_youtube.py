@@ -1,4 +1,4 @@
-"""Subida y programación en YouTube de ALESSANDRO (Shorts 18:00 y largos 19:00, hora de Madrid).
+"""Subida y programación en YouTube de ALESSANDRO (Shorts 18:00 y largos 19:00, hora de Bogot?).
 
 python subir_youtube.py --autorizar                         una sola vez: inicia sesión con la cuenta del canal y crea token.json
 python subir_youtube.py salida/largo/2026-11-23_titulo.mp4    sube y programa (lee el .json de metadatos de al lado)
@@ -33,33 +33,37 @@ EN_LA_NUBE = bool(os.getenv("GITHUB_ACTIONS"))
 
 
 def esta_autorizado():
-    """Comprueba si existen credenciales de YouTube disponibles para subir videos."""
-    return TOKEN.exists() or SECRETO.exists()
-
+    """Comprueba si las subidas están autorizadas expresamente."""
+    return TOKEN.exists() and os.getenv("PUBLICAR_YOUTUBE", "false").lower() == "true"
 
 def credenciales(forzar=False):
-    if not esta_autorizado():
-        raise FileNotFoundError(f"Falta archivo de credenciales de YouTube: ni {TOKEN.name} ni {SECRETO.name} existen.")
-    creds = None if forzar or not TOKEN.exists() else Credentials.from_authorized_user_file(str(TOKEN), SCOPES)
-    if creds and creds.expired and creds.refresh_token:
+    if not TOKEN.exists():
+        raise FileNotFoundError(f"No existe el token autorizado: {TOKEN}")
+
+    creds = Credentials.from_authorized_user_file(str(TOKEN), SCOPES)
+
+    if creds.expired:
+        if not creds.refresh_token:
+            raise RuntimeError("El token expir? y no tiene refresh token. No se iniciar? otra autorizaci?n autom?ticamente.")
         creds.refresh(Request())
-    elif not creds or not creds.valid:
-        if EN_LA_NUBE:  # en GitHub Actions nadie puede iniciar sesión: fallar claro en vez de colgarse
-            raise RuntimeError("token.json no válido en la nube: ejecuta en local 'python subir_youtube.py --autorizar' "
-                               "y actualiza el secreto TOKEN_JSON")
-        # access_type=offline + prompt=consent garantizan un refresh_token permanente
-        creds = InstalledAppFlow.from_client_secrets_file(str(SECRETO), SCOPES).run_local_server(
-            port=0, access_type="offline", prompt="consent")
-    TOKEN.write_text(creds.to_json(), encoding="utf-8")
+
+    if not creds.valid:
+        raise RuntimeError("Las credenciales no son v?lidas. Se cancela la operaci?n.")
+
+    # El token existente es material sensible y permanece intacto. La renovación vive en memoria.
     return creds
 
-
-def proxima_publicacion(ahora=None, hora=HORAS["short"], zona=ZONA, margen_min=15):
+def proxima_publicacion(ahora=None, hora=None, zona=ZONA, margen_min=15, tipo="short"):
     """Próximo HH:MM en la zona dada con al menos `margen_min` de margen; se devuelve en UTC."""
     ahora = (ahora or dt.datetime.now(dt.timezone.utc)).astimezone(zona)
+    hora = hora or HORAS.get(tipo, HORAS["short"])
     h, m = map(int, hora.split(":"))
     cita = ahora.replace(hour=h, minute=m, second=0, microsecond=0)
-    if cita - ahora < dt.timedelta(minutes=margen_min):
+    if tipo == "largo":
+        while cita.weekday() != 6 or cita - ahora < dt.timedelta(minutes=margen_min):
+            cita += dt.timedelta(days=1)
+            cita = cita.replace(hour=h, minute=m, second=0, microsecond=0)
+    elif cita - ahora < dt.timedelta(minutes=margen_min):
         # sumar un día en fecha local y reconstruir la hora: correcto también en cambios de horario de verano
         manana = (ahora + dt.timedelta(days=1)).date()
         cita = dt.datetime(manana.year, manana.month, manana.day, h, m, tzinfo=zona)
@@ -79,6 +83,25 @@ def _etiquetas(tags, limite=480):  # YouTube admite 500 caracteres en total
             usados += coste
     return out
 
+
+CANAL_ID_ESPERADO = "UCTdd9F7WYb1yz8XLJazh-Dw"
+
+def verificar_canal(yt):
+    respuesta = yt.channels().list(part="id,snippet", mine=True).execute()
+    canales = respuesta.get("items", [])
+
+    if not canales:
+        raise RuntimeError("Google no devolvi? ning?n canal autorizado. Operaci?n cancelada.")
+
+    canal = canales[0]
+    if canal["id"] != CANAL_ID_ESPERADO:
+        raise RuntimeError(
+            f"CANAL INCORRECTO: {canal['snippet']['title']} ({canal['id']}). "
+            "Se cancela la operaci?n para proteger ALESSANDRO."
+        )
+
+    print(f"Canal verificado: {canal['snippet']['title']} ({canal['id']})")
+    return canal
 
 def lista_archivo(yt):
     """Id de la lista de reproducción oficial (por defecto 'ALESSANDRO · Documentales'); la crea si no existe."""
@@ -106,10 +129,13 @@ def autorizar():
 
 
 def subir(video, meta=None, publicar_en=None):
+    if os.getenv("PUBLICAR_YOUTUBE", "false").lower() != "true":
+        print("  [BLOQUEO DE SEGURIDAD] Publicación en YouTube desactivada.")
+        return None
     video = Path(video)
     meta_path = video.with_suffix(".json")
     meta = meta or json.loads(meta_path.read_text(encoding="utf-8"))
-    cuando = publicar_en or proxima_publicacion(hora=HORAS.get(meta.get("modo"), HORAS["short"]))
+    cuando = publicar_en or proxima_publicacion(tipo=meta.get("modo", "short"))
     if not esta_autorizado():
         print(f"  [AVISO YOUTUBE] Sin credenciales configuradas (falta {TOKEN.name} o {SECRETO.name}).")
         print(f"  El video {video.name} queda preparado localmente con fecha programada {cuando.astimezone(ZONA):%Y-%m-%d %H:%M} ({ZONA}).")
@@ -117,6 +143,7 @@ def subir(video, meta=None, publicar_en=None):
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
         return None
     yt = build("youtube", "v3", credentials=credenciales())
+    verificar_canal(yt)
     body = {
         "snippet": {"title": _limpio(meta["titulo"], 100), "description": _limpio(meta["descripcion"], 5000),
                     "tags": _etiquetas(meta.get("etiquetas", [])), "categoryId": os.getenv("YOUTUBE_CATEGORIA", "27"),
@@ -139,7 +166,7 @@ def subir(video, meta=None, publicar_en=None):
             print(f"  error {e.resp.status}, reintento {fallos}/5")
             time.sleep(2 ** fallos)
     vid = respuesta["id"]
-    print(f"  Subido: https://youtu.be/{vid}  (público el {cuando.astimezone(ZONA):%Y-%m-%d %H:%M} hora de Madrid)")
+    print(f"  Subido: https://youtu.be/{vid}  (público el {cuando.astimezone(ZONA):%Y-%m-%d %H:%M} hora de Bogot?)")
     # a partir de aquí el video ya existe: lo que falle se avisa pero no se repite la subida
     from investigar import registrar  # importación tardía: --autorizar no necesita Gemini
     registrar(meta.get("modo", "short"), {"tema": meta.get("tema", meta["titulo"]), "hechos": meta.get("hechos", [])},

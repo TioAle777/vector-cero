@@ -7,8 +7,8 @@ Este documento define la planificación editorial de ALESSANDRO, la distribució
 ## 1. CALENDARIO Y CADENCIA DE PUBLICACIÓN
 
 Para mantener un estándar de calidad artesanal y permitir revisión y aprobación humana:
-- **Videos Largos (70–90 s / Documentales Nucleares):** 2 por semana (Martes y Viernes a las 19:00 hora de Madrid).
-- **Shorts Verticales (50–65 s / Píldoras de Impacto):** 3 a 5 por semana (18:00 hora de Madrid).
+- **Documentales largos:** 1 por semana, domingos a las 18:00 hora de Bogotá.
+- **Shorts verticales:** 1 diario a las 19:00 hora de Bogotá.
 - **Rotación de Pilares:** Cada semana rota obligatoriamente entre diferentes pilares para evitar la fatiga temática y atraer audiencias diversas con intereses complementarios.
 
 ```

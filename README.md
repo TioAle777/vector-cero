@@ -1,6 +1,6 @@
 # ALESSANDRO
 
-Documentales animados cinematográficos (es-ES) sobre el mundo, la mente humana, el dinero, la historia, la sociedad y las ideas que transforman la realidad.
+Documentales animados cinematográficos (es-LATAM neutro) sobre el mundo, la mente humana, el dinero, la historia, la sociedad y las ideas que transforman la realidad.
 
 ---
 
@@ -64,11 +64,15 @@ python crear_video.py --modo short --tema "Marco Aurelio" --prueba
 Crea un archivo `.env` en la raíz del proyecto (nunca se sube al repositorio):
 ```env
 GEMINI_API_KEY=tu_clave_de_gemini
-TTS_VOZ=es-ES-AlvaroNeural
+TTS_VOZ_SHORT=es-MX-JorgeNeural
+TTS_VOZ_LARGO=es-ES-AlvaroNeural
 TTS_RATE=+4%
 TTS_PITCH=+3Hz
 LUFS_OBJETIVO=-14
-ZONA_HORARIA=Europe/Madrid
+ZONA_HORARIA=America/Bogota
+HORA_PUBLICACION=19:00
+HORA_LARGO=18:00
+PUBLICAR_YOUTUBE=false
 YOUTUBE_LISTA=ALESSANDRO · Documentales
 ```
 
@@ -80,3 +84,12 @@ Alessandro prioriza la calidad cinematográfica sobre la cantidad masiva. Cada v
 1. **Investigación:** Datos verificados mecánicamente contra fuentes documentadas.
 2. **Revisión local:** Generación con `--prueba` para auditar audio, ritmo, planos visuales y metadatos.
 3. **Aprobación:** Solo cuando el video cumple los estándares de ALESSANDRO CINEMATIC se registra y programa en YouTube.
+
+## Recuperación y revisión local
+
+- Gemini usa reintentos finitos, espera `Retry-After`, backoff con jitter y circuito local por modelo. El estado se guarda en `salida/.gemini_availability.json`, sin almacenar prompts ni claves.
+- Investigación, guiones validados y locución se reutilizan desde `salida/.cache/` cuando coinciden tema, hechos, voz y parámetros.
+- Los largos se programan los domingos a las 18:00 y los Shorts a las 19:00, hora de `America/Bogota`.
+- Un fallo grave de calidad detiene la subida. Los reintentos de producción tienen espera y límite; cada intento conserva una ruta de salida propia.
+- Verificaciones offline: `python -m unittest discover -s tests -v`. No contactan Gemini, Edge TTS ni YouTube.
+- El render requiere FFmpeg y Chromium instalados localmente. No se ejecuta una publicación de prueba.

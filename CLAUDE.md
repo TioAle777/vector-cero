@@ -31,7 +31,7 @@ ALESSANDRO ENGINE
 ├── voz.py                # Edge-TTS (es-ES-AlvaroNeural), limpieza de texto y normalización LUFS
 ├── gemini.py             # Cliente Gemini con cascada de modelos y recuperación ante fallos
 ├── subir_youtube.py      # Subida a YouTube Data API v3 con lista "ALESSANDRO · Documentales"
-└── autopiloto.py         # Orquestador horario con hora de Madrid
+└── autopiloto.py         # Orquestador horario con hora de Bogota
 ```
 
 ---

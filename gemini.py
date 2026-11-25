@@ -1,12 +1,21 @@
-"""Cliente Gemini con cascada de modelos: ante 429/503/red salta al siguiente al instante, y solo entre rondas espera.
+"""Cliente Gemini con reintentos acotados, circuito por modelo y estado local.
 
-python gemini.py  -> verifica qué modelos tiene activos tu GEMINI_API_KEY (texto y Google Search)
+El estado solo conserva códigos de error y ventanas de disponibilidad; nunca prompts,
+respuestas ni claves. Los respaldos siguen siendo exclusivamente los modelos configurados.
 """
+from __future__ import annotations
+
 import json
+import inspect
 import os
+import random
 import re
 import sys
+import tempfile
+import threading
 import time
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -22,33 +31,33 @@ except Exception:
     pass
 load_dotenv()
 
-# Cascada: primero el lite (barato y rápido); si está saturado o sin cuota, los siguientes.
-MODELOS = list(dict.fromkeys([os.getenv("GEMINI_MODELO", "gemini-3.5-flash-lite"), os.getenv("GEMINI_MODELO_LITE", "gemini-3.8-flash"),
-                              *filter(None, os.getenv("GEMINI_RESPALDO", "gemini-3.7-flash,gemini-3.1-flash-lite").split(",")),
-                              # último recurso: modelos más antiguos; los retirados (404) se descartan al primer intento
-                              "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite",
-                              "gemini-1.5-flash"]))
-PAUSAS = (15, 30, 60, 90)  # segundos antes de cada ronda extra, cuando toda la cascada falló
+MODELOS = list(dict.fromkeys([
+    os.getenv("GEMINI_MODELO", "gemini-3.8-flash").strip(),
+    *[m.strip() for m in os.getenv("GEMINI_RESPALDO", "gemini-3.5-flash").split(",") if m.strip()],
+]))
 REINTENTABLES = {429, 500, 502, 503, 504}
-
+MAX_INTENTOS = max(1, int(os.getenv("GEMINI_MAX_INTENTOS", "2")))
+BACKOFF_BASE = max(0.1, float(os.getenv("GEMINI_BACKOFF_BASE", "1.5")))
+BACKOFF_MAX = max(BACKOFF_BASE, float(os.getenv("GEMINI_BACKOFF_MAX", "30")))
+ESPERA_INLINE_MAX = max(0.0, float(os.getenv("GEMINI_ESPERA_INLINE_MAX", "8")))
+JITTER_MAX = max(0.0, float(os.getenv("GEMINI_JITTER_MAX", "0.8")))
+ESTADO_PATH = RAIZ / "salida" / ".gemini_availability.json"
 AVISO_API_KEY = """
 ========================================================================
-[ALESSANDRO] AVISO: Falta configurar tu clave GEMINI_API_KEY.
-========================================================================
-
-Para poder investigar temas y redactar guiones, necesitas tu clave de Gemini:
-
-1. Consigue tu clave gratuita en: https://aistudio.google.com/apikey
-2. Abre PowerShell en la carpeta del proyecto y ejecuta:
-
-   Set-Content -Path .env -Value "GEMINI_API_KEY=tu_clave_real_aqui"
-
-   (o crea el archivo .env con el bloc de notas en esta carpeta)
-
+[ALESSANDRO] Falta configurar GEMINI_API_KEY en el archivo .env.
 ========================================================================
 """
 
 _cliente = None
+_lock = threading.RLock()
+
+
+class SinCuota(RuntimeError):
+    """No hay un modelo configurado disponible antes del siguiente reintento."""
+
+    def __init__(self, mensaje, retry_at=None):
+        super().__init__(mensaje)
+        self.retry_at = retry_at
 
 
 def _get_cliente():
@@ -57,17 +66,128 @@ def _get_cliente():
         key = os.getenv("GEMINI_API_KEY")
         if not key or key.strip() == "pega_aqui_tu_clave_de_gemini":
             print(AVISO_API_KEY, flush=True)
-            sys.exit(1)
+            raise RuntimeError("Falta GEMINI_API_KEY; no se realizó ninguna solicitud.")
         _cliente = genai.Client(
             api_key=key,
-            http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1), timeout=120_000)
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(attempts=1),
+                timeout=int(float(os.getenv("GEMINI_TIMEOUT_S", "90")) * 1000),
+            ),
         )
     return _cliente
-_caidos = set()  # (modelo, buscar) con error no temporal (inexistente, sin permiso): no se reintentan en esta ejecución
 
 
-class SinCuota(RuntimeError):
-    """Todos los modelos rechazaron la petición (cuota agotada o servicio caído)."""
+def _leer_estado():
+    try:
+        data = json.loads(ESTADO_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) and isinstance(data.get("modelos"), dict) else {"modelos": {}}
+    except (OSError, ValueError, TypeError):
+        return {"version": 1, "modelos": {}}
+
+
+def _guardar_estado(data):
+    ESTADO_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=ESTADO_PATH.parent,
+                                         prefix=".gemini-state-", suffix=".tmp", delete=False) as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+            tmp = Path(f.name)
+        tmp.replace(ESTADO_PATH)
+    finally:
+        if tmp and tmp.exists():
+            tmp.unlink(missing_ok=True)
+
+
+def _clave(modelo, buscar):
+    return f"{modelo}|search={int(bool(buscar))}"
+
+
+def _disponible(modelo, buscar, ahora=None):
+    ahora = ahora or time.time()
+    with _lock:
+        registro = _leer_estado()["modelos"].get(_clave(modelo, buscar), {})
+    hasta = registro.get("no_antes_de")
+    try:
+        return not hasta or datetime.fromisoformat(hasta).timestamp() <= ahora
+    except (TypeError, ValueError, OverflowError):
+        return True
+
+
+def _marcar(modelo, buscar, codigo, motivo, espera=0, permanente=False):
+    clave = _clave(modelo, buscar)
+    ahora = datetime.now(timezone.utc)
+    with _lock:
+        data = _leer_estado()
+        if permanente:
+            hasta = "9999-12-31T23:59:59+00:00"
+        elif espera > 0:
+            hasta = (ahora + timedelta(seconds=espera)).isoformat()
+        else:
+            hasta = None
+        data["version"] = 1
+        data["actualizado_en"] = ahora.isoformat()
+        data["modelos"][clave] = {
+            "codigo": codigo,
+            "motivo": str(motivo)[:240],
+            "ocurrido_en": ahora.isoformat(),
+            "no_antes_de": hasta,
+        }
+        _guardar_estado(data)
+
+
+def _limpiar(modelo, buscar):
+    with _lock:
+        data = _leer_estado()
+        data["modelos"].pop(_clave(modelo, buscar), None)
+        data["actualizado_en"] = datetime.now(timezone.utc).isoformat()
+        _guardar_estado(data)
+
+
+def _status(error):
+    for valor in (getattr(error, "code", None), getattr(error, "status", None), getattr(error, "status_code", None),
+                  getattr(getattr(error, "response", None), "status_code", None)):
+        try:
+            if valor is not None:
+                return int(valor)
+        except (TypeError, ValueError):
+            return {"RESOURCE_EXHAUSTED": 429, "UNAVAILABLE": 503, "INTERNAL": 500,
+                    "INVALID_ARGUMENT": 400, "UNAUTHENTICATED": 401, "PERMISSION_DENIED": 403,
+                    "NOT_FOUND": 404}.get(str(valor).upper())
+    return None
+
+
+def _retry_after(error):
+    headers = getattr(getattr(error, "response", None), "headers", None) or getattr(error, "headers", None)
+    if headers:
+        try:
+            raw = headers.get("Retry-After") or headers.get("retry-after")
+            if raw:
+                try:
+                    return max(0.0, float(raw))
+                except ValueError:
+                    when = parsedate_to_datetime(raw)
+                    if when.tzinfo is None:
+                        when = when.replace(tzinfo=timezone.utc)
+                    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            pass
+    body = str(error)
+    match = re.search(r"(?:retry(?:\s+after|\s+in|Delay)|Please retry in)[^\d]{0,30}(\d+(?:\.\d+)?)\s*(s|sec|seconds)?", body, re.I)
+    if match:
+        return max(0.0, float(match.group(1)))
+    return None
+
+
+def _espera(error, intento, modelo, buscar):
+    provista = _retry_after(error)
+    base = min(BACKOFF_MAX, BACKOFF_BASE * (2 ** intento))
+    # Retry-After es un mínimo. El jitter solo se suma para dispersar reintentos concurrentes.
+    pausa = (provista if provista is not None else base) + random.uniform(0, JITTER_MAX)
+    _marcar(modelo, buscar, _status(error), "fallo temporal", pausa)
+    return pausa
 
 
 def _fuentes(resp):
@@ -75,63 +195,111 @@ def _fuentes(resp):
     return [{"titulo": c.web.title, "url": c.web.uri} for c in (meta.grounding_chunks or []) if c.web] if meta else []
 
 
-def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None, pausas=PAUSAS):
-    """Devuelve (texto, fuentes, modelo). buscar=True activa Google Search Grounding."""
+def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None, pausas=None):
+    """Devuelve (texto, fuentes, modelo); los reintentos son acotados y observables."""
+    origen = inspect.currentframe().f_back.f_globals.get("__name__", "desconocido")
     cliente = _get_cliente()
     config = types.GenerateContentConfig(
         temperature=temperatura,
         tools=[types.Tool(google_search=types.GoogleSearch())] if buscar else None,
         response_mime_type="application/json" if json_mode and not buscar else None,
     )
+    candidatos = list(dict.fromkeys(m for m in (modelos or MODELOS) if m))
+    if not candidatos:
+        raise SinCuota("No hay modelos Gemini configurados.")
+    ahora = time.time()
+    vivos = [m for m in candidatos if _disponible(m, buscar, ahora)]
+    bloqueados = [m for m in candidatos if m not in vivos]
     ultimo = None
-    candidatos = modelos or MODELOS
-    vivos = [m for m in candidatos if (m, buscar) not in _caidos] or list(candidatos)
-    for ronda, pausa in enumerate((0, *pausas)):
-        if not vivos:
-            break
-        if pausa:
-            print(f"  Gemini: toda la cascada falló; ronda {ronda + 1} en {pausa}s...")
-            time.sleep(pausa)
-        for modelo in list(vivos):
+    reintentar_en = []
+    for modelo in vivos:
+        for intento in range(MAX_INTENTOS):
             try:
-                r = cliente.models.generate_content(model=modelo, contents=prompt, config=config)
-                if not r.text:
-                    raise RuntimeError("respuesta vacía")
-                return r.text, _fuentes(r), modelo
+                resp = cliente.models.generate_content(model=modelo, contents=prompt, config=config)
+                if not resp.text:
+                    raise RuntimeError("Gemini devolvió una respuesta vacía")
+                _limpiar(modelo, buscar)
+                return resp.text, _fuentes(resp), modelo
             except errors.APIError as e:
                 ultimo = e
-                if e.code in REINTENTABLES:  # saturado o cuota: siguiente modelo ya, este vuelve en la próxima ronda
-                    print(f"  [{modelo}] {e.code} temporal: paso al siguiente modelo")
-                else:  # inexistente, sin permiso o petición inválida: reintentarlo no sirve
-                    print(f"  [{modelo}] error {e.code}: descartado")
-                    vivos.remove(modelo)
-                    _caidos.add((modelo, buscar))
-            except Exception as e:  # red caída, timeout, respuesta vacía
+                codigo = _status(e)
+                if codigo in REINTENTABLES:
+                    pausa = _espera(e, intento, modelo, buscar)
+                    reintentar_en.append(time.time() + pausa)
+                    if intento + 1 < MAX_INTENTOS and pausa <= ESPERA_INLINE_MAX:
+                        time.sleep(pausa)
+                        continue
+                    print(f"  [{origen}][{modelo}] HTTP {codigo}: circuito abierto; reintento diferido.", flush=True)
+                    break
+                # No se repite en esta llamada; autenticación/modelos se vuelven a comprobar tras 15 min.
+                _marcar(modelo, buscar, codigo, "error no reintentable",
+                        espera=900 if codigo in (401, 403, 404) else 0)
+                print(f"  [{origen}][{modelo}] HTTP {codigo or '?'}: error no reintentable; no se repite.", flush=True)
+                break
+            except (TimeoutError, ConnectionError, OSError) as e:
                 ultimo = e
-                print(f"  [{modelo}] {type(e).__name__}: {e}; paso al siguiente modelo")
-    raise SinCuota(f"Ningún modelo Gemini respondió ({'con' if buscar else 'sin'} búsqueda): {ultimo}")
+                pausa = _espera(e, intento, modelo, buscar)
+                reintentar_en.append(time.time() + pausa)
+                if intento + 1 < MAX_INTENTOS and pausa <= ESPERA_INLINE_MAX:
+                    time.sleep(pausa)
+                    continue
+                print(f"  [{origen}][{modelo}] {type(e).__name__}: fallo de red; reintento diferido.", flush=True)
+                break
+            except Exception as e:
+                # No ocultar errores de programación ni volver a gastar cuota en ellos.
+                raise
+    for modelo in bloqueados:
+        with _lock:
+            record = _leer_estado()["modelos"].get(_clave(modelo, buscar), {})
+        hasta = record.get("no_antes_de")
+        if hasta and not hasta.startswith("9999-"):
+            try:
+                reintentar_en.append(datetime.fromisoformat(hasta).timestamp())
+            except ValueError:
+                pass
+    proximo = min(reintentar_en) if reintentar_en else None
+    reintento_texto = datetime.fromtimestamp(proximo, timezone.utc).isoformat() if proximo else "no determinado"
+    codigo = _status(ultimo) if ultimo is not None else None
+    raise SinCuota(
+        f"Módulo={origen}; ningún modelo configurado respondió ({'con' if buscar else 'sin'} búsqueda); "
+        f"último código={codigo or type(ultimo).__name__ if ultimo else 'modelos en circuito abierto'}; "
+        f"reintento estimado UTC={reintento_texto}.",
+        retry_at=reintento_texto if proximo else None,
+    )
 
 
 def extraer_json(texto):
-    """Saca el primer valor JSON (objeto o lista) de una respuesta, con o sin ```json``` y texto alrededor."""
-    texto = re.sub(r"```(?:json)?", "", texto)
+    """Extrae el primer objeto o lista JSON, incluso dentro de un bloque Markdown."""
+    texto = re.sub(r"```(?:json)?", "", texto, flags=re.I)
     ini = min((i for i in (texto.find("{"), texto.find("[")) if i >= 0), default=-1)
     if ini < 0:
         raise ValueError(f"La respuesta no contiene JSON: {texto[:300]}")
     return json.JSONDecoder().raw_decode(texto[ini:])[0]
 
 
-def verificar():
-    disponibles = {m.name.removeprefix("models/") for m in _get_cliente().models.list()}
+def estado_modelos():
+    """Devuelve disponibilidad local sin realizar llamadas de prueba."""
+    data = _leer_estado()
+    ahora = datetime.now(timezone.utc)
+    salida = []
     for modelo in MODELOS:
-        print(f"\n{modelo}: {'listado en tu cuenta' if modelo in disponibles else 'NO aparece en tu cuenta'}")
         for buscar in (False, True):
-            try:
-                texto, fuentes, _ = generar("Reply only: OK" if not buscar else "What is today's date? One short sentence.",
-                                            buscar=buscar, modelos=[modelo])
-                print(f"  {'Google Search' if buscar else 'texto'}: OK ({texto.strip()[:60]!r}, {len(fuentes)} fuentes)")
-            except SinCuota as e:
-                print(f"  {'Google Search' if buscar else 'texto'}: FALLA -> {str(e)[:160]}")
+            clave = _clave(modelo, buscar)
+            registro = data["modelos"].get(clave, {})
+            hasta = registro.get("no_antes_de")
+            bloqueado = bool(hasta and (hasta.startswith("9999-") or
+                               (datetime.fromisoformat(hasta).astimezone(timezone.utc) > ahora)))
+            salida.append({"modelo": modelo, "buscar": buscar, "disponible_local": not bloqueado,
+                           "codigo": registro.get("codigo"), "no_antes_de": hasta})
+    return salida
+
+
+def verificar():
+    """Inspecciona disponibilidad almacenada; no hace llamadas Gemini de prueba."""
+    for r in estado_modelos():
+        detalle = f"; reintento desde {r['no_antes_de']}" if r["no_antes_de"] else ""
+        print(f"{r['modelo']} ({'Search' if r['buscar'] else 'texto'}): "
+              f"{'disponibilidad no bloqueada localmente' if r['disponible_local'] else 'en circuito abierto'}{detalle}")
 
 
 if __name__ == "__main__":
