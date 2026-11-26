@@ -149,7 +149,7 @@ function sacudida(t){const m=Math.min(W,H);let x=m*.0016*Math.sin(t*1.7)+m*.0009
 function aplicar(st,sh){X.translate(W*.5+sh.x,H*.55+sh.y);X.rotate(st.r+sh.r);X.scale(st.s,st.s);X.translate(-st.cx,-st.cy)}
 // ================= ESTILO OSCURO MINIMALISTA =================
 // Fondo negro puro; sujeto central en blanco marfil con resplandor suave y UN acento cálido; subtítulos abajo.
-const MARFIL='#F4F4F4',ORO='#F5C400',MADERA='#7C5832',CIELO='#38BDF8',TENUE='rgba(244,244,244,.32)';
+const MARFIL='#F4F4F4',ORO='#F5C400',MADERA='#B08256',CIELO='#38BDF8',TENUE='rgba(244,244,244,.32)';
 const OSCURO={paper:'#000',white:'#000',dark:'#000',ink:MARFIL,muted:'#8c8c8c',blue:MARFIL,mint:MARFIL,lav:MARFIL,coral:ORO,gold:ORO};
 const ACENTO_OSCURO={amarillo:ORO,azul:CIELO,verde:ORO,rojo:ORO,marron:MADERA};
 let OSC=false;

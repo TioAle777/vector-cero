@@ -111,6 +111,28 @@ MOTIVOS = {
     "camino": "camino caminos viaje futuro horizonte rumbo progreso avanzar avance",
 }
 FIGURAS = set(MOTIVOS) | {"calendario", "cifra", "titular"}  # calendario: años · cifra: contador · titular: tipografía
+# Las 19 escenas humanas que Gemini elige por el sentido global de la frase -> su dibujo en ESCENAS (cinematic_editorial.html)
+ESCENAS_HUMANAS = {
+    "silla": ("silla", "esperar, quedarse quieto, comodidad, pasividad"),
+    "puerta": ("puerta", "una oportunidad cerrada o por abrir, entrar o quedarse fuera"),
+    "caminos": ("decision", "elegir, un dilema, dos opciones, una bifurcación"),
+    "peso": ("carga", "esfuerzo, presión, sacrificio, cargar con algo"),
+    "reloj": ("reloj", "el tiempo que pasa, plazos, la rutina diaria"),
+    "barco": ("barco", "un viaje, el rumbo, riesgo, el mar"),
+    "balanza": ("balanza", "justicia, equilibrio, comparar ventajas e inconvenientes"),
+    "multitud": ("multitud", "el individuo frente a la masa, destacar, la sociedad"),
+    "escalera": ("escalera", "ascender, el éxito, progresar paso a paso"),
+    "escritorio": ("libro", "estudiar, trabajar, aprender, preparar algo"),
+    "montana": ("montana", "una meta difícil, un objetivo, superarse"),
+    "muro": ("muro", "un obstáculo, un límite, una barrera, la desigualdad"),
+    "horizonte": ("camino", "el futuro, un camino largo, perseverar"),
+    "pensador": ("cerebro", "una idea, darse cuenta, reflexionar, la mente"),
+    "espejo": ("espejo", "la identidad, verse a uno mismo, el autoengaño"),
+    "movil": ("telefono", "distracción, atención, redes sociales, pantallas"),
+    "reloj_arena": ("reloj_arena", "paciencia, el tiempo que se agota"),
+    "cadena": ("cadena", "una atadura, control, deuda, dependencia"),
+    "monedas": ("dinero", "dinero, riqueza, ahorro, precio"),
+}
 _RAICES = [(m, r) for m, raices in MOTIVOS.items() for r in raices.split()]
 
 TIPOS_VISUALES = ("habito", "tiempo", "decision", "dato", "identidad", "atencion", "estudio", "sistema", "simbolo")
@@ -211,9 +233,12 @@ def motivos_de(texto):
     return out
 
 
-def motivo_para(clave, frase, sugerido=None, previo=None):
-    """El dibujo literal del plano: sustantivo de la clave > cifra/año de la clave > el que eligió Gemini > sustantivo
-    de la frase > tipografía de la propia palabra. Nunca un gráfico genérico de relleno."""
+def motivo_para(clave, frase, sugerido=None, previo=None, escena=None):
+    """El dibujo del plano: la escena humana que Gemini eligió por el sentido de la frase > sustantivo de la clave >
+    cifra/año de la clave > motivo sugerido > sustantivo de la frase > tipografía. Nunca un gráfico de relleno."""
+    escena = ESCENAS_HUMANAS.get(str(escena or "").strip().lower())
+    if escena:
+        return escena[0]
     cand = motivos_de(clave)
     if cand:
         return cand[0]  # el sustantivo de la propia clave manda, aunque repita dibujo
@@ -326,7 +351,7 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
                        "tipo_visual": tipo_visual(v.get("clave") or _limpia(toks[k]), len(salida) + i,
                                                    v.get("tipo_visual")),
                        "plano": v.get("plano") if v.get("plano") in PLANOS else PLANOS[(len(salida) + i) % len(PLANOS)],
-                       "_frase": _frase_de(toks, k), "_sugerido": v.get("motivo")}
+                       "_frase": _frase_de(toks, k), "_sugerido": v.get("motivo"), "_escena": v.get("escena")}
                       for i, (c, k, v) in enumerate(dentro)],
             "frases": _frases([(toks[m], tt[m] - a, m in claves or bool(re.search(r"\d", toks[m])))
                                for m in range(len(toks)) if a <= tt[m] < b or (n == 3 and tt[m] >= b)]),
@@ -360,7 +385,7 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
 
     previo = None
     for f in (f for e in salida for f in e["focos"]):  # dibujo literal de lo que narra la frase de cada plano
-        f["motivo"] = previo = motivo_para(f["clave"], f.pop("_frase"), f.pop("_sugerido"), previo)
+        f["motivo"] = previo = motivo_para(f["clave"], f.pop("_frase"), f.pop("_sugerido"), previo, f.pop("_escena"))
     previa = None
     for f in (f for e in salida for f in e["focos"]):  # misma clave seguida: la cámara se mueve, el rótulo no se repite
         if norm(f["clave"]) == previa:
@@ -431,6 +456,10 @@ def _autotest():
     assert motivo_para("horror", "Vieron el horror sin objetar.") == "titular" and motivo_para("red", "red") == "red"
     assert motivo_para("reducir", "Quiso reducir costes.") == "titular"  # «red» solo como palabra exacta
     assert motivo_para("Armada", "Lo financió la Armada.") == "barco" and motivo_para("armas", "Compró armas.") == "espada"
+    # la escena humana que eligió Gemini por el sentido de la frase manda; "ninguna" o un nombre desconocido -> mapeador
+    assert motivo_para("1905", "En 1905 se abolieron los exámenes.", escena="Caminos") == "decision"
+    assert motivo_para("1905", "En 1905 se abolieron.", escena="ninguna") == "calendario" and motivo_para("x", "y", escena="robot") == "titular"
+    assert len(ESCENAS_HUMANAS) == 19 and all(d in FIGURAS for d, _ in ESCENAS_HUMANAS.values())
     assert motivo_para("oro", "El oro brilla.", sugerido="corona") == "moneda" and motivo_para("x", "nada", sugerido="ojo") == "ojo"
     assert motivo_para("guardias", "Los guardias en la celda.", previo="prision") == "prision"  # sin alternativa: se repite
     cortes = [e["ini"] + c["t"] for e in actos for c in e["cortes"]] + [dur]

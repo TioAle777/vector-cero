@@ -44,9 +44,9 @@ la frase: objeto, gesto, contraste, secuencia, lugar o dato específico. La figu
 - "clave": copia EXACTA de una palabra o cifra con peso de la narración; nada de adverbios ni palabras vacías.
 - "tipo_visual": elige el motivo que corresponda entre "habito", "tiempo", "decision", "dato", "identidad", "atencion",
   "estudio", "sistema" o "simbolo". No uses el mismo motivo en escenas consecutivas salvo que el relato lo requiera.
-- "motivo": el dibujo que ilustra LITERALMENTE el sustantivo de esa frase (presos o guardias -> "prision", dinero -> "dinero",
-  una ley -> "balanza", una caída -> "grafica_caida"); uno de: """ + ", ".join(sorted(motor.FIGURAS)) + """.
-  Un año -> "calendario", una cifra -> "cifra"; si ningún dibujo corresponde de verdad, "titular" (nunca uno que no venga a cuento).
+- "escena": la escena humana minimalista que mejor cuenta el SIGNIFICADO GLOBAL de esa frase (no una palabra suelta),
+  escrita EXACTAMENTE como uno de estos nombres: """ + "; ".join(f"{k} ({v[1]})" for k, v in motor.ESCENAS_HUMANAS.items()) + """.
+  Solo si ninguna de las 19 encaja de verdad, escribe "ninguna" (entonces se usa un icono de la palabra clave).
 - "plano": elige "general", "detalle", "cenital", "perfil" o "macro" y alterna escala y perspectiva.
 - "accion" es opcional y solo describe una acción visible del protagonista si aporta a esa frase.
 - "color": "amarillo", "verde", "rojo" o "azul" solo si el color refuerza el sentido de la frase.
@@ -73,7 +73,7 @@ METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-
 "miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
 "ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "motivo": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
+"visuales": [{{"clave": "", "escena": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
 # Cuerpo del encargo según el formato (se rellena antes de insertarlo en P_GUION).
 CUERPO = {"largo": """HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
@@ -261,7 +261,7 @@ def escribir_guion(inv, modo):
     n = CONFIG[modo]["palabras"][1]  # se pide el máximo: Gemini (sobre todo flash-lite) suele quedarse corto
     max_gancho = 10 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
-    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 10}
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 11}
     cacheado = cache_local.leer("guiones", cache_key)
     if cacheado:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")

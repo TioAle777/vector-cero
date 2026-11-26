@@ -45,7 +45,7 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
         self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 10", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertIn("guion_schema\": 11", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -235,6 +235,10 @@ class PipelineSafetyTests(unittest.TestCase):
         escenas = set(re.findall(r"^\s*(\w+)\(t,A\)\{", template.split("const ESCENAS={", 1)[1].split("\n};", 1)[0], re.M))
         dibujados |= escenas | {"cifra", "titular"}  # escenas oscuras, drawCifra y drawTitular (fallback de dibujarMotivo)
         self.assertGreaterEqual(len(escenas), 18)  # silla, puerta, caminos, carga, reloj, barco, balanza, multitud...
+        humanas = {d for d, _ in motor_cinematic.ESCENAS_HUMANAS.values()}
+        self.assertEqual(len(humanas), 19)
+        self.assertEqual(humanas - escenas, set())  # las 19 que elige Gemini son escenas humanas, no iconos
+        self.assertIn("MADERA='#B08256'", template)  # marrón legible sobre negro
         self.assertEqual(motor_cinematic.FIGURAS - dibujados, set())
         self.assertNotIn("text('CAMBIO'", template)  # sin gráficos con textos de relleno
 
