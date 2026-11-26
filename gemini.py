@@ -1,7 +1,9 @@
 """Cliente Gemini con reintentos acotados, circuito por modelo y estado local.
 
 El estado solo conserva códigos de error y ventanas de disponibilidad; nunca prompts,
-respuestas ni claves. Los respaldos siguen siendo exclusivamente los modelos configurados.
+respuestas ni claves. Si TODOS los modelos Gemini están saturados (429/5xx) y hay claves opcionales
+OPENROUTER_API_KEY o GROQ_API_KEY, se prueba un respaldo gratuito (modelos :free de OpenRouter y Groq);
+sin esas claves el comportamiento es exactamente el de siempre.
 """
 from __future__ import annotations
 
@@ -14,6 +16,8 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -45,6 +49,12 @@ ESTADO_PATH = RAIZ / "salida" / ".gemini_availability.json"
 # Tope de llamadas a generar() por video (crear_video pone llamadas = 0 al empezar); 0 = sin tope.
 TOPE = max(0, int(os.getenv("GEMINI_TOPE_VIDEO", "4")))
 llamadas = 0
+# Respaldo gratuito (API compatible con OpenAI, solo urllib): únicamente modelos sin coste.
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_MODELOS = ("nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-ultra-550b-a55b:free",
+                      "google/gemma-4-31b-it:free", "openrouter/free")
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODELO = "llama-3.3-70b-versatile"
 AVISO_API_KEY = """
 ========================================================================
 [ALESSANDRO] Falta configurar GEMINI_API_KEY en el archivo .env.
@@ -198,6 +208,35 @@ def _fuentes(resp):
     return [{"titulo": c.web.title, "url": c.web.uri} for c in (meta.grounding_chunks or []) if c.web] if meta else []
 
 
+def _respaldo_gratis(prompt, temperatura, origen):
+    """(texto, [], 'proveedor:modelo') del primer respaldo gratuito que responda; None si no hay claves o todos fallan."""
+    rutas = []
+    if os.getenv("OPENROUTER_API_KEY", "").strip():
+        rutas += [("openrouter", OPENROUTER_URL, os.environ["OPENROUTER_API_KEY"].strip(), m) for m in OPENROUTER_MODELOS]
+    if os.getenv("GROQ_API_KEY", "").strip():
+        rutas.append(("groq", GROQ_URL, os.environ["GROQ_API_KEY"].strip(), GROQ_MODELO))
+    for proveedor, url, clave, modelo in rutas:
+        cuerpo = json.dumps({"model": modelo, "temperature": temperatura,
+                             "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
+        peticion = urllib.request.Request(url, data=cuerpo, method="POST", headers={
+            "Authorization": f"Bearer {clave}", "Content-Type": "application/json",
+            "User-Agent": "python-client/1.0"})  # el UA por defecto de urllib lo bloquea Cloudflare (Groq)
+        try:
+            with urllib.request.urlopen(peticion, timeout=float(os.getenv("GEMINI_TIMEOUT_S", "90"))) as r:
+                texto = json.load(r)["choices"][0]["message"]["content"] or ""
+        except urllib.error.HTTPError as e:
+            print(f"  [{origen}][{proveedor}:{modelo}] HTTP {e.code}; pruebo el siguiente respaldo gratuito.", flush=True)
+            continue
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:  # red, timeout o JSON inesperado
+            print(f"  [{origen}][{proveedor}:{modelo}] {type(e).__name__}; pruebo el siguiente respaldo gratuito.", flush=True)
+            continue
+        texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.S).strip()  # modelos razonadores
+        if texto:
+            print(f"  [{origen}] Gemini saturado: responde el respaldo gratuito {proveedor}:{modelo}.", flush=True)
+            return texto, [], f"{proveedor}:{modelo}"
+    return None
+
+
 def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None, pausas=None):
     """Devuelve (texto, fuentes, modelo); los reintentos son acotados y observables."""
     global llamadas
@@ -218,6 +257,7 @@ def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None
     vivos = [m for m in candidatos if _disponible(m, buscar, ahora)]
     bloqueados = [m for m in candidatos if m not in vivos]
     ultimo = None
+    saturado = False  # algún modelo respondió 429/5xx en esta llamada
     reintentar_en = []
     for modelo in vivos:
         for intento in range(MAX_INTENTOS):
@@ -231,6 +271,7 @@ def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None
                 ultimo = e
                 codigo = _status(e)
                 if codigo in REINTENTABLES:
+                    saturado = True
                     pausa = _espera(e, intento, modelo, buscar)
                     reintentar_en.append(time.time() + pausa)
                     if intento + 1 < MAX_INTENTOS and pausa <= ESPERA_INLINE_MAX:
@@ -255,6 +296,12 @@ def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None
             except Exception as e:
                 # No ocultar errores de programación ni volver a gastar cuota en ellos.
                 raise
+    # Todos saturados (429/5xx ahora, o en circuito abierto por uno anterior): respaldo gratuito si hay claves.
+    # Sin búsqueda: los respaldos no tienen grounding de Google.
+    if not buscar and (saturado or not vivos):
+        respaldo = _respaldo_gratis(prompt, temperatura, origen)
+        if respaldo:
+            return respaldo
     for modelo in bloqueados:
         with _lock:
             record = _leer_estado()["modelos"].get(_clave(modelo, buscar), {})

@@ -36,6 +36,8 @@ jobs:
       GEMINI_MODELO_LITE: gemini-3.8-flash
       GEMINI_RESPALDO: gemini-3.7-flash,gemini-3.1-flash-lite
       GEMINI_TOPE_VIDEO: "4"  # llamadas a Gemini por video (investigación + guion + reajustes de duración)
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}  # opcional: respaldo gratuito si Gemini da 429/503
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: respaldo gratuito si Gemini da 429/503
       PYTHONIOENCODING: utf-8
       PYTHONUNBUFFERED: "1"
     steps:

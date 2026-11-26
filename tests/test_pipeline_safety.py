@@ -127,6 +127,38 @@ class PipelineSafetyTests(unittest.TestCase):
             self.assertEqual(result[2], "fallback")
             self.assertEqual(fake_models.generate_content.call_count, 2)
 
+    def _gemini_saturado(self, tmp):
+        fake = SimpleNamespace(generate_content=unittest.mock.Mock(side_effect=FakeAPIError(429, {"Retry-After": "120"})))
+        return (patch.object(gemini.errors, "APIError", FakeAPIError),
+                patch.object(gemini, "ESTADO_PATH", Path(tmp) / "state.json"),
+                patch.object(gemini, "_get_cliente", return_value=SimpleNamespace(models=fake)))
+
+    def test_saturated_gemini_falls_back_to_free_openrouter_then_groq(self):
+        import io
+        import urllib.error
+        ok = io.BytesIO(json.dumps({"choices": [{"message": {"content": "<think>x</think>{\"ok\": 1}"}}]}).encode())
+        busy = [urllib.error.HTTPError("u", 429, "busy", {}, None) for _ in gemini.OPENROUTER_MODELOS]
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, c = self._gemini_saturado(tmp)
+            with a, b, c, patch.dict("os.environ", {"OPENROUTER_API_KEY": "or-key", "GROQ_API_KEY": "gq-key"}), \
+                 patch.object(gemini.urllib.request, "urlopen", side_effect=[*busy, ok]) as urlopen:
+                text, sources, model = gemini.generar("prompt", modelos=["unico"], json_mode=True)
+        self.assertEqual((text, sources, model), ('{"ok": 1}', [], "groq:llama-3.3-70b-versatile"))
+        pedidos = [json.loads(call.args[0].data)["model"] for call in urlopen.call_args_list]
+        self.assertEqual(pedidos, [*gemini.OPENROUTER_MODELOS, "llama-3.3-70b-versatile"])
+        self.assertTrue(all(m.endswith(":free") or m == "openrouter/free" for m in gemini.OPENROUTER_MODELOS))
+        self.assertEqual(urlopen.call_args_list[0].args[0].full_url, gemini.OPENROUTER_URL)
+        self.assertEqual(urlopen.call_args_list[-1].args[0].get_header("Authorization"), "Bearer gq-key")
+
+    def test_saturated_gemini_without_free_keys_keeps_current_behaviour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, c = self._gemini_saturado(tmp)
+            with a, b, c, patch.dict("os.environ", {"OPENROUTER_API_KEY": "", "GROQ_API_KEY": ""}), \
+                 patch.object(gemini.urllib.request, "urlopen") as urlopen:
+                with self.assertRaises(gemini.SinCuota):
+                    gemini.generar("prompt", modelos=["unico"])
+        urlopen.assert_not_called()
+
     def test_long_videos_remain_on_sunday_bogota(self):
         bogota = ZoneInfo("America/Bogota")
         now = datetime(2026, 11, 25, 14, 0, tzinfo=bogota)
