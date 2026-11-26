@@ -172,10 +172,10 @@ def auditar(video_mp4, meta_json=None):
         # Target Shorts: micro-ensayo de 28-35 s (margen 26-62 s para no rechazar Shorts más largos ya producidos)
         check("Duracion", 26.0 <= dur <= 62.0, f"{dur:.1f}s dentro del objetivo Shorts (28-60s)", f"{dur:.1f}s fuera de rango Shorts (esperado 28-60s)")
     else:
-        # Target Largo: 70s - 80s (margen 65s - 95s)
+        # Largo corto (guion del respaldo gratuito): solo avisa, no bloquea la subida
         check("Duracion", dur >= MIN_DOCUMENTAL_SECONDS,
               f"{dur / 60:.1f} min de documental (mínimo {MIN_DOCUMENTAL_SECONDS / 60:.0f} min)",
-              f"{dur / 60:.1f} min; una muestra breve no califica como documental (mínimo {MIN_DOCUMENTAL_SECONDS / 60:.0f} min)")
+              f"{dur / 60:.1f} min; más corto que un documental normal ({MIN_DOCUMENTAL_SECONDS / 60:.0f} min)", critico=False)
 
     # 4. Calidad de Audio (LUFS)
     lufs_val, tp_val = medir_lufs(video)

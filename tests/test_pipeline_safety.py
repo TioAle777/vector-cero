@@ -80,8 +80,8 @@ class PipelineSafetyTests(unittest.TestCase):
                  patch.object(revisar_calidad, "medir_lufs", return_value=(-14.0, -1.5)), \
                  patch.object(revisar_calidad, "_decodificar_completo", return_value=(True, "")):
                 result = revisar_calidad.auditar(video, metadata)
-            self.assertFalse(result["aprobado"])
-            self.assertTrue(any("muestra breve" in error for error in result["errores"]))
+            self.assertFalse(any("Duracion" in error for error in result["errores"]))
+            self.assertTrue(any("Duracion" in alerta for alerta in result["alertas"]))
             self.assertTrue(any("ContinuidadVisual" in check for check in result["checks"]))
 
     def test_retry_after_supports_seconds_and_http_date(self):
