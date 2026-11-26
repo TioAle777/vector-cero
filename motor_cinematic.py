@@ -52,6 +52,58 @@ MICRO_MIN = 0.9                # ni menos de 0,9 s: un corte más corto se ve co
 CAMARAS = ("general", "observador", "detalle", "contrapicado")  # ángulos que alternan en cada corte (cinematic_editorial.html)
 SFX_VOLUMEN = 0.16             # efectos muy por debajo de la locución (-16 dB aprox.)
 
+# Dibujo de cada plano (ICONOS / FIGURAS_EXTRA en cinematic_editorial.html) -> raíces de los sustantivos que lo piden.
+# Raíces de 3 letras o menos solo cuentan como palabra exacta («red» no casa con «reducir»).
+MOTIVOS = {
+    "prision": "carcel prision celda reja rejas preso presos prisioner recluso guardia guardias penitenc mazmorra condena encarcel cautiv",
+    "cerebro": "cerebr mente mental neuron psicolog pensamient memori cognitiv conscien sesgo",
+    "reloj_arena": "arena paciencia esperar espera",
+    "reloj": "reloj hora horas minuto minutos segundo segundos tiempo plazo",
+    "moneda": "moneda monedas oro dolar dolares euro euros peso pesos precio precios",
+    "dinero": "dinero billete billetes riqueza rico ricos fortuna salario sueldo deuda deudas credito prestamo ahorro inversion capital pago",
+    "balanza": "ley leyes justicia juez jueces tribunal juicio derecho legal equilibr igualdad",
+    "ojo": "ojo ojos vigil observ mirada mirar espia camara camaras vista",
+    "cadena": "cadena cadenas control esclav obedien sumision someti atad tortur",
+    "corona": "corona rey reina reyes monarca imperio imperios emperador poder trono dinastia faraon autorid",
+    "escudo": "escudo seguridad defensa proteg segur",
+    "fabrica": "fabrica industri obrero obreros trabajador trabajadores produccion maquina",
+    "planeta": "planeta mundo mundial tierra global globo",
+    "mapa": "mapa pais paises territorio frontera fronteras region continente nacion naciones",
+    "cohete": "cohete espacio ciencia cientific experiment invento tecnolog luna",
+    "banco": "banco bancos bolsa mercado mercados financ economi comercio",
+    "rascacielos": "edificio edificios rascaciel ciudad ciudades torre corporacion empresa empresas",
+    "grafica_caida": "caida cayo cae caen cayer desplom quiebra crisis perdida perdidas colapso descens hundi",
+    "grafica_subida": "crecimiento crecio crece aumento aumentos subida subio auge exito record",
+    "megafono": "megafono propaganda discurso anuncio grito protesta mensaje",
+    "llave": "llave clave secreto solucion acceso",
+    "candado": "candado cerrado bloque prohib censura restric",
+    "espada": "guerra guerras batalla soldado soldados ejercito arma armas ataque violencia combate conquista",
+    "bandera": "bandera patria revolucion independencia partido",
+    "multitud": "personas gente sociedad pueblo multitud poblacion ciudadano ciudadanos estudiante estudiantes grupo voluntario voluntarios participante",
+    "fuego": "fuego incendi llama llamas quemar furia",
+    "rayo": "energia electric rayo descarga",
+    "bombilla": "idea ideas descubr creativ genio",
+    "engranaje": "mecanismo sistema sistemas engranaje proceso motor funciona",
+    "barco": "barco barcos buque buques navio flota armada naval mar oceano puerto canal esclusa esclusas",
+    "documento": "documento contrato tratado firma carta acuerdo informe",
+    "piramide": "piramide egipto jerarquia",
+    "columna": "roma romano romanos grecia griego antigu civilizacion templo senado",
+    "corazon": "corazon amor emocion emociones sentimiento felicidad",
+    "casa": "casa hogar familia vivienda",
+    "lapida": "muerte muerto muertos murio morir victima victimas tumba",
+    "tren": "tren trenes ferrocarril locomotora",
+    "gota": "agua lluvia rio sequia",
+    "habito": "habito habitos rutina costumbre",
+    "linea_tiempo": "historia historico cronolog evolucion etapa",
+    "decision": "decision elegir eleccion dilema opcion",
+    "telefono": "telefono movil pantalla notificacion",
+    "libro": "libro libros leer lectura estudio aprender escuela universidad",
+    "red": "red internet conexion conectad algoritmo",
+    "espejo": "identidad espejo personalidad",
+}
+FIGURAS = set(MOTIVOS) | {"calendario", "cifra", "titular"}  # calendario: años · cifra: contador · titular: tipografía
+_RAICES = [(m, r) for m, raices in MOTIVOS.items() for r in raices.split()]
+
 TIPOS_VISUALES = ("habito", "tiempo", "decision", "dato", "identidad", "atencion", "estudio", "sistema", "simbolo")
 PLANOS = ("general", "detalle", "cenital", "perfil", "macro")
 ALTERNATIVAS_VISUALES = {
@@ -136,6 +188,43 @@ def tipo_visual(clave, indice=0, sugerido=None):
     if re.search(r"\d", str(clave)):
         return "dato"
     return TIPOS_VISUALES[indice % len(TIPOS_VISUALES)]
+
+
+def motivos_de(texto):
+    """Dibujos que piden los sustantivos del texto, en el orden en que aparecen."""
+    out = []
+    for w in str(texto).split():
+        n = norm(w)
+        hits = [(len(r), m) for m, r in _RAICES if n == r or (len(r) > 3 and n.startswith(r))]
+        m = max(hits)[1] if hits else None  # la raíz más larga: «armada» es barco, no «arma»
+        if m and m not in out:
+            out.append(m)
+    return out
+
+
+def motivo_para(clave, frase, sugerido=None, previo=None):
+    """El dibujo literal del plano: sustantivo de la clave > cifra/año de la clave > el que eligió Gemini > sustantivo
+    de la frase > tipografía de la propia palabra. Nunca un gráfico genérico de relleno."""
+    cand = motivos_de(clave)
+    if cand:
+        return cand[0]  # el sustantivo de la propia clave manda, aunque repita dibujo
+    if re.search(r"\d", str(clave)):
+        graf = [m for m in motivos_de(frase) if m.startswith("grafica")]
+        cand = graf or (["calendario"] if re.search(r"\b1\d{3}\b|\b20\d{2}\b", str(clave)) else ["cifra"])
+    cand += [sugerido] if sugerido in FIGURAS else []
+    cand += motivos_de(frase) or ["titular"]
+    cand = list(dict.fromkeys(cand))
+    return next((m for m in cand if m != previo), cand[0])  # el mismo dibujo dos planos seguidos solo si no hay otro
+
+
+def _frase_de(toks, k):
+    """La frase (de punto a punto) que contiene el token k."""
+    a, b = k, k
+    while a > 0 and not re.search(r"[.!?]$", toks[a - 1]):
+        a -= 1
+    while b < len(toks) - 1 and not re.search(r"[.!?]$", toks[b]):
+        b += 1
+    return " ".join(toks[a:b + 1])
 
 
 def _frases(ws):
@@ -227,7 +316,8 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
                        "color": v.get("color") if v.get("color") in ("amarillo", "verde", "rojo", "azul") else "amarillo",
                        "tipo_visual": tipo_visual(v.get("clave") or _limpia(toks[k]), len(salida) + i,
                                                    v.get("tipo_visual")),
-                       "plano": v.get("plano") if v.get("plano") in PLANOS else PLANOS[(len(salida) + i) % len(PLANOS)]}
+                       "plano": v.get("plano") if v.get("plano") in PLANOS else PLANOS[(len(salida) + i) % len(PLANOS)],
+                       "_frase": _frase_de(toks, k), "_sugerido": v.get("motivo")}
                       for i, (c, k, v) in enumerate(dentro)],
             "frases": _frases([(toks[m], tt[m] - a, m in claves or bool(re.search(r"\d", toks[m])))
                                for m in range(len(toks)) if a <= tt[m] < b or (n == 3 and tt[m] >= b)]),
@@ -259,6 +349,9 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
         escena["escenario"] = elegido if texto_acto.strip() else escenario
         previo_escenario = escena["escenario"]
 
+    previo = None
+    for f in (f for e in salida for f in e["focos"]):  # dibujo literal de lo que narra la frase de cada plano
+        f["motivo"] = previo = motivo_para(f["clave"], f.pop("_frase"), f.pop("_sugerido"), previo)
     previa = None
     for f in (f for e in salida for f in e["focos"]):  # misma clave seguida: la cámara se mueve, el rótulo no se repite
         if norm(f["clave"]) == previa:
@@ -320,6 +413,17 @@ def _autotest():
     assert (f0["clave"], f0["accion"]) == ("canal", "senalar") and all(f["accion"] in ACCIONES + [""] for e in actos for f in e["focos"])
     assert escenario_para("xx", "El túnel de San Gotardo atraviesa la montaña") == "tunel" and escenario_para("puerto", "") == "puerto"
     assert _frases([("Hola", 0, False), ("mundo", .1, False), ("feliz.", .2, False), ("Sí", .3, False)])[0]["palabras"][-1]["w"] == "Sí"
+    motivos = {f["clave"]: f["motivo"] for e in actos for f in e["focos"]}
+    assert all(m in FIGURAS for m in motivos.values()) and (motivos["canal"], motivos["agua"], motivos["sequía"]) == ("barco", "gota", "gota"), motivos
+    assert motivo_para("1914", "El canal abrió en 1914.") == "calendario" and motivo_para("26", "Sube 26 metros.") == "cifra"
+    assert motivo_para("guardias", "Los guardias vigilaban la celda.") == "prision"
+    assert motivo_para("sádicas", "Un tercio de los guardias mostró tendencias sádicas.") == "prision"  # sustantivo de la frase
+    assert motivo_para("caída", "La caída de la bolsa.") == "grafica_caida" and motivo_para("40 %", "Las ventas cayeron un 40 %.") == "grafica_caida"
+    assert motivo_para("horror", "Vieron el horror sin objetar.") == "titular" and motivo_para("red", "red") == "red"
+    assert motivo_para("reducir", "Quiso reducir costes.") == "titular"  # «red» solo como palabra exacta
+    assert motivo_para("Armada", "Lo financió la Armada.") == "barco" and motivo_para("armas", "Compró armas.") == "espada"
+    assert motivo_para("oro", "El oro brilla.", sugerido="corona") == "moneda" and motivo_para("x", "nada", sugerido="ojo") == "ojo"
+    assert motivo_para("guardias", "Los guardias en la celda.", previo="prision") == "prision"  # sin alternativa: se repite
     cortes = [e["ini"] + c["t"] for e in actos for c in e["cortes"]] + [dur]
     assert all(MICRO_MIN - 1e-6 <= b - a <= MICRO_MAX + 1e-6 for a, b in zip(cortes, cortes[1:])), cortes  # planos de 0,9-2,2 s
     corto = micro_planos([{"acto": 3, "dur": 5.0, "focos": [{"t": 0.0, "clave": "a"}, {"t": 0.37, "clave": "b"}, {"t": 4.6, "clave": "c"}]}])

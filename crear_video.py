@@ -45,6 +45,9 @@ la frase: objeto, gesto, contraste, secuencia, lugar o dato específico. La figu
 - "clave": copia EXACTA de una palabra o cifra con peso de la narración; nada de adverbios ni palabras vacías.
 - "tipo_visual": elige el motivo que corresponda entre "habito", "tiempo", "decision", "dato", "identidad", "atencion",
   "estudio", "sistema" o "simbolo". No uses el mismo motivo en escenas consecutivas salvo que el relato lo requiera.
+- "motivo": el dibujo que ilustra LITERALMENTE el sustantivo de esa frase (presos o guardias -> "prision", dinero -> "dinero",
+  una ley -> "balanza", una caída -> "grafica_caida"); uno de: """ + ", ".join(sorted(motor.FIGURAS)) + """.
+  Un año -> "calendario", una cifra -> "cifra"; si ningún dibujo corresponde de verdad, "titular" (nunca uno que no venga a cuento).
 - "plano": elige "general", "detalle", "cenital", "perfil" o "macro" y alterna escala y perspectiva.
 - "accion" es opcional y solo describe una acción visible del protagonista si aporta a esa frase.
 - "color": "amarillo", "verde", "rojo" o "azul" solo si el color refuerza el sentido de la frase.
@@ -104,7 +107,7 @@ METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-
 "miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
 "ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
+"visuales": [{{"clave": "", "motivo": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
 # Única reescritura que queda en Gemini: reajustar la duración mientras quede presupuesto (gemini.TOPE).
 P_REAJUSTAR = """Reajusta esta narración de ALESSANDRO a unas {n} palabras (ahora tiene {actual}) sin perder calidad narrativa.
@@ -230,7 +233,7 @@ def escribir_guion(inv, modo):
     n = CONFIG[modo]["palabras"][1]  # se pide el máximo: Gemini (sobre todo flash-lite) suele quedarse corto
     max_gancho = 9 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
-    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 5}
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 6}
     cacheado = cache_local.leer("guiones", cache_key)
     if cacheado:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")

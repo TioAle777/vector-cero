@@ -45,7 +45,7 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
         self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 5", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertIn("guion_schema\": 6", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -225,6 +225,17 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_editorial_template_has_dedicated_thumbnail_renderer(self):
         template = motor_cinematic.PLANTILLA.read_text(encoding="utf-8")
         self.assertIn("window.miniatura=miniatura", template)
+
+    def test_every_motif_the_mapper_or_gemini_can_pick_is_drawn_by_the_template(self):
+        import re
+        template = motor_cinematic.PLANTILLA.read_text(encoding="utf-8")
+        iconos = template.split("const ICONOS={", 1)[1].split("};", 1)[0]
+        dibujados = set(re.findall(r"^\s*(\w+):\[\[", iconos, re.M))
+        dibujados |= set(re.findall(r"(\w+):draw\w+", template.split("const EXTRA={", 1)[1].split("};", 1)[0]))
+        dibujados |= {"cifra", "titular"}  # drawCifra y drawTitular (fallback de dibujarMotivo)
+        self.assertGreaterEqual(len(dibujados - {"cifra", "titular"}), 24)
+        self.assertEqual(motor_cinematic.FIGURAS - dibujados, set())
+        self.assertNotIn("text('CAMBIO'", template)  # sin gráficos con textos de relleno
 
     def test_autopilot_targets_short_daily_and_long_sunday(self):
         bogota = ZoneInfo("America/Bogota")

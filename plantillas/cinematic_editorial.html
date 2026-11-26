@@ -60,12 +60,81 @@ function drawTimeline(t,key){const y=H*.62,x0=W*.14,x1=W*.86;line(x0,y,x1,y,PAL.
   card(W*.2,H*.31,W*.6,H*.17,PAL.white,-.035);fitText(key||'EL TIEMPO DEJA HUELLA',W*.5,H*.395,W*.54,Math.min(W,H)*.055,PAL.ink,900)}
 function drawChoice(t,key){X.save();X.strokeStyle=PAL.ink;X.lineWidth=Math.max(7,Math.min(W,H)*.012);X.lineCap='round';if(!VERT){const y=H*.59,xa=W*.22,xb=W*.78,xc=W*.5,ya=y-H*.09,yb=y+H*.09;X.beginPath();X.moveTo(xa,ya);X.bezierCurveTo(W*.32,ya,W*.38,yb,xc,yb);X.moveTo(xc,yb);X.bezierCurveTo(W*.62,yb,W*.68,ya,xb,ya);X.stroke();circle(xa,ya,Math.min(W,H)*.075,PAL.coral,PAL.ink,4);circle(xb,ya,Math.min(W,H)*.075,PAL.blue,PAL.ink,4);circle(xc,yb,Math.min(W,H)*.058,PAL.gold,PAL.ink,4);text('A',xa,ya,Math.min(W,H)*.045,PAL.white,900);text('B',xb,ya,Math.min(W,H)*.045,PAL.white,900);pill('REACCIÓN',xa,y+H*.08,PAL.coral);pill('ELECCIÓN',xb,y+H*.08,PAL.blue);pill(key||'EL PUNTO DE GIRO',xc,y+H*.25)}else{const y=H*.57;X.beginPath();X.moveTo(W*.5,y);X.bezierCurveTo(W*.46,y-H*.09,W*.28,y-H*.12,W*.18,y-H*.27);X.moveTo(W*.5,y);X.bezierCurveTo(W*.55,y+H*.08,W*.71,y+H*.18,W*.82,y+H*.20);X.stroke();circle(W*.5,y,Math.min(W,H)*.06,PAL.gold,PAL.ink,4);circle(W*.18,y-H*.27,Math.min(W,H)*.09,PAL.coral,PAL.ink,4);circle(W*.82,y+H*.20,Math.min(W,H)*.09,PAL.blue,PAL.ink,4);text('A',W*.18,y-H*.27,Math.min(W,H)*.055,PAL.white,900);text('B',W*.82,y+H*.20,Math.min(W,H)*.055,PAL.white,900);pill('REACCIÓN',W*.18,y-H*.12,PAL.coral);pill('ELECCIÓN',W*.82,y+H*.32,PAL.blue);pill(key||'EL PUNTO DE GIRO',W*.5,y+Math.min(W,H)*.12)}X.restore()}
 function drawBars(t,key){const base=H*.77,left=W*.2,span=W*.6,n=5;line(left,base,left+span,base,PAL.ink,3);for(let i=0;i<n;i++){const x=left+i*span/n+span/n*.16,w=span/n*.56,h=H*(.15+.08*((i*7+hash(key))%5)/4)*(0.82+.18*Math.sin(t*1.6+i));rect(x,base-h,w,h,8,[PAL.blue,PAL.coral,PAL.gold,PAL.mint,PAL.lav][i],false);circle(x+w/2,base-h,Math.min(W,H)*.012,PAL.white,PAL.ink,2)}
-  text('CAMBIO',W*.5,H*.28,Math.min(W,H)*.065,PAL.ink,900);fitText(key||'UNA VARIABLE A LA VEZ',W*.5,H*.38,W*.72,Math.min(W,H)*.038,PAL.muted,700)}
+  if(key)fitText(key,W*.5,H*.3,W*.72,Math.min(W,H)*.06,PAL.ink,900)}
 function drawMirror(t,key){const x=W*.5,y=H*.57,w=W*.28,h=H*.42;X.save();X.shadowColor='rgba(24,35,38,.24)';X.shadowBlur=Math.min(W,H)*.04;X.fillStyle=PAL.blue;X.beginPath();X.roundRect(x-w/2,y-h/2,w,h,w*.45);X.fill();X.shadowBlur=0;X.fillStyle='rgba(255,253,247,.82)';X.beginPath();X.roundRect(x-w*.39,y-h*.42,w*.78,h*.84,w*.4);X.fill();drawFigure(x,y+h*.08,Math.min(W,H)/1050,PAL.coral);pill(key||'IDENTIDAD',x,y+h*.56);X.restore()}
 function drawPhone(t,key){const x=W*.5,y=H*.59,w=W*.28,h=H*.48;rect(x-w/2,y-h/2,w,h,Math.min(W,H)*.04,PAL.ink);rect(x-w*.43,y-h*.41,w*.86,h*.78,Math.min(W,H)*.025,PAL.paper,false);circle(x,y+h*.43,Math.min(W,H)*.012,PAL.white);for(let i=0;i<3;i++){const yy=y-h*.25+i*h*.16;rect(x-w*.34,yy,w*.68,h*.105,Math.min(W,H)*.02,[PAL.coral,PAL.blue,PAL.gold][i],false);circle(x-w*.25,yy+h*.052,Math.min(W,H)*.018,PAL.white);line(x-w*.18,yy+h*.035,x+w*.23,yy+h*.035,PAL.white,3);line(x-w*.18,yy+h*.07,x+w*.15,yy+h*.07,'rgba(255,255,255,.64)',2)}pill(key||'ATENCIÓN',x,y+h*.58)}
 function drawBook(t,key){const x=W*.5,y=H*.62,w=W*.49,h=H*.32;X.save();X.translate(x,y);X.rotate(-.035*Math.sin(t));card(-w*.53,-h*.5,w*.52,h,PAL.blue,-.035);card(w*.01,-h*.5,w*.52,h,PAL.white,.025);line(0,-h*.48,0,h*.48,PAL.ink,3);for(let p=0;p<2;p++)for(let i=0;i<4;i++){const xx=(p?1:-1)*w*.25,yy=-h*.28+i*h*.12;line(xx-w*.15,yy,xx+w*.15,yy,'rgba(24,35,38,.26)',3)}text('IDEA',-w*.3,h*.19,Math.min(W,H)*.027,PAL.coral,900);pill(key||'APRENDER',0,h*.71);X.restore()}
 function drawNetwork(t,key){const r=rng(hash(key)),pts=[];for(let i=0;i<9;i++)pts.push([W*(.22+r()*.56),H*(.38+r()*.38)]);X.save();X.lineWidth=Math.max(2,W*.003);for(let i=0;i<pts.length;i++){for(let j=i+1;j<pts.length;j++)if(((i*7+j*3+hash(key))%4)===0)line(pts[i][0],pts[i][1],pts[j][0],pts[j][1],'rgba(24,35,38,.25)',X.lineWidth)}pts.forEach((p,i)=>circle(p[0],p[1],Math.min(W,H)*(.022+(i===Math.floor((t*1.7)%9)? .013:0)),[PAL.coral,PAL.blue,PAL.gold,PAL.mint][i%4],PAL.ink,2));pill(key||'SISTEMA',W*.5,H*.29);X.restore()}
 function drawSymbol(t,key,variant){const x=W*.5,y=H*.6,r=Math.min(W,H)*(.19+.012*Math.sin(t*1.3));const c=[PAL.coral,PAL.blue,PAL.gold,PAL.mint][variant%4];X.save();X.translate(x,y);X.rotate(.08*Math.sin(t*.6));rect(-r,-r,r*2,r*2,r*.16,c);circle(0,0,r*.56,PAL.paper,PAL.ink,Math.max(3,W*.004));text((key||'A').slice(0,12).toUpperCase(),0,0,Math.min(W,H)*.055,PAL.ink,900);for(let i=0;i<4;i++){const a=i*Math.PI/2+t*.09;line(Math.cos(a)*r*.7,Math.sin(a)*r*.7,Math.cos(a)*r*1.24,Math.sin(a)*r*1.24,PAL.ink,Math.max(3,W*.005))}X.restore()}
+// ---------- biblioteca de dibujos temáticos: trazados SVG (caja 100x100) para Path2D. [modo, d, color, ...]
+// modo s = trazo (se dibuja progresivamente), f = relleno, fs = relleno + contorno tinta, t = texto ('@' = año/clave del plano)
+// color: clave de PAL o 'a' = color de acento del plano. motor_cinematic.MOTIVOS elige el dibujo por los sustantivos de la frase.
+function engranaje(){let d='';for(let i=0;i<24;i++){const a0=i*Math.PI/12,a1=(i+1)*Math.PI/12,r=i%2?30:40;d+=(i?'L':'M')+(50+r*Math.cos(a0)).toFixed(1)+' '+(50+r*Math.sin(a0)).toFixed(1)+'L'+(50+r*Math.cos(a1)).toFixed(1)+' '+(50+r*Math.sin(a1)).toFixed(1)}return d+'Z'}
+const ICONOS={
+  prision:[['f','M16 12h68v76H16z','paper'],['s','M16 12h68v76H16z'],['s','M30 12v76M44 12v76M58 12v76M72 12v76'],['s','M16 40h68']],
+  cerebro:[['fs','M50 20C36 10 18 20 20 36C10 44 12 62 24 66C26 80 42 86 50 76C58 86 74 80 76 66C88 62 90 44 80 36C82 20 64 10 50 20Z','lav'],['s','M50 20V76'],['s','M30 34c8 0 10 8 4 12M70 34c-8 0-10 8-4 12M28 58c8-4 12 0 12 8M72 58c-8-4-12 0-12 8']],
+  reloj_arena:[['s','M28 10h44M28 90h44'],['s','M32 10C32 32 46 40 46 50C46 60 32 68 32 90M68 10C68 32 54 40 54 50C54 60 68 68 68 90'],['f','M38 26h24L50 42Z','gold'],['s','M50 44v24','gold'],['f','M36 88c4-12 24-12 28 0Z','gold']],
+  reloj:[['fs','M50 12a38 38 0 1 0 .01 0Z','white'],['s','M50 50V26M50 50l18 10'],['s','M50 16v6M50 78v6M16 50h6M78 50h6']],
+  moneda:[['fs','M50 12a38 38 0 1 0 .01 0Z','gold'],['s','M50 22a28 28 0 1 0 .01 0Z'],['t','$','ink',50,52,40]],
+  dinero:[['fs','M8 34h70v40H8z','mint'],['fs','M18 24h70v40H18z','mint'],['s','M26 32h54v24H26z','white'],['fs','M53 34a10 10 0 1 0 .01 0Z','white']],
+  balanza:[['s','M50 14v70M32 86h36M18 26h64'],['s','M18 26L8 52M18 26l10 26M82 26L72 52M82 26l10 26'],['f','M6 52h24a12 10 0 0 1-24 0Z','gold'],['f','M70 52h24a12 10 0 0 1-24 0Z','gold'],['fs','M50 6a5 5 0 1 0 .01 0Z','gold']],
+  ojo:[['fs','M6 50C24 22 76 22 94 50C76 78 24 78 6 50Z','white'],['fs','M50 34a16 16 0 1 0 .01 0Z','a'],['f','M50 43a7 7 0 1 0 .01 0Z','ink'],['f','M56 40a3 3 0 1 0 .01 0Z','white']],
+  cadena:[['s','M10 42h20a8 8 0 0 1 0 16H10a8 8 0 0 1 0-16Z'],['s','M36 46h28a4 4 0 0 1 0 8H36a4 4 0 0 1 0-8Z'],['s','M70 42h20a8 8 0 0 1 0 16H70a8 8 0 0 1 0-16Z']],
+  corona:[['fs','M14 74L18 30L34 50L50 20L66 50L82 30L86 74Z','gold'],['fs','M14 74h72v10H14z','gold'],['f','M50 12a5 5 0 1 0 .01 0Z','coral'],['f','M18 22a4 4 0 1 0 .01 0ZM82 22a4 4 0 1 0 .01 0Z','coral']],
+  escudo:[['fs','M50 8L84 20V46C84 70 68 84 50 92C32 84 16 70 16 46V20Z','blue'],['s','M33 50l12 12 22-24','white']],
+  fabrica:[['fs','M8 88V52l20-12v12l20-12v12l20-12V88Z','lav'],['fs','M72 88V22h12v66Z','coral'],['f','M78 6a6 6 0 1 0 .01 0ZM88 0a5 5 0 1 0 .01 0Z','muted'],['f','M16 64h8v8h-8zM36 64h8v8h-8zM56 64h8v8h-8z','white']],
+  planeta:[['fs','M50 12a38 38 0 1 0 .01 0Z','blue'],['f','M30 30c8-4 14 2 10 10s-14 4-10-10ZM58 56c10-2 16 6 8 12s-14-2-8-12Z','mint'],['s','M50 12c-18 18-18 58 0 76M50 12c18 18 18 58 0 76M12 50h76M17 32h66M17 68h66','white']],
+  mapa:[['fs','M10 24l26-10 28 10 26-10v62l-26 10-28-10-26 10Z','paper'],['s','M36 14v62M64 24v62'],['fs','M56 34c0-8 12-8 12 0 0 6-6 12-6 12s-6-6-6-12Z','coral']],
+  cohete:[['fs','M50 6C64 18 70 38 66 64H34C30 38 36 18 50 6Z','white'],['fs','M50 26a8 8 0 1 0 .01 0Z','blue'],['fs','M34 46L18 70l16-2ZM66 46l16 24-16-2Z','coral'],['f','M40 66l10 26 10-26Z','gold']],
+  banco:[['fs','M8 36L50 12l42 24Z','gold'],['s','M20 42v36M36 42v36M50 42v36M64 42v36M80 42v36'],['fs','M8 80h84v10H8z','ink']],
+  rascacielos:[['fs','M14 92V34h24v58Z','blue'],['fs','M40 92V10h26v82Z','lav'],['fs','M68 92V44h20v48Z','mint'],['f','M46 20h4v6h-4zM56 20h4v6h-4zM46 34h4v6h-4zM56 34h4v6h-4zM46 48h4v6h-4zM56 48h4v6h-4zM20 44h4v6h-4zM28 44h4v6h-4z','white']],
+  grafica_caida:[['s','M10 10v80h82'],['s','M16 24l18 12 14-6 16 24 22 22','coral'],['f','M92 82l-13-1 8-10Z','coral']],
+  grafica_subida:[['s','M10 10v80h82'],['s','M16 78l18-14 14 6 16-24 22-24','mint'],['f','M92 18l-13 1 8 10Z','mint']],
+  megafono:[['fs','M12 40h16l40-22v64L28 60H12Z','coral'],['fs','M28 60l6 24h10l-4-24Z','ink'],['s','M76 36c6 6 6 22 0 28M84 28c10 10 10 34 0 44']],
+  llave:[['fs','M30 30a20 20 0 1 0 .01 0Z','gold'],['fs','M30 42a8 8 0 1 0 .01 0Z','paper'],['fs','M48 46h44v8H48zM76 54h6v12h-6zM86 54h6v8h-6z','gold']],
+  candado:[['s','M34 46V32a16 16 0 0 1 32 0v14'],['fs','M22 46h56v42H22z','gold'],['f','M50 56a6 6 0 1 0 .01 0ZM47 66h6v12h-6z','ink']],
+  espada:[['fs','M50 6l7 12v54H43V18Z','white'],['fs','M28 72h44v7H28z','ink'],['fs','M46 79h8v13h-8z','coral']],
+  bandera:[['s','M22 8v86'],['fs','M24 12h56l-12 16 12 16H24Z','a']],
+  multitud:[['fs','M30 30a10 10 0 1 0 .01 0Z','coral'],['fs','M14 76c0-18 32-18 32 0Z','coral'],['fs','M70 30a10 10 0 1 0 .01 0Z','blue'],['fs','M54 76c0-18 32-18 32 0Z','blue'],['fs','M50 22a12 12 0 1 0 .01 0Z','gold'],['fs','M30 86c0-24 40-24 40 0Z','gold']],
+  fuego:[['fs','M50 6C60 26 78 36 76 60a26 26 0 0 1-52 0c0-14 10-20 12-32 6 8 6 14 12 16C52 34 44 20 50 6Z','coral'],['f','M50 46c6 10 14 14 12 26a12 12 0 0 1-24 0c0-8 8-12 12-26Z','gold']],
+  rayo:[['fs','M58 4L20 54h24L36 96l44-56H56Z','gold']],
+  bombilla:[['fs','M50 8a28 28 0 0 0-16 51c4 4 6 9 6 15h20c0-6 2-11 6-15A28 28 0 0 0 50 8Z','gold'],['s','M40 82h20M42 90h16'],['s','M40 58c3-7 6 7 10 0s7 7 10 0','white']],
+  engranaje:[['fs',engranaje(),'muted'],['fs','M50 38a12 12 0 1 0 .01 0Z','paper']],
+  calendario:[['fs','M12 20h76v70H12z','white'],['fs','M12 20h76v18H12z','coral'],['s','M30 12v16M70 12v16'],['t','@','ink',50,64,26]],
+  barco:[['fs','M8 62h84L78 84H22Z','ink'],['s','M50 10v52'],['fs','M52 14l28 42H52Z','white'],['fs','M48 20L26 56h22Z','paper'],['s','M4 92c8-6 16-6 24 0s16 6 24 0 16-6 24 0 16 6 20 0','blue']],
+  documento:[['fs','M22 8h40l16 16v68H22Z','white'],['s','M62 8v16h16'],['s','M32 40h36M32 52h36M32 64h24'],['s','M34 80c6-8 10 4 16-4s8 4 14 0','blue']],
+  piramide:[['fs','M50 12L92 86H8Z','gold'],['s','M50 12L58 86M29 50h42M18 68h64']],
+  columna:[['fs','M22 14h56v10H22z','paper'],['fs','M28 24h44v60H28z','paper'],['s','M38 28v52M50 28v52M62 28v52'],['fs','M18 84h64v8H18z','paper']],
+  corazon:[['fs','M50 86C20 64 8 46 14 30c6-16 28-18 36-2 8-16 30-14 36 2 6 16-6 34-36 56Z','coral']],
+  casa:[['fs','M14 48L50 16l36 32Z','coral'],['fs','M22 46h56v42H22z','paper'],['fs','M42 62h16v26H42z','blue']],
+  lapida:[['fs','M26 92V40a24 24 0 0 1 48 0v52Z','paper'],['s','M50 40v28M40 50h20'],['s','M14 92h72']],
+  tren:[['fs','M18 20h56a10 10 0 0 1 10 10v40H18Z','coral'],['fs','M26 30h18v14H26zM50 30h18v14H50z','white'],['fs','M30 78a7 7 0 1 0 .01 0ZM62 78a7 7 0 1 0 .01 0Z','ink'],['s','M8 92h84']],
+  gota:[['fs','M50 8C62 30 78 46 78 62a28 28 0 0 1-56 0c0-16 16-32 28-54Z','blue'],['s','M38 64c0 8 6 14 12 14','white']],
+};
+const P2={},path2d=d=>P2[d]||(P2[d]=new Path2D(d));
+const ACENTO={amarillo:PAL.gold,verde:PAL.mint,rojo:PAL.coral,azul:PAL.blue};
+function placa(cx,cy,r){X.save();X.shadowColor='rgba(24,35,38,.22)';X.shadowBlur=r*.18;X.shadowOffsetY=r*.06;circle(cx,cy,r,'rgba(255,253,247,.94)');X.restore()}
+function drawIcon(nombre,t,key,f){const m=Math.min(W,H),S=m*(VERT?.5:.42)/100,cx=W*.5,cy=H*(VERT?.53:.52),p=clamp(t/.7),acc=ACENTO[f.color]||PAL.coral;
+  const anyo=(String(key).match(/\d{3,4}/)||[''])[0];placa(cx,cy,62*S);
+  X.save();X.translate(cx,cy+Math.sin(t*1.6)*m*.006);X.rotate(nombre==='engranaje'?t*.7:.03*Math.sin(t*.9));X.scale(S,S);X.translate(-50,-50);X.lineJoin='round';X.lineCap='round';
+  for(const[modo,d,col,...xs]of ICONOS[nombre]){const c=col==='a'?acc:(PAL[col]||PAL.ink);
+    if(modo==='t'){X.save();X.globalAlpha*=clamp(p*2-.6);text(d==='@'?(anyo||key):d,xs[0],xs[1],xs[2],c,900);X.restore();continue}
+    const P=path2d(d);
+    if(modo!=='s'){X.save();X.globalAlpha*=clamp(p*2.2-.6);X.fillStyle=c;X.fill(P);X.restore()}
+    if(modo!=='f'){X.save();X.strokeStyle=modo==='fs'?PAL.ink:c;X.lineWidth=4.5;X.setLineDash([420,420]);X.lineDashOffset=420*(1-p);X.stroke(P);X.restore()}}  // se dibuja el trazo
+  X.restore();if(key&&nombre!=='calendario')pill(key.toUpperCase().slice(0,24),cx,cy+62*S+m*.07,PAL.ink)}
+function drawCifra(t,key,f){  // contador que sube hasta la cifra narrada (formato es-ES) + unidad
+  const m=Math.min(W,H),mt=String(key).match(/\d[\d.,]*/),txt=mt?mt[0]:'',num=parseFloat(txt.replace(/\./g,'').replace(',','.'))||0,dec=(txt.split(',')[1]||'').length;
+  const v=num*ease(clamp(t/.8)),s=v.toLocaleString('es-ES',{minimumFractionDigits:dec,maximumFractionDigits:dec}),unidad=String(key).replace(txt,'').trim().toUpperCase();
+  placa(W*.5,H*.52,m*.3);for(let i=0;i<12;i++){const a=i*Math.PI/6+t*.2,r0=m*.33,r1=m*(.37+.03*Math.sin(t*4+i));line(W*.5+Math.cos(a)*r0,H*.52+Math.sin(a)*r0,W*.5+Math.cos(a)*r1,H*.52+Math.sin(a)*r1,ACENTO[f.color]||PAL.gold,Math.max(4,m*.008))}
+  fitText(s,W*.5,H*.5,m*.5,m*.16,PAL.ink,950);if(unidad)fitText(unidad,W*.5,H*.5+m*.13,m*.5,m*.05,PAL.coral,900)}
+function drawTitular(t,key,f){  // sin dibujo literal posible: la propia palabra en tipografía cinética, nunca un gráfico de relleno
+  const m=Math.min(W,H),k=String(key||'').toUpperCase();if(!k)return;const p=ease(clamp(t/.45));
+  X.save();X.translate(W*.5,H*.52);X.rotate(-.04);X.scale(.7+.3*p,.7+.3*p);X.globalAlpha=p;fitText(k,0,0,W*.8,m*.16,PAL.ink,950);
+  X.fillStyle=ACENTO[f.color]||PAL.gold;X.fillRect(-W*.3,m*.1,W*.6*ease(clamp((t-.2)/.5)),m*.025);X.restore()}
+const EXTRA={habito:drawHabit,linea_tiempo:drawTimeline,decision:drawChoice,telefono:drawPhone,libro:drawBook,red:drawNetwork,espejo:drawMirror};
+function dibujarMotivo(nombre,t,key,f,variant){if(ICONOS[nombre])drawIcon(nombre,t,key,f);else if(nombre==='cifra')drawCifra(t,key,f);
+  else if(EXTRA[nombre])EXTRA[nombre](t,key,variant);else drawTitular(t,key,f)}
 function drawMotif(kind,t,key,variant){switch(kind){case'habito':drawHabit(t,key);break;case'tiempo':drawTimeline(t,key);break;case'decision':drawChoice(t,key);break;case'dato':drawBars(t,key);break;case'identidad':drawMirror(t,key);break;case'atencion':drawPhone(t,key);break;case'estudio':drawBook(t,key);break;case'sistema':drawNetwork(t,key);break;default:drawSymbol(t,key,variant)}}
 function setSubtitle(t,dark){let i=-1;for(let n=0;n<(E.frases||[]).length;n++){if(E.frases[n].t<=t)i=n;else break}if(i!==lastCue){lastCue=i;const f=E.frases[i];if(f){SUB.innerHTML=f.palabras.map((p,n)=>`<span class="word${p.k?' key':''}" data-t="${p.t}">${String(p.w).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`).join('');SUB.style.fontSize=(VERT?W*.062:W*.037)+'px'}else SUB.innerHTML=''}if(i>=0){for(const s of SUB.querySelectorAll('.word')){const d=t-(+s.dataset.t);  // pop-in elástico de escala y brillo al decirse
   if(d<0){s.style.opacity=0;s.style.transform='scale(.35)';s.style.filter='none';continue}
@@ -119,7 +188,8 @@ function drawObserver(t,acc){  // el Observador: gesto y expresión según la ac
   for(const sd of[-1,1]){X.beginPath();X.moveTo(sd*16,ceja);X.lineTo(sd*5,ceja+dentro);X.stroke()}
   X.beginPath();if(acc==='sorpresa')X.ellipse(0,13,5,7,0,0,Math.PI*2);else if(acc==='preocupado')X.arc(0,22,8,Math.PI*1.15,Math.PI*1.85);else X.arc(0,8,9,Math.PI*.15,Math.PI*.85);X.stroke();X.restore()}
 function capaSujeto(t,f,kind,key,variant,motifT){LX.clearRect(0,0,W,H);X=LX;const entry=ease(clamp(motifT/.3)),zoom=.92+.08*entry;
-  X.save();X.globalAlpha=entry;X.translate(W*.5,H*.56+H*.03*(1-entry));X.scale(zoom,zoom);X.translate(-W*.5,-H*.56);drawMotif(kind,motifT,key,variant);X.restore();
+  X.save();X.globalAlpha=entry;X.translate(W*.5,H*.56+H*.03*(1-entry));X.scale(zoom,zoom);X.translate(-W*.5,-H*.56);
+  if(f.motivo)dibujarMotivo(f.motivo,motifT,key,f,variant);else drawMotif(kind,motifT,key,variant);X.restore();  // planes antiguos: motivo genérico
   drawObserver(t,f.accion||'');X=MX;
   TX.globalCompositeOperation='source-over';TX.clearRect(0,0,W,H);TX.drawImage(L,0,0);TX.globalCompositeOperation='source-in';TX.fillStyle='rgba(255,214,90,.95)';TX.fillRect(0,0,W,H);TX.globalCompositeOperation='source-over'}
 function pintarSujeto(st,sh,alpha){const rim=Math.min(W,H)*.0045/st.s;X.save();X.globalAlpha=alpha;aplicar(st,sh);X.drawImage(T,-rim,-rim);X.drawImage(L,0,0);X.restore()}  // luz de borde dorada desde arriba-izquierda (los rayos)
