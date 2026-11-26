@@ -47,6 +47,17 @@ class PipelineSafetyTests(unittest.TestCase):
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
         self.assertIn("guion_schema\": 11", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
+    def test_too_short_script_from_free_fallback_is_rejected_and_not_cached(self):
+        relato = {f: "Una frase de relleno bastante corta para esta fase del relato." for f in investigar.FASES}
+        corto = json.dumps({"titulo": "T", "ganchos": ["Gancho breve."], "relato": relato, "visuales": []})
+        inv = {"tema": "Prueba", "hechos": [], "arco": {}}
+        with patch.object(crear_video, "generar", return_value=(corto, [], "openrouter:x")), \
+             patch.object(crear_video.cache_local, "leer", return_value={"narracion": "dos palabras"}), \
+             patch.object(crear_video.cache_local, "guardar") as guardar:
+            with self.assertRaises(RuntimeError):
+                crear_video.escribir_guion(inv, "largo")
+            guardar.assert_not_called()
+
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
             video = Path(tmp) / "test_largo.mp4"

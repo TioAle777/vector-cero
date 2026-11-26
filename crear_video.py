@@ -262,8 +262,10 @@ def escribir_guion(inv, modo):
     max_gancho = 10 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
     cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 11}
+    # el respaldo gratuito (Nemotron) entrega ~200 palabras para un largo: el reajuste no lo estira, así que ni se acepta ni se reutiliza
+    minimo = int(CONFIG[modo]["palabras"][0] * 0.6)
     cacheado = cache_local.leer("guiones", cache_key)
-    if cacheado:
+    if cacheado and palabras(cacheado) >= minimo:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")
         return cacheado
     arco = inv.get("arco") or {}
@@ -297,13 +299,16 @@ def escribir_guion(inv, modo):
         g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
         g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
         g = sanear(g, modo)
+        if palabras(g) < minimo:
+            print(f"  Guion rechazado (intento {intento + 1}): {palabras(g)} palabras, mínimo {minimo} ({modelo})")
+            continue
         print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales, gancho «{frases(g['narracion'])[0]}» ({modelo})")
         try:
             cache_local.guardar("guiones", cache_key, g)
         except OSError as e:
             print(f"  Aviso: no se pudo guardar caché del guion ({type(e).__name__}).")
         return g
-    raise RuntimeError("Gemini no devolvió un relato continuo válido")
+    raise RuntimeError("Gemini no devolvió un relato continuo válido (si respondió el respaldo gratuito, espera a que Gemini vuelva y repite)")
 
 
 INGLES = set("""the of and in on at to with from by about approximately approx million millions billion billions thousand
