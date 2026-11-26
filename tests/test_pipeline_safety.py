@@ -45,7 +45,7 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
         self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 8", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertIn("guion_schema\": 10", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -232,32 +232,21 @@ class PipelineSafetyTests(unittest.TestCase):
         iconos = template.split("const ICONOS={", 1)[1].split("};", 1)[0]
         dibujados = set(re.findall(r"^\s*(\w+):\[\[", iconos, re.M))
         dibujados |= set(re.findall(r"(\w+):draw\w+", template.split("const EXTRA={", 1)[1].split("};", 1)[0]))
-        dibujados |= {"cifra", "titular"}  # drawCifra y drawTitular (fallback de dibujarMotivo)
-        self.assertGreaterEqual(len(dibujados - {"cifra", "titular"}), 24)
+        escenas = set(re.findall(r"^\s*(\w+)\(t,A\)\{", template.split("const ESCENAS={", 1)[1].split("\n};", 1)[0], re.M))
+        dibujados |= escenas | {"cifra", "titular"}  # escenas oscuras, drawCifra y drawTitular (fallback de dibujarMotivo)
+        self.assertGreaterEqual(len(escenas), 18)  # silla, puerta, caminos, carga, reloj, barco, balanza, multitud...
         self.assertEqual(motor_cinematic.FIGURAS - dibujados, set())
         self.assertNotIn("text('CAMBIO'", template)  # sin gráficos con textos de relleno
 
-    def test_scene_svg_is_sanitized_and_invalid_scenes_fall_back_to_icons(self):
-        bueno = ("<svg viewBox='0 0 400 400'><rect width='400' height='400' fill='#F2F0EA'/>"
-                 "<path class='anim-trazar' d='M60 260 L340 260 L300 320 L100 320 Z' stroke='#242424' fill='#38BDF8'/>"
-                 "<circle class='anim-pulso' cx='200' cy='150' r='40' fill='#F5C400' onload='alert(1)'/>"
-                 "<line class='anim-trazar' x1='200' y1='190' x2='200' y2='260' stroke='#242424' stroke-width='6'/></svg>")
-        dib = motor_cinematic.svg_a_dibujo(bueno)
-        self.assertEqual([e["a"] for e in dib], ["", "anim-trazar", "anim-pulso", "anim-trazar"])
-        pobre = "<svg viewBox='0 0 400 400'><rect x='80' y='80' width='240' height='240'/><text x='110' y='220'>1908</text></svg>"
-        self.assertIsNone(motor_cinematic.svg_a_dibujo(pobre))  # un cuadrado con un año no es una ilustración
-        self.assertNotIn("alert", json.dumps(dib))
-        for malo in ("<svg viewBox='0 0 400 400'><script>alert(1)</script><foreignObject/></svg>",
-                     "<svg viewBox='0 0 800 800'><circle r='9'/><circle r='5'/></svg>", "no es svg", ""):
-            self.assertIsNone(motor_cinematic.svg_a_dibujo(malo))
-        texto = "El Titanic zarpó con veinte botes salvavidas. Solo había botes para la mitad del pasaje."
-        pal = [(i * 0.5, i * 0.5 + 0.4, w) for i, w in enumerate(texto.split())]
-        actos = motor_cinematic.planificar(texto, [{"clave": "Titanic", "svg_escena": bueno},
-                                                   {"clave": "botes", "svg_escena": "<svg><script/></svg>"}], pal, 9.0, "puerto")
-        focos = {f["clave"]: f for e in actos for f in e["focos"] if f["clave"]}
-        self.assertTrue(focos["Titanic"].get("dibujo"))  # ilustración propia de la frase
-        self.assertNotIn("dibujo", focos["botes"])         # SVG inválido: respaldo al icono
-        self.assertEqual(focos["botes"]["motivo"], "barco")
+    def test_dark_minimal_style_has_no_header_grid_card_or_stick_figure(self):
+        template = motor_cinematic.PLANTILLA.read_text(encoding="utf-8")
+        script = template.split("<script>", 1)[1]
+        cuerpo = script.split("function setT(t)", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("X.fillStyle='#000'", cuerpo)  # fondo negro puro en cada fotograma
+        for fuera in ('id="brand"', 'id="act"', "drawObserver", "drawEscena", "svg_escena"):
+            self.assertNotIn(fuera, template)
+        self.assertIn("#sub{position:absolute;left:6%;width:88%;bottom:21%", template)  # subtítulos abajo
+        self.assertNotIn("svg_escena", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_autopilot_targets_short_daily_and_long_sunday(self):
         bogota = ZoneInfo("America/Bogota")

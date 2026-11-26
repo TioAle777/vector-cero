@@ -12,7 +12,6 @@ import re
 import subprocess
 import time
 import unicodedata
-import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -50,7 +49,7 @@ MIN_RELLENO = 1.8              # tolerancia al partir huecos de 4,0-4,4 s (no ca
 ANTICIPO = 0.12                # la cámara arranca un instante antes de que suene la palabra clave
 MICRO_MAX = 2.2                # ritmo viral: ningún micro-plano dura más de 2,2 s (cada foco se parte en cortes)
 MICRO_MIN = 0.9                # ni menos de 0,9 s: un corte más corto se ve como un parpadeo
-CAMARAS = ("general", "observador", "detalle", "contrapicado")  # ángulos que alternan en cada corte (cinematic_editorial.html)
+CAMARAS = ("general", "primer_plano", "detalle", "contrapicado")  # ángulos que alternan en cada corte (cinematic_editorial.html)
 SFX_VOLUMEN = 0.16             # efectos muy por debajo de la locución (-16 dB aprox.)
 
 # Dibujo de cada plano (ICONOS / FIGURAS_EXTRA en cinematic_editorial.html) -> raíces de los sustantivos que lo piden.
@@ -58,7 +57,7 @@ SFX_VOLUMEN = 0.16             # efectos muy por debajo de la locución (-16 dB 
 MOTIVOS = {
     "prision": "carcel prision celda reja rejas preso presos prisioner recluso guardia guardias penitenc mazmorra encarcel cautiv",
     "cerebro": "cerebr mente mental neuron psicolog pensamient memori cognitiv conscien sesgo",
-    "reloj_arena": "arena paciencia esperar espera",
+    "reloj_arena": "arena paciencia",
     "reloj": "reloj hora horas minuto minutos segundo segundos tiempo plazo",
     "moneda": "moneda monedas oro dolar dolares euro euros peso pesos precio precios",
     "dinero": "dinero billete billetes riqueza rico ricos fortuna salario sueldo deuda deudas credito prestamo ahorro inversion capital pago",
@@ -74,7 +73,7 @@ MOTIVOS = {
     "banco": "banco bancos bolsa mercado mercados financ economi comercio",
     "rascacielos": "edificio edificios rascaciel ciudad ciudades torre corporacion empresa empresas",
     "grafica_caida": "caida cayo cae caen cayer desplom quiebra crisis perdida perdidas colapso descens hundi",
-    "grafica_subida": "crecimiento crecio crece aumento aumentos subida subio auge exito record",
+    "grafica_subida": "crecimiento crecio crece aumento aumentos subida subio auge record",
     "megafono": "megafono propaganda discurso anuncio grito protesta mensaje",
     "llave": "llave clave secreto solucion acceso",
     "candado": "candado cerrado bloque prohib censura restric",
@@ -97,11 +96,19 @@ MOTIVOS = {
     "iceberg": "iceberg icebergs hielo glaciar polar",
     "habito": "habito habitos rutina costumbre",
     "linea_tiempo": "historia historico cronolog evolucion etapa",
-    "decision": "decision elegir eleccion dilema opcion",
+    "decision": "decision decisiones elegir eleccion dilema opcion opciones bifurc",
     "telefono": "telefono movil pantalla notificacion",
-    "libro": "libro libros leer lectura estudio aprender escuela universidad",
+    "libro": "libro libros leer lectura estudi aprender aprendizaje escuela universidad examen examenes apuntes memoriz",
     "red": "red internet conexion conectad algoritmo",
-    "espejo": "identidad espejo personalidad",
+    "espejo": "identidad espejo personalidad reflejo",
+    # escenas minimalistas del estilo oscuro (silueta humana + un acento cálido)
+    "silla": "silla sentado sentada sentarse sofa esperar espera esperando descanso comodo comodidad pasivo quieto",
+    "puerta": "puerta puertas oportunidad oportunidades entrada cerrada cerradas",
+    "carga": "carga cargar cargando peso pesado esfuerzo sacrificio presion estres agotamiento cansancio",
+    "escalera": "escalera escalon escalones exito exitos ascenso ascender subir triunfo",
+    "montana": "montana montanas cima cumbre meta metas objetivo objetivos",
+    "muro": "muro pared obstaculo obstaculos barrera barreras limite",
+    "camino": "camino caminos viaje futuro horizonte rumbo progreso avanzar avance",
 }
 FIGURAS = set(MOTIVOS) | {"calendario", "cifra", "titular"}  # calendario: años · cifra: contador · titular: tipografía
 _RAICES = [(m, r) for m, raices in MOTIVOS.items() for r in raices.split()]
@@ -219,151 +226,6 @@ def motivo_para(clave, frase, sugerido=None, previo=None):
     return next((m for m in cand if m != previo), cand[0])  # el mismo dibujo dos planos seguidos solo si no hay otro
 
 
-# ------------------------------------------------------------------ ilustración generativa por escena (svg_escena de Gemini)
-SVG_PALETA = ("#F2F0EA", "#F5C400", "#242424", "#38BDF8", "#EF4444")
-SVG_ANIM = ("anim-trazar", "anim-flotar", "anim-pulso", "anim-subir")
-SVG_FORMAS = {"path", "circle", "rect", "line", "polygon", "polyline", "ellipse"}
-SVG_MAX_ELEMENTOS, SVG_MAX_TEXTO, SVG_MIN_VISIBLES = 80, 20000, 4
-_NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?", re.I)
-_PATH_OK = re.compile(r"[MmLlHhVvCcSsQqTtAaZz0-9eE\s,.+-]{1,4000}")
-_NOMBRES = {"white": "#F2F0EA", "black": "#242424", "red": "#EF4444", "yellow": "#F5C400", "gold": "#F5C400",
-            "blue": "#38BDF8", "skyblue": "#38BDF8", "gray": "#242424", "grey": "#242424"}
-
-
-def _color(v):
-    """Color -> el más cercano de la paleta ('none' se respeta); None si no es un color reconocible (se ignora)."""
-    v = str(v or "").strip().lower()
-    v = _NOMBRES.get(v, v).lower()
-    if v in ("none", "transparent"):
-        return "none"
-    m = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", v)
-    if not m:
-        return None
-    h = m[1] if len(m[1]) == 6 else "".join(c * 2 for c in m[1])
-    rgb = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
-    return min(SVG_PALETA, key=lambda p: sum((int(p[1 + 2 * i:3 + 2 * i], 16) - rgb[i]) ** 2 for i in range(3)))
-
-
-def _mult(m, n):  # matriz SVG/canvas [a b c d e f]: aplica n y luego m
-    a, b, c, d, e, f = m
-    A, B, C, D, E, F = n
-    return [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f]
-
-
-def _matriz(tr, m):
-    for nombre, args in re.findall(r"(matrix|translate|scale|rotate)\s*\(([^)]*)\)", tr or ""):
-        a = [float(x) for x in _NUM.findall(args)]
-        if nombre == "translate":
-            n = [1, 0, 0, 1, a[0] if a else 0, a[1] if len(a) > 1 else 0]
-        elif nombre == "scale":
-            n = [a[0] if a else 1, 0, 0, a[1] if len(a) > 1 else (a[0] if a else 1), 0, 0]
-        elif nombre == "rotate":
-            g = math.radians(a[0] if a else 0)
-            c, s = math.cos(g), math.sin(g)
-            cx, cy = (a[1], a[2]) if len(a) > 2 else (0, 0)
-            n = [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy]
-        else:
-            n = a if len(a) == 6 else [1, 0, 0, 1, 0, 0]
-        m = _mult(m, n)
-    return m
-
-
-def _f(el, nombre, defecto=0.0):
-    try:
-        v = float(_NUM.match(str(el.get(nombre, defecto)).strip()).group())
-        return v if math.isfinite(v) else defecto
-    except (AttributeError, ValueError):
-        return defecto
-
-
-def _trazado(tag, el):
-    """Toda forma permitida -> trazado 'd' (el navegador solo recibe trazados, nunca SVG) + centro aproximado."""
-    g = lambda v: f"{v:.5g}"
-    if tag == "path":
-        d = " ".join(str(el.get("d", "")).split())
-        if not _PATH_OK.fullmatch(d) or not re.match(r"\s*[Mm]", d):
-            return None
-        nums = [float(x) for x in _NUM.findall(d)][:200]
-        pares = list(zip(nums[::2], nums[1::2])) or [(200, 200)]
-        return d, [sum(p[0] for p in pares) / len(pares), sum(p[1] for p in pares) / len(pares)]
-    if tag in ("circle", "ellipse"):
-        cx, cy = _f(el, "cx"), _f(el, "cy")
-        rx = _f(el, "r") if tag == "circle" else _f(el, "rx")
-        ry = rx if tag == "circle" else _f(el, "ry")
-        if rx <= 0 or ry <= 0:
-            return None
-        return f"M{g(cx - rx)} {g(cy)}a{g(rx)} {g(ry)} 0 1 0 {g(2 * rx)} 0a{g(rx)} {g(ry)} 0 1 0 {g(-2 * rx)} 0Z", [cx, cy]
-    if tag == "rect":
-        x, y, w, h = _f(el, "x"), _f(el, "y"), _f(el, "width"), _f(el, "height")
-        return (f"M{g(x)} {g(y)}h{g(w)}v{g(h)}h{g(-w)}Z", [x + w / 2, y + h / 2]) if w > 0 and h > 0 else None
-    if tag == "line":
-        x1, y1, x2, y2 = (_f(el, k) for k in ("x1", "y1", "x2", "y2"))
-        return f"M{g(x1)} {g(y1)}L{g(x2)} {g(y2)}", [(x1 + x2) / 2, (y1 + y2) / 2]
-    nums = [float(x) for x in _NUM.findall(str(el.get("points", "")))][:400]
-    pares = list(zip(nums[::2], nums[1::2]))
-    if len(pares) < 2:
-        return None
-    d = "M" + "L".join(f"{g(x)} {g(y)}" for x, y in pares) + ("Z" if tag == "polygon" else "")
-    return d, [sum(p[0] for p in pares) / len(pares), sum(p[1] for p in pares) / len(pares)]
-
-
-def svg_a_dibujo(svg):
-    """Validador estricto de svg_escena: solo <svg viewBox="0 0 400 400"> con path, circle, rect, line, polygon, polyline,
-    ellipse, g y text; colores llevados a la paleta; clases de animación conocidas. Devuelve una lista de trazos para el
-    lienzo (nada de SVG llega al navegador) o None si no vale -> el plano cae al motivo de iconos o a la tipografía."""
-    if not isinstance(svg, str) or not svg.strip() or len(svg) > SVG_MAX_TEXTO:
-        return None
-    s = re.sub(r"^\s*<\?xml[^>]*\?>", "", svg.strip())
-    if re.search(r"<[!?]", s):  # DOCTYPE, entidades, CDATA, comentarios o instrucciones: fuera (sin billion laughs)
-        return None
-    try:
-        raiz = ET.fromstring(s)
-    except ET.ParseError:
-        return None
-    local = lambda el: el.tag.split("}", 1)[-1] if isinstance(el.tag, str) else ""
-    if local(raiz) != "svg" or (raiz.tag.startswith("{") and not raiz.tag.startswith("{http://www.w3.org/2000/svg}")):
-        return None
-    if [float(x) for x in _NUM.findall(raiz.get("viewBox", ""))] != [0, 0, 400, 400]:
-        return None
-    out = []
-
-    def recorrer(el, hereda):
-        for hijo in el:
-            tag = local(hijo)
-            if len(out) >= SVG_MAX_ELEMENTOS or (tag not in SVG_FORMAS and tag not in ("g", "text")):
-                continue  # etiqueta no permitida: se descarta con todo su contenido
-            clase = next((c for c in str(hijo.get("class", "")).split() if c in SVG_ANIM), hereda["a"])
-            est = {"m": _matriz(hijo.get("transform"), hereda["m"]), "a": clase,
-                   "o": hereda["o"] * min(1.0, max(0.0, _f(hijo, "opacity", 1.0)))}
-            for k in ("fill", "stroke"):
-                c = _color(hijo.get(k))
-                est[k] = c if c else hereda[k]
-            est["w"] = min(40.0, max(0.5, _f(hijo, "stroke-width", hereda["w"])))
-            if tag == "g":
-                recorrer(hijo, est)
-                continue
-            base = {"o": round(est["o"], 3), "a": est["a"]}
-            if est["m"] != [1, 0, 0, 1, 0, 0]:
-                base["m"] = [round(v, 4) for v in est["m"]]
-            if tag == "text":
-                txt = " ".join("".join(hijo.itertext()).split())[:32]
-                if txt:
-                    out.append({**base, "t": txt, "x": _f(hijo, "x"), "y": _f(hijo, "y"),
-                                "fs": min(90.0, max(8.0, _f(hijo, "font-size", 24))), "f": est["fill"] or "#242424",
-                                "ta": {"middle": "center", "end": "right"}.get(hijo.get("text-anchor"), "left"),
-                                "fw": 900 if str(hijo.get("font-weight", "")).strip() in ("bold", "700", "800", "900") else 700,
-                                "c": [_f(hijo, "x"), _f(hijo, "y")]})
-                continue
-            r = _trazado(tag, hijo)
-            if r:
-                relleno = est["fill"] or ("none" if tag in ("line", "polyline") else "#242424")  # relleno por defecto del SVG
-                out.append({**base, "d": r[0], "c": [round(v, 2) for v in r[1]], "f": relleno, "s": est["stroke"] or "none", "w": est["w"]})
-
-    recorrer(raiz, {"m": [1, 0, 0, 1, 0, 0], "a": "", "o": 1.0, "fill": None, "stroke": None, "w": 2.0})
-    visibles = [e for e in out if e.get("t") or e["f"] != "none" or e["s"] != "none"]
-    return out if len(visibles) >= SVG_MIN_VISIBLES else None  # un cuadrado con una cifra no es una ilustración
-
-
 def _frase_de(toks, k):
     """La frase (de punto a punto) que contiene el token k."""
     a, b = k, k
@@ -464,8 +326,7 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
                        "tipo_visual": tipo_visual(v.get("clave") or _limpia(toks[k]), len(salida) + i,
                                                    v.get("tipo_visual")),
                        "plano": v.get("plano") if v.get("plano") in PLANOS else PLANOS[(len(salida) + i) % len(PLANOS)],
-                       "_frase": _frase_de(toks, k), "_sugerido": v.get("motivo"),
-                       **({"dibujo": d} if (d := svg_a_dibujo(v.get("svg_escena"))) else {})}
+                       "_frase": _frase_de(toks, k), "_sugerido": v.get("motivo")}
                       for i, (c, k, v) in enumerate(dentro)],
             "frases": _frases([(toks[m], tt[m] - a, m in claves or bool(re.search(r"\d", toks[m])))
                                for m in range(len(toks)) if a <= tt[m] < b or (n == 3 and tt[m] >= b)]),
@@ -572,20 +433,6 @@ def _autotest():
     assert motivo_para("Armada", "Lo financió la Armada.") == "barco" and motivo_para("armas", "Compró armas.") == "espada"
     assert motivo_para("oro", "El oro brilla.", sugerido="corona") == "moneda" and motivo_para("x", "nada", sugerido="ojo") == "ojo"
     assert motivo_para("guardias", "Los guardias en la celda.", previo="prision") == "prision"  # sin alternativa: se repite
-    svg = ("<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><rect width='400' height='400' fill='#fff'/>"
-           "<g class='anim-flotar' transform='translate(10 20)' fill='#123456'><circle cx='200' cy='200' r='50'/>"
-           "<path d='M40 300 L360 300' stroke='red' stroke-width='6' class='anim-trazar'/></g>"
-           "<script>alert(1)</script><foreignObject><div>x</div></foreignObject><image href='http://x'/>"
-           "<polygon points='10,10 50,10 30,40' onclick='alert(1)' style='fill:url(javascript:1)'/><text x='200' y='380' text-anchor='middle'>Titanic</text></svg>")
-    dib = svg_a_dibujo(svg)
-    assert [e.get("t") or e["d"][:1] for e in dib] == ["M", "M", "M", "M", "Titanic"], dib  # rect, circle, path, polygon, text
-    assert dib[0]["f"] == "#F2F0EA" and dib[1]["f"] == "#242424" and dib[2]["s"] == "#EF4444" and dib[2]["a"] == "anim-trazar"
-    assert dib[1]["a"] == "anim-flotar" and dib[1]["m"] == [1, 0, 0, 1, 10, 20] and dib[4]["ta"] == "center"
-    assert all(set(e) <= {"d", "c", "f", "s", "w", "o", "a", "m", "t", "x", "y", "fs", "ta", "fw"} for e in dib)  # sin atributos ajenos
-    for malo in ("", None, "<svg viewBox='0 0 100 100'><circle r='5'/><circle r='9'/></svg>", "<html><circle r='5'/></html>",
-                 "<!DOCTYPE x [<!ENTITY a 'b'>]><svg viewBox='0 0 400 400'><text>&a;</text></svg>", "<svg viewBox='0 0 400 400'>",
-                 "<svg viewBox='0 0 400 400'><path d='M0 0 L1 1 url(javascript:1)'/><circle r='5'/></svg>"):
-        assert svg_a_dibujo(malo) is None, malo
     cortes = [e["ini"] + c["t"] for e in actos for c in e["cortes"]] + [dur]
     assert all(MICRO_MIN - 1e-6 <= b - a <= MICRO_MAX + 1e-6 for a, b in zip(cortes, cortes[1:])), cortes  # planos de 0,9-2,2 s
     corto = micro_planos([{"acto": 3, "dur": 5.0, "focos": [{"t": 0.0, "clave": "a"}, {"t": 0.37, "clave": "b"}, {"t": 4.6, "clave": "c"}]}])

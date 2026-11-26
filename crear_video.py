@@ -30,25 +30,12 @@ MADRID = ZONA_PROD
 CONFIG = {  # duración objetivo (s), tope tolerado si el último intento se pasa, y palabras del guion
     # a voz documental (~2,2 palabras/s): (dur - COLA) * 2,2 = palabras
     "largo": {"dur": (420.0, 540.0), "tope": 600.0, "palabras": (880, 1180)},
-    "short": {"dur": (38.0, 58.0), "tope": 60.0, "palabras": (80, 125)},
+    "short": {"dur": (28.0, 35.0), "tope": 38.0, "palabras": (65, 80)},  # micro-ensayo de una sola tesis
 }
 ESCENARIOS = """"rascacielos" (ciudad, finanzas, corporaciones, riqueza, sociedad, poder), "red" (tecnología, sistemas, conexiones, información, control),
   "cable" (geopolítica, comunicaciones globales), "puerto" (comercio, mercados, economía, intercambio), "gravedad" (caída de sistemas, mente, psicología, leyes universales),
   "acueducto" (Roma, civilizaciones de la antigüedad, historia, recursos), "presa" (imperios, contención, energía, poder acumulado), "puente" (estrategia, historia, alianzas, diplomacia),
   "tunel" (disciplina, introspección, superar obstáculos), "tren" (revolución industrial, progreso, tiempo), "esclusa" (movilidad social, ascensos y trampas), "geotermica" (fuerzas de transformación, crisis)"""
-SVG_POR_GUION = 12  # ilustraciones propias por guion: más dispararía la respuesta en los largos (cientos de visuales)
-# few-shot: sin ejemplo, flash-lite devolvía «un cuadrado con el año» (2 elementos) en 6 de 19 escenas
-SVG_EJEMPLO = ("<svg viewBox='0 0 400 400'><rect width='400' height='400' fill='#F2F0EA'/>"
-               "<path d='M0 300 Q100 280 200 300 T400 300 V400 H0Z' fill='#38BDF8'/>"
-               "<polygon points='300,120 330,120 345,300 285,300' fill='#F2F0EA' stroke='#242424' stroke-width='6' class='anim-subir'/>"
-               "<rect x='292' y='90' width='46' height='34' fill='#F5C400' stroke='#242424' stroke-width='6' class='anim-pulso'/>"
-               "<polygon points='338,100 400,70 400,140' fill='#F5C400' opacity='0.5' class='anim-pulso'/>"
-               "<path d='M60 270 L180 270 L160 300 L80 300Z' fill='#242424' class='anim-flotar'/>"
-               "<line x1='120' y1='270' x2='120' y2='200' stroke='#242424' stroke-width='6' class='anim-trazar'/>"
-               "<polygon points='124,205 170,262 124,262' fill='#EF4444' class='anim-flotar'/>"
-               "<path d='M20 60 Q60 40 100 60' fill='none' stroke='#242424' stroke-width='5' class='anim-trazar'/></svg>")
-assert len(motor.svg_a_dibujo(SVG_EJEMPLO)) == 9  # el ejemplo pasa el validador con todos sus elementos
-
 R_VISUALES = """VISUALES: crea un storyboard editorial original, no una única ilustración panorámica ni una plantilla de cuatro planos repetida.
 Divide la historia en cuatro actos narrativos: gancho/conflicto, contexto que lo vuelve personal, mecanismo o revelación,
 y conclusión con una acción o imagen que cierre el arco. Elige entre {v_min} y {v_max} anclas de la narración en el orden
@@ -60,20 +47,11 @@ la frase: objeto, gesto, contraste, secuencia, lugar o dato específico. La figu
 - "motivo": el dibujo que ilustra LITERALMENTE el sustantivo de esa frase (presos o guardias -> "prision", dinero -> "dinero",
   una ley -> "balanza", una caída -> "grafica_caida"); uno de: """ + ", ".join(sorted(motor.FIGURAS)) + """.
   Un año -> "calendario", una cifra -> "cifra"; si ningún dibujo corresponde de verdad, "titular" (nunca uno que no venga a cuento).
-- "svg_escena": OBLIGATORIO en las """ + str(SVG_POR_GUION) + """ primeras escenas (en las demás, ""): una ilustración vectorial ORIGINAL
-  de una pequeña ESCENA (objetos, personas, lugar, acción) que muestre LITERALMENTE lo que dice esa frase (un barco que
-  se hunde, botes salvavidas contados, una ley firmada...), no un icono genérico ni un número dentro de un cuadrado.
-  Formato estricto: <svg viewBox='0 0 400 400'> ... </svg> con comillas SIMPLES en los atributos, de 6 a 16 elementos,
-  menos de 1200 caracteres, solo path, circle, rect, line, polygon, polyline, ellipse, g y text (2 palabras como
-  mucho); sin style, script, imágenes, enlaces, filtros ni degradados. Colores SOLO #F2F0EA (fondo), #F5C400, #242424,
-  #38BDF8 y #EF4444. Anima con class: anim-trazar (contornos que se dibujan), anim-flotar, anim-pulso o anim-subir.
-  Ejemplo del nivel esperado (un faro avisa a un velero; NO lo copies, dibuja tu frase):
-  """ + SVG_EJEMPLO + """
 - "plano": elige "general", "detalle", "cenital", "perfil" o "macro" y alterna escala y perspectiva.
 - "accion" es opcional y solo describe una acción visible del protagonista si aporta a esa frase.
 - "color": "amarillo", "verde", "rojo" o "azul" solo si el color refuerza el sentido de la frase.
-- Alterna papel editorial, fondos de color, diagramas, objetos, líneas de tiempo, gráficos, split-screen y tipografía cinética.
-  Mueve la cámara con intención, mantén espacio limpio alrededor de subtítulos y usa transiciones suaves entre composiciones.
+- Estética: fondo negro, una silueta humana o escena minimalista en blanco con un único acento cálido en el centro
+  (una persona sentada, frente a una puerta cerrada, ante dos caminos, cargando peso, un reloj, una balanza...).
 - No uses la misma figura caminando/señalando ni la misma metáfora en todo el video. Cada cambio de escena debe añadir
   información narrativa; evita adornos que no se relacionen con la voz.
 """
@@ -81,7 +59,24 @@ la frase: objeto, gesto, contraste, secuencia, lugar o dato específico. La figu
 P_GUION = """Eres el guionista jefe de "ALESSANDRO", canal de documentales animados cinematográficos en {dialecto} (ALESSANDRO CINEMATIC) sobre el mundo, la mente humana, el dinero, la historia, la sociedad y las ideas que transforman la realidad.
 Escribe la narración de un video {formato} sobre «{tema}» de unas {n} palabras.
 
-HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
+{cuerpo}
+
+DATOS: usa SOLO estos hechos verificados (no añadas cifras, fechas ni nombres que no estén aquí); no hace falta usarlos todos:
+{hechos}
+FIDELIDAD: respeta la cronología real de las fechas y NO inventes relaciones de causa-efecto entre hechos que los datos
+no relacionen explícitamente. Si dos hechos no están conectados, enlázalos por contraste o por tema, nunca por causa.
+
+ESCENARIO: elige el lienzo que mejor cuente esta historia: """ + ESCENARIOS + """.
+
+""" + R_VISUALES + """
+METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-3 frases), "etiquetas" (8-12),
+"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
+Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
+"ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
+"visuales": [{{"clave": "", "motivo": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
+
+# Cuerpo del encargo según el formato (se rellena antes de insertarlo en P_GUION).
+CUERPO = {"largo": """HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
 1. Planteamiento: {planteamiento}
 2. Obstáculo: {obstaculo}
 3. Cómo se resolvió / Mecanismo: {solucion}
@@ -114,30 +109,37 @@ el narrador mete al espectador dentro de la escena (qué se ve, qué se siente, 
   Todo en español aunque el hecho venga en inglés: meses, unidades y magnitudes traducidos (15 de octubre de 2010,
   12.200 millones, unos 325 m), nunca "October", "billion", "million" ni abreviaturas como "ca.", "CHF", "USD" o "km²"
   (escribe "aproximadamente", "francos suizos", "dólares", "kilómetros cuadrados").
-  Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.
+  Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.""",
+          "short": """MICRO-ENSAYO de UNA sola tesis clara, dirigido al espectador en segunda persona («tú»), sobre esta idea: {planteamiento}
+Ideas de apoyo (dilas con tus palabras, sin tecnicismos): la trampa: {obstaculo} · lo que de verdad importa: {impacto}
+GANCHO: escribe en "ganchos" 3 opciones distintas de primera frase, de 10 palabras como mucho, que interpelen
+directamente al espectador (una afirmación o pregunta que le toque a él). Sin fechas ni contexto.
+El relato empieza justo DESPUÉS del gancho (no lo repitas).
+Después, 4 bloques ("relato" en el JSON) de 1 a 2 frases cada uno, que se leen seguidos como un único párrafo:
+- "planteamiento": la trampa o el error común que comete el espectador, explicado de forma simple y visual, en «tú».
+- "obstaculo": por qué esa trampa engaña (lo que parece frente a lo que de verdad pasa), con una imagen mental concreta.
+- "solucion": el caso o dato real que lo demuestra, tomado de los hechos: UNO solo, contado en una frase sencilla.
+- "impacto": el cierre, una reflexión concreta y aplicable que el espectador se lleva (sin eslogan ni llamadas a suscribirse).
+Solo "solucion" lleva un dato, un nombre o una fecha; los otros tres bloques hablan al espectador de SU vida, sin datos.
+Todo gira alrededor de esa única tesis: PROHIBIDO encadenar hechos sueltos de enciclopedia (quién vivió cuándo, qué libro
+se publicó en qué año) o usar títulos de libros.
+EJEMPLO de la forma (otro tema, NO copies frases ni datos):
+gancho «Ahorras cada mes y sigues sin llegar.» · planteamiento «Crees que el problema es gastar de más, así que recortas
+el café y las salidas.» · obstaculo «Pero mientras tú guardas monedas, los precios suben más deprisa que tu hucha.» ·
+solucion «En 2022 los precios en España subieron más de un 8 %, más de lo que pagaba casi cualquier cuenta de ahorro.» ·
+impacto «Ahorrar te protege, pero solo lo que pones a crecer te hace avanzar.»
 
-DATOS: usa SOLO estos hechos verificados (no añadas cifras, fechas ni nombres que no estén aquí); no hace falta usarlos todos:
-{hechos}
-FIDELIDAD: respeta la cronología real de las fechas y NO inventes relaciones de causa-efecto entre hechos que los datos
-no relacionen explícitamente. Si dos hechos no están conectados, enlázalos por contraste o por tema, nunca por causa.
-
-ESCENARIO: elige el lienzo que mejor cuente esta historia: """ + ESCENARIOS + """.
-
-""" + R_VISUALES + """
-METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-3 frases), "etiquetas" (8-12),
-"miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
-Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
-"ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "motivo": "", "svg_escena": "<svg viewBox='0 0 400 400'>...</svg>", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
+ESTILO: voz directa, cercana y segura en {dialecto}, tuteando al espectador. Frases de 6 a 20 palabras, claras y
+visuales, enlazadas con naturalidad. Como mucho una cifra en todo el video, con dígitos (1952 · 2.450 · 27,4).
+Todo en español, sin palabras en inglés ni abreviaturas; sin punto y coma, dos puntos ni rayas.
+PROHIBIDO: listas de fechas, jerga técnica, frases de menos de 5 palabras, saludos, "en este video" y despedidas."""}
 
 # Única reescritura que queda en Gemini: reajustar la duración mientras quede presupuesto (gemini.TOPE).
 P_REAJUSTAR = """Reajusta esta narración de ALESSANDRO a unas {n} palabras (ahora tiene {actual}) sin perder calidad narrativa.
 El gancho que la abre se queda EXACTAMENTE igual y no lo repitas: «{gancho}».
 Devuelve el resto como el mismo relato continuo con sus 4 fases COMPLETAS, en orden y todas con contenido:
 planteamiento (el giro que plantea el conflicto) -> obstaculo -> solucion (el mecanismo) -> impacto (la conclusión que da
-sentido a todo y cierra con una idea memorable). Tono documental cinematográfico y estas palabras clave EXACTAS en este
-mismo orden: {claves}.
-Frases de 12 a 28 palabras con algún golpe corto de impacto de 5 a 9. Tono cinematográfico, no de enciclopedia.
+sentido a todo y cierra con una idea memorable). {tono} y estas palabras clave EXACTAS en este mismo orden: {claves}.
 Para alargar: AÑADE frases nuevas completas con otros hechos de la lista (no estires las frases existentes).
 Para acortar: condensa y quita relleno repartiendo el recorte entre las fases; nunca elimines una fase ni la conclusión.
 - Todos los años y cifras SIEMPRE con dígitos al estilo de España (1952 · 82 km · 2.450 m · 316.907 · 27,4), NUNCA con palabras
@@ -190,6 +192,8 @@ def _tiene_clave(f, claves):
 
 def componer(g, gancho, bloques):
     """Gancho + 4 fases en un único texto (una sola toma de voz); recuerda cuántas frases forman la conclusión."""
+    if gancho and bloques and bloques[0].lower().startswith(gancho.lower()):  # Gemini a veces repite el gancho al reajustar
+        bloques = [bloques[0][len(gancho):].strip(), *bloques[1:]]
     g["narracion"] = " ".join(b for b in [gancho, *bloques] if b)
     g["n_cierre"] = max(1, len(frases(castellano(bloques[-1]))))
     return g
@@ -200,6 +204,9 @@ def _intocable(i, n, g):
     return i == 0 or i >= n - g.get("n_cierre", 1)
 
 
+CORTA = {"largo": 9, "short": 6}  # «golpe corto»: el micro-ensayo del Short usa frases de 6-20 palabras a propósito
+
+
 def sanear(g, modo):
     """Limpieza en Python (antes, reescrituras con Gemini): inglés y abreviaturas traducidos, fechas al principio,
     y se quitan las frases del cuerpo que siguen con inglés o los golpes cortos de relleno (sin cifra ni palabra clave)."""
@@ -208,7 +215,7 @@ def sanear(g, modo):
     cuerpo, corta_previa = [], False
     for i, f in enumerate(fs):
         esencial = _intocable(i, len(fs), g) or _tiene_clave(f, claves) or re.search(r"\d", f)
-        corta = len(f.split()) < 9
+        corta = len(f.split()) < CORTA[modo]
         if i and not esencial and (_ingles(f) or len(f.split()) < 5 or (corta and corta_previa)):
             print(f"  Frase quitada en Python: «{f}»")
             continue
@@ -252,23 +259,25 @@ def cambiar_gancho(g):
 def escribir_guion(inv, modo):
     """UNA llamada: guion + ganchos + escenario + visuales + metadatos; lo demás se arregla en Python (sanear)."""
     n = CONFIG[modo]["palabras"][1]  # se pide el máximo: Gemini (sobre todo flash-lite) suele quedarse corto
-    max_gancho = 9 if modo == "short" else 12
+    max_gancho = 10 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
-    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 8}
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 10}
     cacheado = cache_local.leer("guiones", cache_key)
     if cacheado:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")
         return cacheado
     arco = inv.get("arco") or {}
     dialecto = "español latino neutro" if modo == "short" else "español neutro/castellano documental"
-    gancho_txt = "en 6 a 8 palabras como mucho (menos de 2 segundos)" if modo == "short" else "en 12 palabras como mucho (menos de 4 segundos)"
-    formato_txt = "vertical (YouTube Short de 38 a 58 s)" if modo == "short" else "documental horizontal de 7 a 9 minutos"
+    formato_txt = "vertical (YouTube Short de 28 a 35 s)" if modo == "short" else "documental horizontal de 7 a 9 minutos"
+    # el Short defiende UNA tesis: la idea que pidió el usuario (ángulo) antes que el arco enciclopédico del artículo
+    tesis = (inv.get("angulo") or arco.get("planteamiento", "")) if modo == "short" else arco.get("planteamiento", inv.get("angulo", ""))
+    cuerpo = CUERPO[modo].format(
+        dialecto=dialecto, gancho_txt="en 12 palabras como mucho (menos de 4 segundos)", planteamiento=tesis,
+        obstaculo=arco.get("obstaculo", "-"), solucion=arco.get("solucion", "-"), impacto=arco.get("impacto", "-"))
     for intento in range(2):  # el 2.º intento solo si el JSON llega roto y aún queda presupuesto (gemini.TOPE)
-        r, _, modelo = generar(P_GUION.format(
-            formato=formato_txt, tema=inv["tema"], n=n, dialecto=dialecto, gancho_txt=gancho_txt,
-            planteamiento=arco.get("planteamiento", inv.get("angulo", "")), obstaculo=arco.get("obstaculo", "-"),
-            solucion=arco.get("solucion", "-"), impacto=arco.get("impacto", "-"), hechos=_hechos(inv),
-            v_min=max(5, n // 7), v_max=max(8, n // 5)), json_mode=True, temperatura=0.7)
+        r, _, modelo = generar(P_GUION.format(formato=formato_txt, tema=inv["tema"], n=n, dialecto=dialecto, cuerpo=cuerpo,
+                                              hechos=_hechos(inv), v_min=max(5, n // 7), v_max=max(8, n // 5)),
+                               json_mode=True, temperatura=0.7)
         try:
             g = extraer_json(r)
         except ValueError as e:
@@ -314,8 +323,8 @@ def problemas(texto, modo="largo"):
     ing = _ingles(texto)
     abr = sorted(set(ABREVIATURAS.findall(texto)))
     gancho = len(re.split(r"(?<=[.!?])\s+", texto.strip())[0].split())
-    max_gancho = 9 if modo == "short" else 12
-    cortas = [len(f.split()) < 9 for f in re.split(r"(?<=[.!?])\s+", texto.strip())[1:]]  # el gancho va aparte
+    max_gancho = 10 if modo == "short" else 12
+    cortas = [len(f.split()) < CORTA[modo] for f in re.split(r"(?<=[.!?])\s+", texto.strip())[1:]]  # el gancho va aparte
     seguidas = any(a and b for a, b in zip(cortas, cortas[1:])) or sum(cortas) > 4
     return ([f"palabras en inglés: {', '.join(ing)}"] if ing else []) + ([f"abreviaturas: {', '.join(abr)}"] if abr else []) + \
         ([f"el gancho tiene {gancho} palabras (máximo {max_gancho})"] if gancho > max_gancho else []) + \
@@ -330,6 +339,10 @@ def duracion_gancho(texto, pal):
     return next((b for a, b, _ in pal if abs(a - ini) < 1e-6), ini + .5)
 
 
+TONO = {"largo": "Tono documental cinematográfico, no de enciclopedia, con frases de 12 a 28 palabras y algún golpe corto de 5 a 9,",
+        "short": "Micro-ensayo directo en segunda persona («tú») con UNA sola tesis, frases claras de 6 a 20 palabras,"}
+
+
 def queda_presupuesto():
     return not gemini.TOPE or gemini.llamadas < gemini.TOPE
 
@@ -341,7 +354,8 @@ def reajustar(g, inv, n, modo):
     gancho = fs[0]
     r, _, _ = generar(P_REAJUSTAR.format(n=n - len(gancho.split()), actual=actual - len(gancho.split()), gancho=gancho,
                                          claves=", ".join(f"«{v['clave']}»" for v in g["visuales"]),
-                                         hechos=_hechos(inv), narracion=" ".join(fs[1:])), json_mode=True, temperatura=0.4)
+                                         hechos=_hechos(inv), narracion=" ".join(fs[1:]), tono=TONO[modo]),
+                      json_mode=True, temperatura=0.4)
     try:
         j = extraer_json(r)
     except ValueError:
@@ -373,7 +387,7 @@ def locucion(g, inv, modo, tmp):
     """UNA toma continua a velocidad fija: la duración se encaja solo reescribiendo el guion (nunca acelerando la voz)."""
     (dmin, dmax), (pmin, pmax), tope = CONFIG[modo]["dur"], CONFIG[modo]["palabras"], CONFIG[modo]["tope"]
     voz_nombre = voz.VOZ_SHORT if modo == "short" else voz.VOZ_LARGO
-    tope_gancho = 2.5 if modo == "short" else 4.0
+    tope_gancho = 4.5 if modo == "short" else 4.0  # gancho del Short: 10 palabras
     mp3 = tmp / "voz.mp3"
     ultima = 4  # 5 tomas (edge-tts no gasta Gemini): da margen para medir tras cada reajuste y tras el respaldo en Python
     for intento in range(ultima + 1):
@@ -527,6 +541,8 @@ _g = componer({"visuales": []}, "Gancho del choque.", ["Planteo largo sin clave 
                                                        "Mecanismo de relleno sin clave.", "Conclusión uno sin clave. Remate final memorable."])
 assert _g["n_cierre"] == 2 and recortar(_g, 100)
 assert _g["narracion"] == "Gancho del choque. Conclusión uno sin clave. Remate final memorable.", _g  # gancho y cierre intactos
+assert componer({}, "¿Y si no bastara?", ["¿Y si no bastara? Crees que sí.", "B.", "C.", "D."])["narracion"] == \
+    "¿Y si no bastara? Crees que sí. B. C. D."  # el gancho repetido por Gemini no se oye dos veces
 _silencio.__exit__(None, None, None)
 
 if __name__ == "__main__":

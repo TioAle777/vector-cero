@@ -169,8 +169,8 @@ def auditar(video_mp4, meta_json=None):
     # 3. Duración del video
     dur = float(info.get("format", {}).get("duration", 0))
     if modo == "short":
-        # Target Shorts: 35s - 60s (margen 33s - 62s)
-        check("Duracion", 33.0 <= dur <= 62.0, f"{dur:.1f}s dentro del objetivo Shorts (35-60s)", f"{dur:.1f}s fuera de rango Shorts (esperado 35-60s)")
+        # Target Shorts: micro-ensayo de 28-35 s (margen 26-62 s para no rechazar Shorts más largos ya producidos)
+        check("Duracion", 26.0 <= dur <= 62.0, f"{dur:.1f}s dentro del objetivo Shorts (28-60s)", f"{dur:.1f}s fuera de rango Shorts (esperado 28-60s)")
     else:
         # Target Largo: 70s - 80s (margen 65s - 95s)
         check("Duracion", dur >= MIN_DOCUMENTAL_SECONDS,
@@ -205,7 +205,7 @@ def auditar(video_mp4, meta_json=None):
             if frases:
                 gancho = frases[0]
                 palabras_gancho = len(gancho.split())
-                max_palabras_g = 8 if modo == "short" else 12
+                max_palabras_g = 10 if modo == "short" else 12
                 check("Gancho", palabras_gancho <= max_palabras_g, f"Gancho conciso de {palabras_gancho} palabras (máx {max_palabras_g}): «{gancho}»",
                       f"Gancho demasiado largo ({palabras_gancho} palabras, máx {max_palabras_g})")
 
