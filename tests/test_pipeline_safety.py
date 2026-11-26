@@ -29,6 +29,9 @@ class FakeAPIError(Exception):
 
 
 class PipelineSafetyTests(unittest.TestCase):
+    def setUp(self):
+        gemini.llamadas = 0  # el tope GEMINI_TOPE_VIDEO es por video: cada prueba empieza de cero
+
     def test_ffmpeg_locator_prefers_configured_existing_install(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -42,7 +45,7 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
         self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 4", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertIn("guion_schema\": 5", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -127,7 +130,9 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_long_videos_remain_on_sunday_bogota(self):
         bogota = ZoneInfo("America/Bogota")
         now = datetime(2026, 11, 25, 14, 0, tzinfo=bogota)
-        next_upload = subir_youtube.proxima_publicacion(ahora=now, tipo="largo")
+        # hermética: el .env local puede fijar otra ZONA_HORARIA u HORA_LARGO
+        with patch.dict(subir_youtube.HORAS, {"short": "19:00", "largo": "18:00"}):
+            next_upload = subir_youtube.proxima_publicacion(ahora=now, tipo="largo", zona=bogota)
         local = next_upload.astimezone(bogota)
         self.assertEqual((local.weekday(), local.hour, local.minute), (6, 18, 0))
         self.assertEqual(local.date().isoformat(), "2026-11-29")
@@ -191,7 +196,7 @@ class PipelineSafetyTests(unittest.TestCase):
 
     def test_autopilot_targets_short_daily_and_long_sunday(self):
         bogota = ZoneInfo("America/Bogota")
-        with patch.object(autopiloto, "publicado", return_value=False):
+        with patch.object(autopiloto, "publicado", return_value=False), patch.object(autopiloto, "ZONA", bogota):
             weekday = autopiloto.pendientes(datetime(2026, 11, 25, 14, 0, tzinfo=bogota))
             sunday = autopiloto.pendientes(datetime(2026, 11, 29, 14, 0, tzinfo=bogota))
         self.assertEqual(weekday, ["short"])

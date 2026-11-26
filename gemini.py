@@ -43,7 +43,7 @@ ESPERA_INLINE_MAX = max(0.0, float(os.getenv("GEMINI_ESPERA_INLINE_MAX", "8")))
 JITTER_MAX = max(0.0, float(os.getenv("GEMINI_JITTER_MAX", "0.8")))
 ESTADO_PATH = RAIZ / "salida" / ".gemini_availability.json"
 # Tope de llamadas a generar() por video (crear_video pone llamadas = 0 al empezar); 0 = sin tope.
-TOPE = max(0, int(os.getenv("GEMINI_TOPE_VIDEO", "3")))
+TOPE = max(0, int(os.getenv("GEMINI_TOPE_VIDEO", "4")))
 llamadas = 0
 AVISO_API_KEY = """
 ========================================================================

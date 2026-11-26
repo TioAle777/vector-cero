@@ -106,13 +106,16 @@ Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatu
 "ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
 "visuales": [{{"clave": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
-# Única reescritura que queda en Gemini: alargar una locución corta, y solo si queda presupuesto (gemini.TOPE).
-P_REESCALAR = """Reescribe esta narración de ALESSANDRO para que tenga {n} palabras (ahora tiene {actual}).
-Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental cinematográfico
-y estas palabras clave EXACTAS en este mismo orden: {claves}.
-Frases de 12 a 28 palabras con algún golpe corto de impacto de 5 a 9; la primera (el gancho) de 12 palabras como mucho,
-directa al choque. Tono cinematográfico, no de enciclopedia. Para alargar: AÑADE frases nuevas completas con otros hechos de la lista
-(no estires las frases existentes). Para acortar: elimina relleno o la frase menos importante.
+# Única reescritura que queda en Gemini: reajustar la duración mientras quede presupuesto (gemini.TOPE).
+P_REAJUSTAR = """Reajusta esta narración de ALESSANDRO a unas {n} palabras (ahora tiene {actual}) sin perder calidad narrativa.
+El gancho que la abre se queda EXACTAMENTE igual y no lo repitas: «{gancho}».
+Devuelve el resto como el mismo relato continuo con sus 4 fases COMPLETAS, en orden y todas con contenido:
+planteamiento (el giro que plantea el conflicto) -> obstaculo -> solucion (el mecanismo) -> impacto (la conclusión que da
+sentido a todo y cierra con una idea memorable). Tono documental cinematográfico y estas palabras clave EXACTAS en este
+mismo orden: {claves}.
+Frases de 12 a 28 palabras con algún golpe corto de impacto de 5 a 9. Tono cinematográfico, no de enciclopedia.
+Para alargar: AÑADE frases nuevas completas con otros hechos de la lista (no estires las frases existentes).
+Para acortar: condensa y quita relleno repartiendo el recorte entre las fases; nunca elimines una fase ni la conclusión.
 - Todos los años y cifras SIEMPRE con dígitos al estilo de España (1952 · 82 km · 2.450 m · 316.907 · 27,4), NUNCA con palabras
   ("mil novecientos cincuenta y dos", "ochenta y dos"), copiados tal cual de los hechos. Sin punto y coma, dos puntos
   ni rayas: solo puntos y comas, para que la voz fluya sin pausas raras.
@@ -122,9 +125,9 @@ directa al choque. Tono cinematográfico, no de enciclopedia. Para alargar: AÑA
   Pon los años y fechas al PRINCIPIO de la frase ("En 1992, ..."), nunca cerrando una frase larga: el narrador los parte.
 Respeta la cronología y no inventes relaciones de causa-efecto. No inventes datos; solo estos hechos verificados:
 {hechos}
-NARRACIÓN:
+NARRACIÓN (sin el gancho):
 {narracion}
-Devuelve SOLO JSON: {{"narracion": "..."}}"""
+Devuelve SOLO JSON: {{"relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}}}}"""
 
 
 def palabras(g):
@@ -161,6 +164,18 @@ def _tiene_clave(f, claves):
     return any(c and c in f for c in claves)
 
 
+def componer(g, gancho, bloques):
+    """Gancho + 4 fases en un único texto (una sola toma de voz); recuerda cuántas frases forman la conclusión."""
+    g["narracion"] = " ".join(b for b in [gancho, *bloques] if b)
+    g["n_cierre"] = max(1, len(frases(castellano(bloques[-1]))))
+    return g
+
+
+def _intocable(i, n, g):
+    """Ni el gancho (frase 0) ni la conclusión (fase de impacto completa) se cortan nunca en Python."""
+    return i == 0 or i >= n - g.get("n_cierre", 1)
+
+
 def sanear(g, modo):
     """Limpieza en Python (antes, reescrituras con Gemini): inglés y abreviaturas traducidos, fechas al principio,
     y se quitan las frases del cuerpo que siguen con inglés o los golpes cortos de relleno (sin cifra ni palabra clave)."""
@@ -168,7 +183,7 @@ def sanear(g, modo):
     fs = [adelantar_fecha(f) for f in frases(castellano(g["narracion"]))]
     cuerpo, corta_previa = [], False
     for i, f in enumerate(fs):
-        esencial = i == 0 or i == len(fs) - 1 or _tiene_clave(f, claves) or re.search(r"\d", f)
+        esencial = _intocable(i, len(fs), g) or _tiene_clave(f, claves) or re.search(r"\d", f)
         corta = len(f.split()) < 9
         if i and not esencial and (_ingles(f) or len(f.split()) < 5 or (corta and corta_previa)):
             print(f"  Frase quitada en Python: «{f}»")
@@ -184,10 +199,11 @@ def sanear(g, modo):
 
 
 def recortar(g, sobran):
-    """Locución larga: se quitan frases enteras del cuerpo (primero las que no llevan palabra clave ni cifra, y las más largas)."""
+    """Último respaldo (tope de Gemini agotado) para una locución larga: se quitan frases enteras del cuerpo, primero las
+    que no llevan palabra clave ni cifra y las más largas; nunca el gancho ni la conclusión."""
     claves = [v["clave"] for v in g["visuales"]]
     fs = frases(g["narracion"])
-    orden = sorted(range(1, len(fs) - 1), key=lambda i: (_tiene_clave(fs[i], claves), bool(re.search(r"\d", fs[i])), -len(fs[i].split())))
+    orden = sorted((i for i in range(len(fs)) if not _intocable(i, len(fs), g)), key=lambda i: (_tiene_clave(fs[i], claves), bool(re.search(r"\d", fs[i])), -len(fs[i].split())))
     fuera = set()
     for i in orden:
         if sobran <= 0:
@@ -211,10 +227,10 @@ def cambiar_gancho(g):
 
 def escribir_guion(inv, modo):
     """UNA llamada: guion + ganchos + escenario + visuales + metadatos; lo demás se arregla en Python (sanear)."""
-    n = CONFIG[modo]["palabras"][1]  # se pide el máximo: recortar es gratis, alargar cuesta otra llamada
+    n = CONFIG[modo]["palabras"][1]  # se pide el máximo: Gemini (sobre todo flash-lite) suele quedarse corto
     max_gancho = 9 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
-    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 4}
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 5}
     cacheado = cache_local.leer("guiones", cache_key)
     if cacheado:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")
@@ -244,7 +260,7 @@ def escribir_guion(inv, modo):
         g["ganchos"] = [x if re.search(r"[.!?]$", x) else x + "." for x in ganchos]
         validos = [x for x in g["ganchos"] if len(x.split()) <= max_gancho and not _ingles(x)]
         gancho = (validos or sorted(g["ganchos"], key=lambda x: len(x.split())) or [""])[0]
-        g["narracion"] = " ".join(b for b in [gancho, *bloques] if b)  # un único texto continuo para una única toma de voz
+        componer(g, gancho, bloques)
         g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
         g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
         g = sanear(g, modo)
@@ -290,21 +306,31 @@ def duracion_gancho(texto, pal):
     return next((b for a, b, _ in pal if abs(a - ini) < 1e-6), ini + .5)
 
 
-def alargar(g, inv, n, modo):
-    """Única reescritura con Gemini (una llamada, sin reintentos): solo si la locución se queda corta y queda presupuesto."""
-    actual = palabras(g)
-    r, _, _ = generar(P_REESCALAR.format(n=n, actual=actual, claves=", ".join(f"«{v['clave']}»" for v in g["visuales"]),
-                                         hechos=_hechos(inv), narracion=g["narracion"]), json_mode=True, temperatura=0.4)
+def queda_presupuesto():
+    return not gemini.TOPE or gemini.llamadas < gemini.TOPE
+
+
+def reajustar(g, inv, n, modo):
+    """Duración fuera de rango: Gemini reescribe el relato a ~n palabras con el MISMO gancho y las 4 fases completas
+    (una llamada). Devuelve True si se aplicó; si no mejora, se queda la versión anterior."""
+    actual, fs = palabras(g), frases(g["narracion"])
+    gancho = fs[0]
+    r, _, _ = generar(P_REAJUSTAR.format(n=n - len(gancho.split()), actual=actual - len(gancho.split()), gancho=gancho,
+                                         claves=", ".join(f"«{v['clave']}»" for v in g["visuales"]),
+                                         hechos=_hechos(inv), narracion=" ".join(fs[1:])), json_mode=True, temperatura=0.4)
     try:
         j = extraer_json(r)
     except ValueError:
         j = {}
-    nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
-    if len(nueva.split()) > actual and len(frases_malas(nueva)) <= 1:  # si no, se queda la versión anterior
-        g["narracion"] = nueva
-        g = sanear(g, modo)
-    print(f"  Alargado: {actual} -> {palabras(g)} palabras (objetivo {n})")
-    return g
+    relato = j.get("relato") if isinstance(j, dict) and isinstance(j.get("relato"), dict) else {}
+    bloques = [" ".join(str(relato.get(f, "")).split()) for f in FASES]
+    nuevo = componer(dict(g), gancho, bloques)
+    if all(bloques) and len(frases_malas(nuevo["narracion"])) <= 1 and abs(palabras(nuevo) - n) < abs(actual - n):
+        g.update(sanear(nuevo, modo))
+        print(f"  Reajustado con Gemini: {actual} -> {palabras(g)} palabras (objetivo {n}), 4 fases completas")
+        return True
+    print(f"  Reajuste descartado (fases incompletas, frases rotas o no se acercó a {n} palabras): sigue la versión anterior")
+    return False
 
 
 def cifras_juntas(g):
@@ -323,9 +349,8 @@ def locucion(g, inv, modo, tmp):
     voz_nombre = voz.VOZ_SHORT if modo == "short" else voz.VOZ_LARGO
     tope_gancho = 2.5 if modo == "short" else 4.0
     mp3 = tmp / "voz.mp3"
-    if palabras(g) > pmax * 1.15:  # recortar antes de gastar una toma de voz (las tomas no gastan Gemini)
-        recortar(g, palabras(g) - pmax)
-    for intento in range(4):
+    ultima = 4  # 5 tomas (edge-tts no gasta Gemini): da margen para medir tras cada reajuste y tras el respaldo en Python
+    for intento in range(ultima + 1):
         g["narracion"] = voz.limpiar(g["narracion"])  # un párrafo, sin ; : ni rayas, cifras en dígitos: voz sin cortes
         cifras_juntas(g)
         pal = voz.narrar(g["narracion"], mp3, voz_nombre=voz_nombre)
@@ -338,20 +363,24 @@ def locucion(g, inv, modo, tmp):
             break
         por_segundo = len(pal) / pal[-1][1]
         cambio = False
-        if total > dmax:
-            cambio = recortar(g, round((total - (dmin + dmax) / 2) * por_segundo))
-        elif total < dmin and intento == 0 and (not gemini.TOPE or gemini.llamadas < gemini.TOPE):
-            g, cambio = alargar(g, inv, round(((dmin + dmax) / 2 - voz.COLA) * por_segundo), modo), True
+        if not dmin <= total <= dmax:
+            objetivo = round(((dmin + dmax) / 2 - voz.COLA) * por_segundo)
+            for _ in range(2):  # Gemini reajusta mientras quede presupuesto (2 como mucho por toma, también sin tope)
+                if cambio or not queda_presupuesto():
+                    break
+                cambio = reajustar(g, inv, objetivo, modo)
+            if not cambio and not queda_presupuesto() and total > dmax:  # último respaldo: tope agotado
+                cambio = recortar(g, palabras(g) - objetivo)
         if gancho > tope_gancho:
             cambio = cambiar_gancho(g) or cambio
         if cortes:  # la frase que cierra con esa cifra pasa a empezar por ella
             antes = g["narracion"]
             g["narracion"] = " ".join(adelantar_fecha(f, 0) if any(c in f for c, _ in cortes) else f for f in frases(antes))
             cambio = cambio or g["narracion"] != antes
-        if not cambio or intento == 3:
-            # sin más arreglos posibles en Python: se tolera hasta el tope por arriba y un 10 % por abajo
+        if not cambio or intento == ultima:
+            # sin más arreglos posibles: se tolera hasta el tope por arriba y un 10 % por abajo
             if dmin * 0.9 <= total <= tope:
-                print("  Toma aceptada con avisos (no se gasta Gemini en reescribir).")
+                print("  Toma aceptada con avisos (sin presupuesto de Gemini ni arreglos posibles en Python).")
                 break
             raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tolerado {dmin * 0.9:.0f}-{tope:.0f}s)")
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
@@ -466,6 +495,10 @@ assert cambiar_gancho(_g) and _g["narracion"].startswith("Gancho corto aquí. Cu
 _g = {"narracion": "Gancho. " + "Frase de relleno sin clave alguna aquí. " * 3 + "La compuerta cerró. Fin del relato.",
       "visuales": [{"clave": "compuerta"}]}
 assert recortar(_g, 10) and "La compuerta cerró." in _g["narracion"] and palabras(_g) == 14, _g  # 28 - 2 frases de 7
+_g = componer({"visuales": []}, "Gancho del choque.", ["Planteo largo sin clave ninguna aquí dentro.", "Giro de relleno sin clave alguna.",
+                                                       "Mecanismo de relleno sin clave.", "Conclusión uno sin clave. Remate final memorable."])
+assert _g["n_cierre"] == 2 and recortar(_g, 100)
+assert _g["narracion"] == "Gancho del choque. Conclusión uno sin clave. Remate final memorable.", _g  # gancho y cierre intactos
 _silencio.__exit__(None, None, None)
 
 if __name__ == "__main__":

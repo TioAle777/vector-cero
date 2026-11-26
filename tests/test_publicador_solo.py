@@ -3,9 +3,10 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import calendario
 import publicador_solo
@@ -55,7 +56,8 @@ class SafePublisherTests(unittest.TestCase):
         calendar_data = {"items": [item]}
         video = Path("C:/production/approved.mp4")
         meta = {"modo": "short", "titulo": "Video aprobado"}
-        date = datetime(2026, 11, 26, 0, 0, tzinfo=timezone.utc)
+        # siempre en el futuro: una fecha fija caduca y el publicador (bien hecho) la reprograma
+        date = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
         with patch.object(publicador_solo, "seguridad_ok", return_value=(True, "ok")), \
              patch.object(calendario, "cargar_calendario", return_value=calendar_data), \
              patch.object(publicador_solo, "_candidato", return_value=(video, meta, date)), \
@@ -83,6 +85,7 @@ class SafePublisherTests(unittest.TestCase):
                     "estado_calidad": "aprobado", "estado_subida": "listo_para_subir",
                     "fecha_programada_utc": scheduled, "archivo_mp4": str(video)}
             with patch.object(publicador_solo, "ROOT", root), \
+                 patch.object(publicador_solo, "ZONE", ZoneInfo("America/Bogota")), \
                  patch.object(publicador_solo.revisar_calidad, "auditar", return_value={"aprobado": True}) as audit:
                 candidate = publicador_solo._candidato(item, now)
                 audit.assert_called_once()
