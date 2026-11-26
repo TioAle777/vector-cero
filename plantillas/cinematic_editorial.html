@@ -110,6 +110,7 @@ const ICONOS={
   lapida:[['fs','M26 92V40a24 24 0 0 1 48 0v52Z','paper'],['s','M50 40v28M40 50h20'],['s','M14 92h72']],
   tren:[['fs','M18 20h56a10 10 0 0 1 10 10v40H18Z','coral'],['fs','M26 30h18v14H26zM50 30h18v14H50z','white'],['fs','M30 78a7 7 0 1 0 .01 0ZM62 78a7 7 0 1 0 .01 0Z','ink'],['s','M8 92h84']],
   gota:[['fs','M50 8C62 30 78 46 78 62a28 28 0 0 1-56 0c0-16 16-32 28-54Z','blue'],['s','M38 64c0 8 6 14 12 14','white']],
+  iceberg:[['f','M0 58h100v42H0z','blue'],['fs','M22 58L40 22l10 10 10-18 20 44Z','white'],['f','M18 58h66L70 92H30Z','white'],['s','M18 58h66','blue'],['s','M38 70l8 6M58 78l6-4','blue']],
 };
 const P2={},path2d=d=>P2[d]||(P2[d]=new Path2D(d));
 const ACENTO={amarillo:PAL.gold,verde:PAL.mint,rojo:PAL.coral,azul:PAL.blue};
@@ -132,6 +133,23 @@ function drawTitular(t,key,f){  // sin dibujo literal posible: la propia palabra
   const m=Math.min(W,H),k=String(key||'').toUpperCase();if(!k)return;const p=ease(clamp(t/.45));
   X.save();X.translate(W*.5,H*.52);X.rotate(-.04);X.scale(.7+.3*p,.7+.3*p);X.globalAlpha=p;fitText(k,0,0,W*.8,m*.16,PAL.ink,950);
   X.fillStyle=ACENTO[f.color]||PAL.gold;X.fillRect(-W*.3,m*.1,W*.6*ease(clamp((t-.2)/.5)),m*.025);X.restore()}
+// ---------- ilustración generativa de la escena (svg_escena de Gemini ya validado en Python: solo trazados, paleta y clases)
+// anim-trazar: el contorno se dibuja y luego entra el relleno · anim-flotar: vaivén · anim-pulso: late · anim-subir: sube y aparece
+function drawEscena(dib,t,key){const m=Math.min(W,H),S=m*(VERT?.7:.58),cx=W*.5,cy=H*.52,x0=cx-S/2,y0=cy-S/2,R=S*.06;
+  X.save();X.shadowColor='rgba(24,35,38,.28)';X.shadowBlur=S*.06;X.shadowOffsetY=S*.025;X.fillStyle='#F2F0EA';X.beginPath();X.roundRect(x0,y0,S,S,R);X.fill();X.restore();
+  X.save();X.beginPath();X.roundRect(x0,y0,S,S,R);X.clip();X.translate(x0,y0);X.scale(S/400,S/400);X.lineCap='round';X.lineJoin='round';
+  dib.forEach((e,i)=>{const d=t-.05*i,trazar=e.a==='anim-trazar';X.save();if(e.m)X.transform(...e.m);
+    let a=(e.o??1)*(trazar?1:clamp(d/.25));
+    if(e.a==='anim-flotar')X.translate(0,7*Math.sin(t*2.2+i));
+    if(e.a==='anim-pulso'){const s=1+.07*Math.sin(t*4.2+i);X.translate(e.c[0],e.c[1]);X.scale(s,s);X.translate(-e.c[0],-e.c[1])}
+    if(e.a==='anim-subir'){const p=ease(clamp(d/.55));X.translate(0,46*(1-p));a*=p}
+    X.globalAlpha*=clamp(a);
+    if(e.t!==undefined){X.fillStyle=e.f;X.font=`${e.fw} ${e.fs}px "Aptos","Segoe UI",Arial,sans-serif`;X.textAlign=e.ta;X.textBaseline='alphabetic';X.fillText(e.t,e.x,e.y)}
+    else{const P=path2d(e.d);
+      if(e.f!=='none'){X.save();if(trazar)X.globalAlpha*=clamp((d-.5)/.35);X.fillStyle=e.f;X.fill(P);X.restore()}
+      if(e.s!=='none'){X.strokeStyle=e.s;X.lineWidth=e.w;if(trazar){X.setLineDash([1600,1600]);X.lineDashOffset=1600*(1-ease(clamp(d/.9)))}X.stroke(P)}}
+    X.restore()});
+  X.restore();if(key)pill(String(key).toUpperCase().slice(0,24),cx,y0+S+m*.06,PAL.ink)}
 const EXTRA={habito:drawHabit,linea_tiempo:drawTimeline,decision:drawChoice,telefono:drawPhone,libro:drawBook,red:drawNetwork,espejo:drawMirror};
 function dibujarMotivo(nombre,t,key,f,variant){if(ICONOS[nombre])drawIcon(nombre,t,key,f);else if(nombre==='cifra')drawCifra(t,key,f);
   else if(EXTRA[nombre])EXTRA[nombre](t,key,variant);else drawTitular(t,key,f)}
@@ -189,7 +207,8 @@ function drawObserver(t,acc){  // el Observador: gesto y expresión según la ac
   X.beginPath();if(acc==='sorpresa')X.ellipse(0,13,5,7,0,0,Math.PI*2);else if(acc==='preocupado')X.arc(0,22,8,Math.PI*1.15,Math.PI*1.85);else X.arc(0,8,9,Math.PI*.15,Math.PI*.85);X.stroke();X.restore()}
 function capaSujeto(t,f,kind,key,variant,motifT){LX.clearRect(0,0,W,H);X=LX;const entry=ease(clamp(motifT/.3)),zoom=.92+.08*entry;
   X.save();X.globalAlpha=entry;X.translate(W*.5,H*.56+H*.03*(1-entry));X.scale(zoom,zoom);X.translate(-W*.5,-H*.56);
-  if(f.motivo)dibujarMotivo(f.motivo,motifT,key,f,variant);else drawMotif(kind,motifT,key,variant);X.restore();  // planes antiguos: motivo genérico
+  if(f.dibujo&&f.dibujo.length)drawEscena(f.dibujo,motifT,key);  // ilustración propia de la frase
+  else if(f.motivo)dibujarMotivo(f.motivo,motifT,key,f,variant);else drawMotif(kind,motifT,key,variant);X.restore();  // respaldo: iconos / planes antiguos
   drawObserver(t,f.accion||'');X=MX;
   TX.globalCompositeOperation='source-over';TX.clearRect(0,0,W,H);TX.drawImage(L,0,0);TX.globalCompositeOperation='source-in';TX.fillStyle='rgba(255,214,90,.95)';TX.fillRect(0,0,W,H);TX.globalCompositeOperation='source-over'}
 function pintarSujeto(st,sh,alpha){const rim=Math.min(W,H)*.0045/st.s;X.save();X.globalAlpha=alpha;aplicar(st,sh);X.drawImage(T,-rim,-rim);X.drawImage(L,0,0);X.restore()}  // luz de borde dorada desde arriba-izquierda (los rayos)

@@ -36,6 +36,18 @@ ESCENARIOS = """"rascacielos" (ciudad, finanzas, corporaciones, riqueza, socieda
   "cable" (geopolítica, comunicaciones globales), "puerto" (comercio, mercados, economía, intercambio), "gravedad" (caída de sistemas, mente, psicología, leyes universales),
   "acueducto" (Roma, civilizaciones de la antigüedad, historia, recursos), "presa" (imperios, contención, energía, poder acumulado), "puente" (estrategia, historia, alianzas, diplomacia),
   "tunel" (disciplina, introspección, superar obstáculos), "tren" (revolución industrial, progreso, tiempo), "esclusa" (movilidad social, ascensos y trampas), "geotermica" (fuerzas de transformación, crisis)"""
+SVG_POR_GUION = 12  # ilustraciones propias por guion: más dispararía la respuesta en los largos (cientos de visuales)
+# few-shot: sin ejemplo, flash-lite devolvía «un cuadrado con el año» (2 elementos) en 6 de 19 escenas
+SVG_EJEMPLO = ("<svg viewBox='0 0 400 400'><rect width='400' height='400' fill='#F2F0EA'/>"
+               "<path d='M0 300 Q100 280 200 300 T400 300 V400 H0Z' fill='#38BDF8'/>"
+               "<polygon points='300,120 330,120 345,300 285,300' fill='#F2F0EA' stroke='#242424' stroke-width='6' class='anim-subir'/>"
+               "<rect x='292' y='90' width='46' height='34' fill='#F5C400' stroke='#242424' stroke-width='6' class='anim-pulso'/>"
+               "<polygon points='338,100 400,70 400,140' fill='#F5C400' opacity='0.5' class='anim-pulso'/>"
+               "<path d='M60 270 L180 270 L160 300 L80 300Z' fill='#242424' class='anim-flotar'/>"
+               "<line x1='120' y1='270' x2='120' y2='200' stroke='#242424' stroke-width='6' class='anim-trazar'/>"
+               "<polygon points='124,205 170,262 124,262' fill='#EF4444' class='anim-flotar'/>"
+               "<path d='M20 60 Q60 40 100 60' fill='none' stroke='#242424' stroke-width='5' class='anim-trazar'/></svg>")
+assert len(motor.svg_a_dibujo(SVG_EJEMPLO)) == 9  # el ejemplo pasa el validador con todos sus elementos
 
 R_VISUALES = """VISUALES: crea un storyboard editorial original, no una única ilustración panorámica ni una plantilla de cuatro planos repetida.
 Divide la historia en cuatro actos narrativos: gancho/conflicto, contexto que lo vuelve personal, mecanismo o revelación,
@@ -48,6 +60,15 @@ la frase: objeto, gesto, contraste, secuencia, lugar o dato específico. La figu
 - "motivo": el dibujo que ilustra LITERALMENTE el sustantivo de esa frase (presos o guardias -> "prision", dinero -> "dinero",
   una ley -> "balanza", una caída -> "grafica_caida"); uno de: """ + ", ".join(sorted(motor.FIGURAS)) + """.
   Un año -> "calendario", una cifra -> "cifra"; si ningún dibujo corresponde de verdad, "titular" (nunca uno que no venga a cuento).
+- "svg_escena": OBLIGATORIO en las """ + str(SVG_POR_GUION) + """ primeras escenas (en las demás, ""): una ilustración vectorial ORIGINAL
+  de una pequeña ESCENA (objetos, personas, lugar, acción) que muestre LITERALMENTE lo que dice esa frase (un barco que
+  se hunde, botes salvavidas contados, una ley firmada...), no un icono genérico ni un número dentro de un cuadrado.
+  Formato estricto: <svg viewBox='0 0 400 400'> ... </svg> con comillas SIMPLES en los atributos, de 6 a 16 elementos,
+  menos de 1200 caracteres, solo path, circle, rect, line, polygon, polyline, ellipse, g y text (2 palabras como
+  mucho); sin style, script, imágenes, enlaces, filtros ni degradados. Colores SOLO #F2F0EA (fondo), #F5C400, #242424,
+  #38BDF8 y #EF4444. Anima con class: anim-trazar (contornos que se dibujan), anim-flotar, anim-pulso o anim-subir.
+  Ejemplo del nivel esperado (un faro avisa a un velero; NO lo copies, dibuja tu frase):
+  """ + SVG_EJEMPLO + """
 - "plano": elige "general", "detalle", "cenital", "perfil" o "macro" y alterna escala y perspectiva.
 - "accion" es opcional y solo describe una acción visible del protagonista si aporta a esa frase.
 - "color": "amarillo", "verde", "rojo" o "azul" solo si el color refuerza el sentido de la frase.
@@ -107,7 +128,7 @@ METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-
 "miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
 "ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
-"visuales": [{{"clave": "", "motivo": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
+"visuales": [{{"clave": "", "motivo": "", "svg_escena": "<svg viewBox='0 0 400 400'>...</svg>", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
 # Única reescritura que queda en Gemini: reajustar la duración mientras quede presupuesto (gemini.TOPE).
 P_REAJUSTAR = """Reajusta esta narración de ALESSANDRO a unas {n} palabras (ahora tiene {actual}) sin perder calidad narrativa.
@@ -233,7 +254,7 @@ def escribir_guion(inv, modo):
     n = CONFIG[modo]["palabras"][1]  # se pide el máximo: Gemini (sobre todo flash-lite) suele quedarse corto
     max_gancho = 9 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
-    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 6}
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 8}
     cacheado = cache_local.leer("guiones", cache_key)
     if cacheado:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")
@@ -333,7 +354,8 @@ def reajustar(g, inv, n, modo):
         g.update(sanear(nuevo, modo))
         print(f"  Reajustado con Gemini: {actual} -> {palabras(g)} palabras (objetivo {n}), 4 fases completas")
         return True
-    print(f"  Reajuste descartado (fases incompletas, frases rotas o no se acercó a {n} palabras): sigue la versión anterior")
+    print(f"  Reajuste descartado ({palabras(nuevo)} palabras para objetivo {n}, fases vacías {[f for f, b in zip(FASES, bloques) if not b]}, "
+          f"frases rotas {len(frases_malas(nuevo['narracion']))}): sigue la versión anterior")
     return False
 
 
@@ -373,7 +395,9 @@ def locucion(g, inv, modo, tmp):
                 if cambio or not queda_presupuesto():
                     break
                 cambio = reajustar(g, inv, objetivo, modo)
-            if not cambio and not queda_presupuesto() and total > dmax:  # último respaldo: tope agotado
+            # último respaldo: tope agotado o Gemini falló en esta toma (si no, una locución de 61,6 s abortaba el video
+            # aunque quedaba presupuesto: dos reajustes descartados seguidos y ningún recorte)
+            if not cambio and total > dmax:
                 cambio = recortar(g, palabras(g) - objetivo)
         if gancho > tope_gancho:
             cambio = cambiar_gancho(g) or cambio

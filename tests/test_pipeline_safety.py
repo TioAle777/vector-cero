@@ -45,7 +45,7 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
         self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 6", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertIn("guion_schema\": 8", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -236,6 +236,28 @@ class PipelineSafetyTests(unittest.TestCase):
         self.assertGreaterEqual(len(dibujados - {"cifra", "titular"}), 24)
         self.assertEqual(motor_cinematic.FIGURAS - dibujados, set())
         self.assertNotIn("text('CAMBIO'", template)  # sin gráficos con textos de relleno
+
+    def test_scene_svg_is_sanitized_and_invalid_scenes_fall_back_to_icons(self):
+        bueno = ("<svg viewBox='0 0 400 400'><rect width='400' height='400' fill='#F2F0EA'/>"
+                 "<path class='anim-trazar' d='M60 260 L340 260 L300 320 L100 320 Z' stroke='#242424' fill='#38BDF8'/>"
+                 "<circle class='anim-pulso' cx='200' cy='150' r='40' fill='#F5C400' onload='alert(1)'/>"
+                 "<line class='anim-trazar' x1='200' y1='190' x2='200' y2='260' stroke='#242424' stroke-width='6'/></svg>")
+        dib = motor_cinematic.svg_a_dibujo(bueno)
+        self.assertEqual([e["a"] for e in dib], ["", "anim-trazar", "anim-pulso", "anim-trazar"])
+        pobre = "<svg viewBox='0 0 400 400'><rect x='80' y='80' width='240' height='240'/><text x='110' y='220'>1908</text></svg>"
+        self.assertIsNone(motor_cinematic.svg_a_dibujo(pobre))  # un cuadrado con un año no es una ilustración
+        self.assertNotIn("alert", json.dumps(dib))
+        for malo in ("<svg viewBox='0 0 400 400'><script>alert(1)</script><foreignObject/></svg>",
+                     "<svg viewBox='0 0 800 800'><circle r='9'/><circle r='5'/></svg>", "no es svg", ""):
+            self.assertIsNone(motor_cinematic.svg_a_dibujo(malo))
+        texto = "El Titanic zarpó con veinte botes salvavidas. Solo había botes para la mitad del pasaje."
+        pal = [(i * 0.5, i * 0.5 + 0.4, w) for i, w in enumerate(texto.split())]
+        actos = motor_cinematic.planificar(texto, [{"clave": "Titanic", "svg_escena": bueno},
+                                                   {"clave": "botes", "svg_escena": "<svg><script/></svg>"}], pal, 9.0, "puerto")
+        focos = {f["clave"]: f for e in actos for f in e["focos"] if f["clave"]}
+        self.assertTrue(focos["Titanic"].get("dibujo"))  # ilustración propia de la frase
+        self.assertNotIn("dibujo", focos["botes"])         # SVG inválido: respaldo al icono
+        self.assertEqual(focos["botes"]["motivo"], "barco")
 
     def test_autopilot_targets_short_daily_and_long_sunday(self):
         bogota = ZoneInfo("America/Bogota")
