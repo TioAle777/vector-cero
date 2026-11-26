@@ -299,16 +299,16 @@ def escribir_guion(inv, modo):
         g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
         g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
         g = sanear(g, modo)
-        if palabras(g) < minimo:
-            print(f"  Guion rechazado (intento {intento + 1}): {palabras(g)} palabras, mínimo {minimo} ({modelo})")
-            continue
         print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales, gancho «{frases(g['narracion'])[0]}» ({modelo})")
+        if palabras(g) < minimo:  # se usa igual, pero no se cachea: cuando Gemini vuelva escribirá uno completo
+            print(f"  Aviso: guion corto ({palabras(g)} de {minimo} palabras); el video saldrá más breve de lo normal.")
+            return g
         try:
             cache_local.guardar("guiones", cache_key, g)
         except OSError as e:
             print(f"  Aviso: no se pudo guardar caché del guion ({type(e).__name__}).")
         return g
-    raise RuntimeError("Gemini no devolvió un relato continuo válido (si respondió el respaldo gratuito, espera a que Gemini vuelva y repite)")
+    raise RuntimeError("Gemini no devolvió un relato continuo válido")
 
 
 INGLES = set("""the of and in on at to with from by about approximately approx million millions billion billions thousand
@@ -425,11 +425,9 @@ def locucion(g, inv, modo, tmp):
             g["narracion"] = " ".join(adelantar_fecha(f, 0) if any(c in f for c, _ in cortes) else f for f in frases(antes))
             cambio = cambio or g["narracion"] != antes
         if not cambio or intento == ultima:
-            # sin más arreglos posibles: se tolera hasta el tope por arriba y un 10 % por abajo
-            if dmin * 0.9 <= total <= tope:
-                print("  Toma aceptada con avisos (sin presupuesto de Gemini ni arreglos posibles en Python).")
-                break
-            raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tolerado {dmin * 0.9:.0f}-{tope:.0f}s)")
+            # sin más arreglos posibles: el video sale con la duración que tenga, no se aborta
+            print(f"  Toma aceptada con avisos: {total:.1f}s (objetivo {dmin:.0f}-{dmax:.0f}s).")
+            break
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
     return g, pal, dur, tmp / "voz.m4a"
 
