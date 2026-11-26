@@ -6,6 +6,7 @@ python motor_cinematic.py --demo     prueba local: voz real + video horizontal, 
 """
 import argparse
 import base64
+import math
 import os
 import re
 import subprocess
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 import media_tools
+import sfx
 
 RAIZ = Path(__file__).parent
 PLANTILLA = RAIZ / "plantillas" / "cinematic_editorial.html"
@@ -45,6 +47,10 @@ aquel aquella aquellos aquellas comenzo avanzo culmino logro lograron hacia tras
 MIN_ESC, MAX_ESC = 2.2, 4.0   # la cámara se queda 2,2-4 s en cada zona del lienzo antes de moverse a otra
 MIN_RELLENO = 1.8              # tolerancia al partir huecos de 4,0-4,4 s (no caben dos esperas de 2,2)
 ANTICIPO = 0.12                # la cámara arranca un instante antes de que suene la palabra clave
+MICRO_MAX = 2.2                # ritmo viral: ningún micro-plano dura más de 2,2 s (cada foco se parte en cortes)
+MICRO_MIN = 0.9                # ni menos de 0,9 s: un corte más corto se ve como un parpadeo
+CAMARAS = ("general", "observador", "detalle", "contrapicado")  # ángulos que alternan en cada corte (cinematic_editorial.html)
+SFX_VOLUMEN = 0.16             # efectos muy por debajo de la locución (-16 dB aprox.)
 
 TIPOS_VISUALES = ("habito", "tiempo", "decision", "dato", "identidad", "atencion", "estudio", "sistema", "simbolo")
 PLANOS = ("general", "detalle", "cenital", "perfil", "macro")
@@ -259,7 +265,37 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
             f["clave"] = ""
         else:
             previa = norm(f["clave"])
+    micro_planos(salida)
     return salida
+
+
+def micro_planos(actos):
+    """Cortes de MICRO_MIN-MICRO_MAX s alternando el ángulo de cámara (nunca dos iguales seguidos): en cada foco, salvo
+    los que caen a menos de MICRO_MIN de otro corte o del final del acto (parpadeo), y partiendo los huecos largos.
+    golpe: gancho (inicio del video), giro (acto 2) y cifras -> sacudida de cámara; impacto subgrave solo en gancho y giro."""
+    n = 0
+    for e in actos:
+        focos = {f["t"]: f for f in e["focos"]}
+        puntos = [0.0]
+        for t in sorted(focos)[1:]:
+            if t - puntos[-1] >= MICRO_MIN and e["dur"] - t >= MICRO_MIN:
+                puntos.append(t)
+        e["cortes"] = []
+        for a, b in zip(puntos, puntos[1:] + [e["dur"]]):
+            partes = max(1, math.ceil((b - a) / MICRO_MAX - 1e-9))  # huecos de 0,9-6,6 s -> piezas de 0,9-2,2 s
+            for j in range(partes):
+                t = round(a + (b - a) * j / partes, 3)
+                giro = e["acto"] in (1, 2) and t == 0  # gancho (acto 1) y giro (acto 2)
+                cifra = j == 0 and a in focos and bool(re.search(r"\d", focos[a]["clave"]))
+                e["cortes"].append({"t": t, "camara": CAMARAS[n % len(CAMARAS)], "impacto": giro, "golpe": giro or cifra})
+                n += 1
+    return actos
+
+
+def eventos_sfx(actos):
+    """[(instante absoluto, 'impacto'|'whoosh')]: impacto en gancho y giro, soplido en el resto de cortes."""
+    return [(e["ini"] + c["t"], "impacto" if c["impacto"] else "whoosh") for e in actos for c in e.get("cortes", [])
+            if c["impacto"] or e["ini"] + c["t"] > 0.3]
 
 
 def _autotest():
@@ -284,6 +320,14 @@ def _autotest():
     assert (f0["clave"], f0["accion"]) == ("canal", "senalar") and all(f["accion"] in ACCIONES + [""] for e in actos for f in e["focos"])
     assert escenario_para("xx", "El túnel de San Gotardo atraviesa la montaña") == "tunel" and escenario_para("puerto", "") == "puerto"
     assert _frases([("Hola", 0, False), ("mundo", .1, False), ("feliz.", .2, False), ("Sí", .3, False)])[0]["palabras"][-1]["w"] == "Sí"
+    cortes = [e["ini"] + c["t"] for e in actos for c in e["cortes"]] + [dur]
+    assert all(MICRO_MIN - 1e-6 <= b - a <= MICRO_MAX + 1e-6 for a, b in zip(cortes, cortes[1:])), cortes  # planos de 0,9-2,2 s
+    corto = micro_planos([{"acto": 3, "dur": 5.0, "focos": [{"t": 0.0, "clave": "a"}, {"t": 0.37, "clave": "b"}, {"t": 4.6, "clave": "c"}]}])
+    assert [c["t"] for c in corto[0]["cortes"]] == [0.0, 1.667, 3.333], corto  # los focos pegados a otro corte no parpadean
+    camaras = [c["camara"] for e in actos for c in e["cortes"]]
+    assert all(x != y for x, y in zip(camaras, camaras[1:])) and set(camaras) == set(CAMARAS)
+    ev = eventos_sfx(actos)
+    assert [x for x in ev if x[1] == "impacto"] == [(0.0, "impacto"), (actos[1]["ini"], "impacto")] and len(ev) == len(cortes) - 1
 
 
 _autotest()
@@ -337,6 +381,9 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     """Renderiza las escenas planificadas a MP4 H.264 60 fps en paralelo por tramos (con el audio si se da)."""
     # el pintado por software de Chromium es el cuello de botella (~110 ms/cuadro): un proceso por cada 2 núcleos
     procesos = procesos or max(1, min(8, (os.cpu_count() or 2) // 2))
+    if not all("cortes" in e for e in escenas):  # planes antiguos (_plan.json previos) sin micro-planos
+        micro_planos(escenas)
+    eventos = eventos_sfx(escenas)  # antes de partir los actos en piezas
     largo = sum(e["fin"] - e["ini"] for e in escenas) / procesos
     piezas = []  # los actos duran 10-20 s: se parten en piezas para repartirlos entre procesos
     for e in escenas:
@@ -368,9 +415,15 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     for r in rutas + [lista]:
         r.unlink()
     if audio:
-        subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-map", "0:v", "-map", "1:a",
-                        "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", str(salida)], check=True)
+        # SFX sintetizados bajo la locución; el limitador deja el pico por debajo de -1 dBTP (revisar_calidad)
+        pista = sfx.pista(eventos, sum(e["fin"] - e["ini"] for e in escenas), salida.with_name(salida.stem + "_sfx.wav"))
+        subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-i", str(pista),
+                        "-filter_complex", f"[2:a]volume={SFX_VOLUMEN}[s];[1:a][s]amix=inputs=2:duration=first:normalize=0,"
+                                           "alimiter=limit=0.75:level=false[a]",
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                        "-shortest", "-movflags", "+faststart", str(salida)], check=True)
         mudo.unlink()
+        pista.unlink()
     else:
         mudo.replace(salida)
     return Path(salida)

@@ -325,7 +325,8 @@ def reajustar(g, inv, n, modo):
     relato = j.get("relato") if isinstance(j, dict) and isinstance(j.get("relato"), dict) else {}
     bloques = [" ".join(str(relato.get(f, "")).split()) for f in FASES]
     nuevo = componer(dict(g), gancho, bloques)
-    if all(bloques) and len(frases_malas(nuevo["narracion"])) <= 1 and abs(palabras(nuevo) - n) < abs(actual - n):
+    # cerca de verdad del objetivo (±20 %): en la prueba Gemini acortó 141 -> 78 con objetivo 109 y el Short se quedó en 35 s
+    if all(bloques) and len(frases_malas(nuevo["narracion"])) <= 1 and abs(palabras(nuevo) - n) <= n * 0.2:
         g.update(sanear(nuevo, modo))
         print(f"  Reajustado con Gemini: {actual} -> {palabras(g)} palabras (objetivo {n}), 4 fases completas")
         return True
