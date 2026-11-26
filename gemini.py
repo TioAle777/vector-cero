@@ -42,6 +42,9 @@ BACKOFF_MAX = max(BACKOFF_BASE, float(os.getenv("GEMINI_BACKOFF_MAX", "30")))
 ESPERA_INLINE_MAX = max(0.0, float(os.getenv("GEMINI_ESPERA_INLINE_MAX", "8")))
 JITTER_MAX = max(0.0, float(os.getenv("GEMINI_JITTER_MAX", "0.8")))
 ESTADO_PATH = RAIZ / "salida" / ".gemini_availability.json"
+# Tope de llamadas a generar() por video (crear_video pone llamadas = 0 al empezar); 0 = sin tope.
+TOPE = max(0, int(os.getenv("GEMINI_TOPE_VIDEO", "3")))
+llamadas = 0
 AVISO_API_KEY = """
 ========================================================================
 [ALESSANDRO] Falta configurar GEMINI_API_KEY en el archivo .env.
@@ -197,7 +200,11 @@ def _fuentes(resp):
 
 def generar(prompt, buscar=False, json_mode=False, temperatura=0.6, modelos=None, pausas=None):
     """Devuelve (texto, fuentes, modelo); los reintentos son acotados y observables."""
+    global llamadas
     origen = inspect.currentframe().f_back.f_globals.get("__name__", "desconocido")
+    if TOPE and llamadas >= TOPE:  # freno duro: ningún bucle de reescritura puede quemar la cuota
+        raise SinCuota(f"Módulo={origen}; tope de {TOPE} llamadas a Gemini por video alcanzado (GEMINI_TOPE_VIDEO).")
+    llamadas += 1
     cliente = _get_cliente()
     config = types.GenerateContentConfig(
         temperature=temperatura,

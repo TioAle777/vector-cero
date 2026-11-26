@@ -6,7 +6,9 @@ python crear_video.py --modo short --prueba     prueba local: no sube ni escribe
 python crear_video.py --modo largo --tema "Presa de las Tres Gargantas"
 """
 import argparse
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import re
@@ -18,6 +20,7 @@ from zoneinfo import ZoneInfo
 import motor_cinematic as motor
 import voz
 import cache_local
+import gemini
 from gemini import extraer_json, generar
 from investigar import FASES, MESES, castellano, investigar, registrar
 
@@ -59,8 +62,9 @@ HILO CONDUCTOR (obligatorio, en este orden, como UN relato que avanza):
 2. Obstáculo: {obstaculo}
 3. Cómo se resolvió / Mecanismo: {solucion}
 4. Impacto real: {impacto}
-GANCHO: la PRIMERA frase va directa al choque {gancho_txt}: una paradoja, un peligro,
-un dilema humano o un hecho sorprendente. PROHIBIDO abrir con contexto, fechas, definiciones o introducciones académicas.
+GANCHO: escribe en "ganchos" 3 opciones distintas de primera frase, cada una directa al choque {gancho_txt}: una paradoja,
+un peligro, un dilema humano o un hecho sorprendente, sin palabras en inglés ni abreviaturas. PROHIBIDO abrir con contexto,
+fechas, definiciones o introducciones académicas. El relato empieza justo DESPUÉS del gancho (no lo repitas).
 Planta una pregunta o conflicto central que mantenga curiosidad; cada bloque revela una parte de la respuesta y el cierre
 resuelve la pregunta con una idea memorable, sin eslogan ni llamada genérica a suscribirse.
 Cierra con una frase que dé sentido a todo el relato.
@@ -99,18 +103,10 @@ ESCENARIO: elige el lienzo que mejor cuente esta historia: """ + ESCENARIOS + ""
 METADATOS: "titulo" (máx. 70 caracteres, intrigante y veraz), "descripcion" (2-3 frases), "etiquetas" (8-12),
 "miniatura": {{"texto": "2-4 palabras", "resaltar": "una de ellas"}}.
 Devuelve SOLO JSON: {{"titulo": "", "descripcion": "", "etiquetas": [], "miniatura": {{}}, "escenario": "",
-"relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
+"ganchos": ["", "", ""], "relato": {{"planteamiento": "", "obstaculo": "", "solucion": "", "impacto": ""}},
 "visuales": [{{"clave": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
 
-P_VISUALES = """Narración definitiva de un documental de ALESSANDRO (no la cambies):
-{narracion}
-
-Hechos verificados:
-{hechos}
-
-""" + R_VISUALES + """
-Devuelve SOLO JSON: {{"visuales": [{{"clave": "", "accion": "", "color": "amarillo", "tipo_visual": "simbolo"}}]}}"""
-
+# Única reescritura que queda en Gemini: alargar una locución corta, y solo si queda presupuesto (gemini.TOPE).
 P_REESCALAR = """Reescribe esta narración de ALESSANDRO para que tenga {n} palabras (ahora tiene {actual}).
 Mantén el mismo relato continuo (planteamiento -> obstáculo -> solución -> impacto), el tono documental cinematográfico
 y estas palabras clave EXACTAS en este mismo orden: {claves}.
@@ -144,10 +140,81 @@ def frases_malas(texto, minimo=5, maximo=34):
     return [f for f in re.split(r"(?<=[.!?])\s+", texto.strip()) if f and not minimo <= len(f.split()) <= maximo]
 
 
+def frases(texto):
+    return [f for f in re.split(r"(?<=[.!?])\s+", texto.strip()) if f]
+
+
+MINUSCULA = set("el la los las un una unos unas este esta estos estas ese esa aquel aquella su sus se lo le y pero "
+                "cuando durante tras con sin por para ya aquí allí nadie todo todos".split())
+
+
+def adelantar_fecha(f, minimo=10):
+    """'El canal se inauguró en 1914.' -> 'En 1914, el canal se inauguró.': Álvaro parte los años que cierran una frase larga."""
+    m = re.match(r"(.+?),?\s+(en|desde|hasta|hacia)\s+(\d{4})([.!?])$", f)
+    if not m or len(f.split()) < minimo:
+        return f
+    resto = m[1][0].lower() + m[1][1:] if m[1].split()[0].lower() in MINUSCULA else m[1]  # nombres propios intactos
+    return f"{m[2].capitalize()} {m[3]}, {resto}{m[4]}"
+
+
+def _tiene_clave(f, claves):
+    return any(c and c in f for c in claves)
+
+
+def sanear(g, modo):
+    """Limpieza en Python (antes, reescrituras con Gemini): inglés y abreviaturas traducidos, fechas al principio,
+    y se quitan las frases del cuerpo que siguen con inglés o los golpes cortos de relleno (sin cifra ni palabra clave)."""
+    claves = [v["clave"] for v in g["visuales"]]
+    fs = [adelantar_fecha(f) for f in frases(castellano(g["narracion"]))]
+    cuerpo, corta_previa = [], False
+    for i, f in enumerate(fs):
+        esencial = i == 0 or i == len(fs) - 1 or _tiene_clave(f, claves) or re.search(r"\d", f)
+        corta = len(f.split()) < 9
+        if i and not esencial and (_ingles(f) or len(f.split()) < 5 or (corta and corta_previa)):
+            print(f"  Frase quitada en Python: «{f}»")
+            continue
+        cuerpo.append(f)
+        corta_previa = corta and i > 0
+    g["narracion"] = " ".join(cuerpo)
+    g["visuales"] = [v for v in g["visuales"] if v["clave"] in g["narracion"]]
+    p = problemas(g["narracion"], modo)
+    if p:
+        print(f"  Aviso (sin gastar Gemini en reescribir): {'; '.join(p)}")
+    return g
+
+
+def recortar(g, sobran):
+    """Locución larga: se quitan frases enteras del cuerpo (primero las que no llevan palabra clave ni cifra, y las más largas)."""
+    claves = [v["clave"] for v in g["visuales"]]
+    fs = frases(g["narracion"])
+    orden = sorted(range(1, len(fs) - 1), key=lambda i: (_tiene_clave(fs[i], claves), bool(re.search(r"\d", fs[i])), -len(fs[i].split())))
+    fuera = set()
+    for i in orden:
+        if sobran <= 0:
+            break
+        fuera.add(i)
+        sobran -= len(fs[i].split())
+    g["narracion"] = " ".join(f for i, f in enumerate(fs) if i not in fuera)
+    g["visuales"] = [v for v in g["visuales"] if v["clave"] in g["narracion"]]
+    print(f"  Recortadas {len(fuera)} frases en Python: {palabras(g)} palabras")
+    return bool(fuera)
+
+
+def cambiar_gancho(g):
+    """Gancho que tarda en decirse: se cambia por la opción más corta que vino en la misma respuesta de Gemini."""
+    actual = frases(g["narracion"])[0]
+    otros = sorted((x for x in g.get("ganchos", []) if len(x.split()) < len(actual.split())), key=lambda x: len(x.split()))
+    if otros:
+        g["narracion"] = otros[0] + g["narracion"][len(actual):]
+    return bool(otros)
+
+
 def escribir_guion(inv, modo):
-    n = sum(CONFIG[modo]["palabras"]) // 2
+    """UNA llamada: guion + ganchos + escenario + visuales + metadatos; lo demás se arregla en Python (sanear)."""
+    n = CONFIG[modo]["palabras"][1]  # se pide el máximo: recortar es gratis, alargar cuesta otra llamada
+    max_gancho = 9 if modo == "short" else 12
     # Versiona el formato para no reciclar guiones documentales de 70-80 s.
-    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 3}
+    cache_key = {"modo": modo, "investigacion": inv, "guion_schema": 4}
     cacheado = cache_local.leer("guiones", cache_key)
     if cacheado:
         print(f"  Guion validado recuperado de caché: {cacheado.get('titulo', inv['tema'])}")
@@ -156,74 +223,38 @@ def escribir_guion(inv, modo):
     dialecto = "español latino neutro" if modo == "short" else "español neutro/castellano documental"
     gancho_txt = "en 6 a 8 palabras como mucho (menos de 2 segundos)" if modo == "short" else "en 12 palabras como mucho (menos de 4 segundos)"
     formato_txt = "vertical (YouTube Short de 38 a 58 s)" if modo == "short" else "documental horizontal de 7 a 9 minutos"
-    for intento in range(3):
+    for intento in range(2):  # el 2.º intento solo si el JSON llega roto y aún queda presupuesto (gemini.TOPE)
         r, _, modelo = generar(P_GUION.format(
             formato=formato_txt, tema=inv["tema"], n=n, dialecto=dialecto, gancho_txt=gancho_txt,
             planteamiento=arco.get("planteamiento", inv.get("angulo", "")), obstaculo=arco.get("obstaculo", "-"),
             solucion=arco.get("solucion", "-"), impacto=arco.get("impacto", "-"), hechos=_hechos(inv),
             v_min=max(5, n // 7), v_max=max(8, n // 5)), json_mode=True, temperatura=0.7)
-        g = extraer_json(r)
+        try:
+            g = extraer_json(r)
+        except ValueError as e:
+            print(f"  Guion rechazado (intento {intento + 1}): {e}")
+            continue
+        g = g if isinstance(g, dict) else {}
         relato = g.get("relato") if isinstance(g.get("relato"), dict) else {}
         bloques = [" ".join(str(relato.get(f, "")).split()) for f in FASES]
-        g["narracion"] = " ".join(b for b in bloques if b)  # un único texto continuo para una única toma de voz
-        if not all(bloques):
-            print(f"  Guion rechazado (intento {intento + 1}): faltan fases {[f for f, b in zip(FASES, bloques) if not b]}")
+        if not all(bloques) or not g.get("titulo"):
+            print(f"  Guion rechazado (intento {intento + 1}): falta título o fases {[f for f, b in zip(FASES, bloques) if not b]}")
             continue
+        ganchos = [castellano(" ".join(str(x).split())) for x in g.get("ganchos") or [] if str(x).strip()]
+        g["ganchos"] = [x if re.search(r"[.!?]$", x) else x + "." for x in ganchos]
+        validos = [x for x in g["ganchos"] if len(x.split()) <= max_gancho and not _ingles(x)]
+        gancho = (validos or sorted(g["ganchos"], key=lambda x: len(x.split())) or [""])[0]
+        g["narracion"] = " ".join(b for b in [gancho, *bloques] if b)  # un único texto continuo para una única toma de voz
         g["visuales"] = [v for v in g.get("visuales", []) if isinstance(v, dict) and v.get("clave")]
         g["escenario"] = motor.escenario_para(g.get("escenario"), inv["tema"] + " " + g["narracion"])
-        malas = frases_malas(g["narracion"])
-        min_v = 6 if modo == "short" else 8
-        if g.get("titulo") and palabras(g) >= n * 0.6 and len(g["visuales"]) >= min_v and len(malas) <= 1:  # faltan: mas_visuales
-            g = pulir(g, inv, modo=modo)
-            p = problemas(g["narracion"], modo=modo)
-            if p:  # ni inglés, ni abreviaturas, ni gancho largo: borrador rechazado
-                print(f"  Guion rechazado (intento {intento + 1}): {'; '.join(p)}")
-                continue
-            print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales ({modelo})")
-            try:
-                cache_local.guardar("guiones", cache_key, g)
-            except OSError as e:
-                print(f"  Aviso: no se pudo guardar caché del guion ({type(e).__name__}).")
-            return g
-        print(f"  Guion rechazado (intento {intento + 1}): {palabras(g)} palabras, {len(g['visuales'])} visuales, "
-              f"frases fuera de 5-34 palabras: {[len(f.split()) for f in malas]}")
-    raise RuntimeError("Gemini no devolvió un relato continuo válido")
-
-
-def mas_visuales(g, inv):
-    """Si hay pocos visuales, cada hueco sería un plano de relleno genérico: se piden aparte sobre la narración definitiva."""
-    n = palabras(g)
-    if len(g["visuales"]) >= n // 7:
+        g = sanear(g, modo)
+        print(f"  Guion: {palabras(g)} palabras, {len(g['visuales'])} visuales, gancho «{frases(g['narracion'])[0]}» ({modelo})")
+        try:
+            cache_local.guardar("guiones", cache_key, g)
+        except OSError as e:
+            print(f"  Aviso: no se pudo guardar caché del guion ({type(e).__name__}).")
         return g
-    r, _, _ = generar(P_VISUALES.format(narracion=g["narracion"], hechos=_hechos(inv), v_min=n // 7, v_max=n // 5), json_mode=True, temperatura=0.4)
-    j = extraer_json(r)  # a veces llega la lista sola, sin {"visuales": ...}
-    nuevos = [v for v in (j if isinstance(j, list) else j.get("visuales", [])) if isinstance(v, dict) and v.get("clave")]
-    print(f"  Visuales: {len(g['visuales'])} -> {len(nuevos)} pedidos aparte")
-    if len(nuevos) > len(g["visuales"]):
-        g["visuales"] = nuevos
-        cifras_juntas(g)  # las claves nuevas también como un solo token ("463.000")
-    return g
-
-
-P_CIFRAS = """En esta narración de ALESSANDRO el narrador parte en dos estas cifras porque cierran una frase larga: {cifras}.
-Reescribe SOLO las frases que las contienen para que cada una de esas cifras quede al PRINCIPIO de su frase
-("En 1992, ..."), con dígitos, sin cambiar datos ni la longitud, y deja igual el resto del texto.
-Conserva estas palabras clave EXACTAS en este orden: {claves}.
-NARRACIÓN:
-{narracion}
-Devuelve SOLO JSON: {{"narracion": "..."}}"""
-
-
-def recolocar_cifras(g, inv, cifras):
-    """Álvaro parte los años que cierran una frase larga ('mil novecientos | noventa y dos'); al principio los lee de corrido."""
-    r, _, _ = generar(P_CIFRAS.format(cifras=", ".join(f"«{c}»" for c in cifras), narracion=g["narracion"],
-                                      claves=", ".join(f"«{v['clave']}»" for v in g["visuales"])), json_mode=True, temperatura=0.3)
-    j = extraer_json(r)
-    nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
-    if abs(len(nueva.split()) - palabras(g)) <= palabras(g) * .15 and len(frases_malas(nueva)) <= 1:
-        g["narracion"] = nueva
-        print(f"  Cifras recolocadas al principio de su frase: {cifras}")
-    return g
+    raise RuntimeError("Gemini no devolvió un relato continuo válido")
 
 
 INGLES = set("""the of and in on at to with from by about approximately approx million millions billion billions thousand
@@ -233,10 +264,14 @@ OBRAS_EN = set("works bridge tower dam tunnel port project railway station build
 ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GBP)\b|US\$|[$€£]|km²|km2\b|m²|m³|n\.º")
 
 
+def _ingles(texto):
+    return sorted({w for w in re.findall(r"[A-Za-z]+", texto) if (w.lower() in INGLES and (w.islower() or w.lower() in MESES
+                                                                                          or w.lower().startswith(("mill", "bill")))) or (w.lower() in OBRAS_EN - {"canal"} and not w.islower())})
+
+
 def problemas(texto, modo="largo"):
     """Lo que delata una lectura de enciclopedia: palabras en inglés, abreviaturas técnicas o un gancho largo."""
-    ing = sorted({w for w in re.findall(r"[A-Za-z]+", texto) if (w.lower() in INGLES and (w.islower() or w.lower() in MESES
-                                                                                          or w.lower().startswith(("mill", "bill")))) or (w.lower() in OBRAS_EN - {"canal"} and not w.islower())})
+    ing = _ingles(texto)
     abr = sorted(set(ABREVIATURAS.findall(texto)))
     gancho = len(re.split(r"(?<=[.!?])\s+", texto.strip())[0].split())
     max_gancho = 9 if modo == "short" else 12
@@ -247,39 +282,6 @@ def problemas(texto, modo="largo"):
         (["golpes cortos seguidos o demasiados: suena entrecortado; únelos a la frase de al lado"] if seguidas else [])
 
 
-P_PULIR = """Corrige esta narración de ALESSANDRO. Problemas detectados: {problemas}.
-- La PRIMERA frase es el gancho: {gancho_regla}, directa al choque (una paradoja, un peligro o un dilema
-  impactante), sin introducciones ni contexto.
-- En {dialecto}: ni una palabra en inglés ni abreviaturas; traduce los términos extranjeros o nombres
-  ("Poverty trap" -> "trampa de la pobreza", "Milgram experiment" -> "experimento de Milgram"); escribe "aproximadamente",
-  "dólares", "euros", "millones", "mil millones"). Cifras con dígitos.
-Cambia solo lo necesario: mantén los datos, la longitud aproximada y estas palabras clave EXACTAS en este orden: {claves}.
-NARRACIÓN:
-{narracion}
-Devuelve SOLO JSON: {{"narracion": "..."}}"""
-
-
-def pulir(g, inv, extra=(), modo="largo"):
-    """Ninguna narración llega a la voz con inglés, abreviaturas o un gancho largo: se limpia y, si sigue mal, se reescribe."""
-    gancho_regla = "6 a 8 palabras como mucho (menos de 2 segundos)" if modo == "short" else "12 palabras como mucho"
-    dialecto = "español latino neutro" if modo == "short" else "español neutro/castellano"
-    for _ in range(2):
-        g["narracion"] = castellano(g["narracion"])
-        p = problemas(g["narracion"], modo=modo) + list(extra)
-        if not p:
-            break
-        print(f"  Borrador rechazado y reescrito: {'; '.join(p)}")
-        r, _, _ = generar(P_PULIR.format(problemas="; ".join(p), narracion=g["narracion"], gancho_regla=gancho_regla, dialecto=dialecto,
-                                         claves=", ".join(f"«{v['clave']}»" for v in g["visuales"])), json_mode=True, temperatura=0.3)
-        j = extraer_json(r)
-        nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
-        if abs(len(nueva.split()) - palabras(g)) <= palabras(g) * .2 and len(frases_malas(nueva)) <= 1:
-            g["narracion"] = nueva
-        extra = ()
-    g["narracion"] = castellano(g["narracion"])
-    return g
-
-
 def duracion_gancho(texto, pal):
     """Segundos hasta que termina de sonar la primera frase (WordBoundary de la toma)."""
     toks = texto.split()
@@ -288,24 +290,20 @@ def duracion_gancho(texto, pal):
     return next((b for a, b, _ in pal if abs(a - ini) < 1e-6), ini + .5)
 
 
-def reescalar(g, inv, n):
-    """Ajusta la longitud de la narración entera conservando el relato y las claves (en orden)."""
-    actual, mejor = palabras(g), None
-    lejos = lambda t: abs(len(t.split()) - n)
-    for _ in range(2):  # Gemini cuenta mal las palabras: si se aleja más de un 10 %, otro intento y se queda el más cercano
-        r, _, _ = generar(P_REESCALAR.format(n=n, actual=actual, claves=", ".join(f"«{v['clave']}»" for v in g["visuales"]),
-                                             hechos=_hechos(inv), narracion=g["narracion"]), json_mode=True, temperatura=0.4)
-        nueva = " ".join(str(extraer_json(r).get("narracion", "")).split())
-        malas = frases_malas(nueva)
-        if len(nueva.split()) >= n * 0.5 and len(malas) <= 1 and (mejor is None or lejos(nueva) < lejos(mejor)):
-            mejor = nueva
-        elif len(malas) > 1:
-            print(f"  Reescritura descartada: frases de {[len(f.split()) for f in malas]} palabras")
-        if mejor and lejos(mejor) <= n * 0.1:
-            break
-    if mejor:  # si no, se queda la versión anterior: mejor reintentar que aceptar frases rotas
-        g["narracion"] = mejor
-    print(f"  Reescalado: {actual} -> {palabras(g)} palabras (objetivo {n})")
+def alargar(g, inv, n, modo):
+    """Única reescritura con Gemini (una llamada, sin reintentos): solo si la locución se queda corta y queda presupuesto."""
+    actual = palabras(g)
+    r, _, _ = generar(P_REESCALAR.format(n=n, actual=actual, claves=", ".join(f"«{v['clave']}»" for v in g["visuales"]),
+                                         hechos=_hechos(inv), narracion=g["narracion"]), json_mode=True, temperatura=0.4)
+    try:
+        j = extraer_json(r)
+    except ValueError:
+        j = {}
+    nueva = " ".join(str(j.get("narracion", "") if isinstance(j, dict) else "").split())
+    if len(nueva.split()) > actual and len(frases_malas(nueva)) <= 1:  # si no, se queda la versión anterior
+        g["narracion"] = nueva
+        g = sanear(g, modo)
+    print(f"  Alargado: {actual} -> {palabras(g)} palabras (objetivo {n})")
     return g
 
 
@@ -325,30 +323,37 @@ def locucion(g, inv, modo, tmp):
     voz_nombre = voz.VOZ_SHORT if modo == "short" else voz.VOZ_LARGO
     tope_gancho = 2.5 if modo == "short" else 4.0
     mp3 = tmp / "voz.mp3"
-    if not pmin <= palabras(g) <= pmax:  # ajustar la longitud antes de gastar una toma de voz
-        g = reescalar(g, inv, (pmin + pmax) // 2)
+    if palabras(g) > pmax * 1.15:  # recortar antes de gastar una toma de voz (las tomas no gastan Gemini)
+        recortar(g, palabras(g) - pmax)
     for intento in range(4):
-        g = pulir(g, inv, modo=modo)
         g["narracion"] = voz.limpiar(g["narracion"])  # un párrafo, sin ; : ni rayas, cifras en dígitos: voz sin cortes
         cifras_juntas(g)
         pal = voz.narrar(g["narracion"], mp3, voz_nombre=voz_nombre)
         total = pal[-1][1] + voz.COLA
         cortes, gancho = voz.cortes_en_cifras(mp3, pal), duracion_gancho(g["narracion"], pal)
-        print(f"  Locución [{voz_nombre}] (toma única): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s "
+        print(f"  Locución [{voz_nombre}] (toma {intento + 1}): {total:.1f}s, {len(pal) / pal[-1][1]:.2f} palabras/s "
               f"(objetivo {dmin:.0f}-{dmax:.0f}s), gancho {gancho:.1f}s"
               + (f", cifras partidas por una pausa: {cortes}" if cortes else ", sin pausas dentro de las cifras"))
-        # último intento: se tolera hasta el tope por arriba y un 10 % por abajo (abortar por 1 s no compensa)
-        if (dmin <= total <= dmax and not cortes and gancho <= tope_gancho) or (intento == 3 and dmin * 0.9 <= total <= tope):
+        if dmin <= total <= dmax and not cortes and gancho <= tope_gancho:
             break
-        if intento == 3:
+        por_segundo = len(pal) / pal[-1][1]
+        cambio = False
+        if total > dmax:
+            cambio = recortar(g, round((total - (dmin + dmax) / 2) * por_segundo))
+        elif total < dmin and intento == 0 and (not gemini.TOPE or gemini.llamadas < gemini.TOPE):
+            g, cambio = alargar(g, inv, round(((dmin + dmax) / 2 - voz.COLA) * por_segundo), modo), True
+        if gancho > tope_gancho:
+            cambio = cambiar_gancho(g) or cambio
+        if cortes:  # la frase que cierra con esa cifra pasa a empezar por ella
+            antes = g["narracion"]
+            g["narracion"] = " ".join(adelantar_fecha(f, 0) if any(c in f for c, _ in cortes) else f for f in frases(antes))
+            cambio = cambio or g["narracion"] != antes
+        if not cambio or intento == 3:
+            # sin más arreglos posibles en Python: se tolera hasta el tope por arriba y un 10 % por abajo
+            if dmin * 0.9 <= total <= tope:
+                print("  Toma aceptada con avisos (no se gasta Gemini en reescribir).")
+                break
             raise RuntimeError(f"La locución dura {total:.1f}s y no encaja en {dmin}-{dmax}s (tolerado {dmin * 0.9:.0f}-{tope:.0f}s)")
-        if dmin <= total <= dmax:  # la duración vale: solo se corrige lo que falla (cifras partidas, gancho largo)
-            if cortes:
-                g = recolocar_cifras(g, inv, [c for c, _ in cortes])
-            if gancho > tope_gancho:
-                g = pulir(g, inv, [f"el gancho tarda {gancho:.1f} s en decirse: déjalo en 6-8 palabras (menos de {tope_gancho:.1f} s)"], modo=modo)
-        else:
-            g = reescalar(g, inv, round(palabras(g) * ((dmin + dmax) / 2 - voz.COLA) / pal[-1][1]))
     dur = voz.masterizar(mp3, pal[-1][1], tmp / "voz.m4a")
     return g, pal, dur, tmp / "voz.m4a"
 
@@ -369,14 +374,14 @@ def descripcion(g, inv, modo):
 def crear(modo, subir=False, tema=None, prueba=False, production_id=None, intento=1):
     hoy = dt.datetime.now(MADRID).date()
     print(f"== ALESSANDRO · {modo} · {hoy}{' · PRUEBA' if prueba else ''}")
+    gemini.llamadas = 0  # el tope GEMINI_TOPE_VIDEO cuenta por video
     inv = investigar(modo, tema)
     g = escribir_guion(inv, modo)
     out = RAIZ / "salida" / ("prueba" if prueba else modo)
     tmp = out / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     g, pal, dur, audio = locucion(g, inv, modo, tmp)
-    print(f"  Voz final: {dur:.2f}s, {voz.lufs(audio):.1f} LUFS")
-    g = mas_visuales(g, inv)
+    print(f"  Voz final: {dur:.2f}s, {voz.lufs(audio):.1f} LUFS · llamadas a Gemini en este video: {gemini.llamadas}")
     plan = motor.planificar(g["narracion"], g["visuales"], pal, dur, g["escenario"])
     print(f"  Plan: escenario «{g['escenario']}» en {len(plan)} actos de "
           + " / ".join(f"{e['fin'] - e['ini']:.1f}s ({len(e['focos'])} zonas)" for e in plan))
@@ -443,6 +448,25 @@ assert problemas("El Golden Gate resistió. Lo vieron 2 millones de personas en 
 assert problemas("La marea golpea el puerto. El plan Delta Works cerró el mar en aquella década.") == ["palabras en inglés: Works"]
 assert problemas("Róterdam domina el comercio. La innovación lidera el cambio. La industria se transforma.") == \
     ["golpes cortos seguidos o demasiados: suena entrecortado; únelos a la frase de al lado"]
+assert adelantar_fecha("El canal unió los dos océanos tras décadas de obras y se inauguró en 1914.") == \
+    "En 1914, el canal unió los dos océanos tras décadas de obras y se inauguró."
+assert adelantar_fecha("Róterdam levantó la barrera más grande del mundo hasta que terminó en 1997.") == \
+    "En 1997, Róterdam levantó la barrera más grande del mundo hasta que terminó."
+_silencio = contextlib.redirect_stdout(io.StringIO())  # las autopruebas no ensucian el log del robot
+_silencio.__enter__()
+_g = sanear({"narracion": "¿Cómo se frena el mar? Los ingenieros sellaron el estuario con compuertas gigantes que pesan 15.000 toneladas. "
+                          "La innovación lidera el cambio. Todo cambia. El plan Delta Works blindó la costa holandesa para siempre jamás. "
+                          "El país entero respiró tranquilo durante décadas, sabiendo que el mar ya no ganaría.",
+             "visuales": [{"clave": "compuertas"}, {"clave": "nada"}]}, "largo")
+assert "Todo cambia" not in _g["narracion"] and "Works" not in _g["narracion"] and "15.000" in _g["narracion"], _g
+assert _g["visuales"] == [{"clave": "compuertas"}]
+_g = {"narracion": "Gancho larguísimo que tarda una eternidad en decirse entero. Cuerpo uno con datos. Final.",
+      "ganchos": ["Gancho corto aquí.", "Otro gancho más largo de la cuenta."], "visuales": []}
+assert cambiar_gancho(_g) and _g["narracion"].startswith("Gancho corto aquí. Cuerpo uno")
+_g = {"narracion": "Gancho. " + "Frase de relleno sin clave alguna aquí. " * 3 + "La compuerta cerró. Fin del relato.",
+      "visuales": [{"clave": "compuerta"}]}
+assert recortar(_g, 10) and "La compuerta cerró." in _g["narracion"] and palabras(_g) == 14, _g  # 28 - 2 frases de 7
+_silencio.__exit__(None, None, None)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

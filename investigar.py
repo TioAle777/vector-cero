@@ -3,8 +3,8 @@
 1. Gemini propone temas concretos (no repetidos según historial.txt) con su artículo de Wikipedia.
 2. Fuente: texto completo de Wikipedia en español + inglés (estable y citable). Gemini extrae hechos
    SOLO de ese texto, con la frase literal que los respalda.
-3. Segunda pasada estricta: un auditor Gemini revisa cada fecha y cifra contra la cita, y después una
-   comprobación mecánica exige que cada número del hecho aparezca literalmente en la fuente.
+3. Criba mecánica (sin otra llamada a Gemini): la cita debe existir en la fuente y cada número del hecho
+   debe aparecer en su cita y en la fuente.
 4. Todo queda guardado en historial.txt.
 
 python investigar.py --modo largo      (prueba: imprime la investigación sin crear video)
@@ -207,7 +207,8 @@ Devuelve SOLO JSON: [{{"tema": "nombre corto", "wikipedia_es": "...", "wikipedia
 P_HECHOS = """Eres investigador principal de "ALESSANDRO". Del TEXTO FUENTE extrae entre 10 y 14 hechos verificables y rigurosos sobre "{tema}" (ángulo: {angulo}): fechas exactas, cifras, costes, datos empíricos, leyes demostradas, causas y consecuencias reales.
 REGLAS ESTRICTAS: usa SOLO información que aparece literalmente en el texto fuente; copia cada cifra y fecha tal cual;
 no conviertas unidades, no redondees, no calcules; cada hecho en español de España, una frase corta.
-"cita" = la frase literal del texto fuente (en su idioma original) que demuestra el hecho.
+"cita" = la frase literal del texto fuente (en su idioma original) que demuestra el hecho y contiene TODAS sus cifras y fechas
+(un hecho con una cifra que no esté en su cita se descarta).
 Además, identifica el HILO NARRATIVO real de la historia según la fuente (sin cifras, una frase por fase):
 planteamiento (qué enigma, concepto o ambición plantea el tema), obstáculo (la dificultad económica, psicológica, histórica o social),
 solución (cómo se resolvió o qué mecanismo/decisión opera), impacto (qué transformó en el mundo real, la mente humana o la historia). Asigna cada hecho a la fase que mejor sirve.
@@ -215,15 +216,6 @@ Devuelve SOLO JSON: {{"arco": {{"planteamiento": "...", "obstaculo": "...", "sol
 "hechos": [{{"dato": "...", "cita": "...", "fuente": "Wikipedia (es) o Wikipedia (en)", "fase": "planteamiento|obstaculo|solucion|impacto"}}]}}
 TEXTO FUENTE:
 {texto}"""
-
-P_AUDITAR = """Eres un verificador implacable. Para cada hecho, compara CADA fecha y CADA cifra con su cita literal.
-- "ok": coincide exactamente (mismo número, misma unidad, mismo año, mismo sujeto).
-- "corregido": la cita respalda el hecho pero con otra cifra/fecha/unidad: reescribe "dato" con los valores exactos de la cita.
-- "descartado": la cita no lo respalda, es ambiguo, es una estimación presentada como hecho o mezcla datos.
-Devuelve SOLO JSON: {{"revision": [{{"n": 1, "estado": "ok|corregido|descartado", "dato": "texto final", "motivo": "breve"}}]}}
-HECHOS:
-{hechos}"""
-
 
 def _candidatos():
     usados = sorted(temas_usados()) or ["(ninguno)"]
@@ -241,9 +233,23 @@ def _desde_idea(idea):
     for c in candidatos:
         c["angulo"] = f"{idea} — {c['angulo']}" if c.get("angulo") else idea
         print(f"  Idea «{idea}» -> «{c['wikipedia_es']}» / «{c.get('wikipedia_en', '')}»")
-    # el texto literal va al final: si ya era un título exacto, sigue funcionando aunque Gemini falle
-    literal = [] if any(c["wikipedia_es"].lower() == idea.lower() for c in candidatos) else [{"tema": idea, "wikipedia_es": idea, "angulo": idea}]
-    return candidatos + literal
+    return [c for c in candidatos if c["wikipedia_es"].lower() != idea.lower()]  # el literal ya se probó
+
+
+def _temas(tema):
+    """Un tema corto del calendario («El sesgo de confirmación») se busca tal cual en Wikipedia sin gastar Gemini;
+    solo una idea o pregunta libre, o un título que no existe, pide a Gemini los artículos (perezoso: generador)."""
+    if not tema:
+        yield from _candidatos()
+        return
+    if len(tema.split()) <= 6 and not re.search(r"[¿?]", tema):
+        yield {"tema": tema, "wikipedia_es": tema, "angulo": tema}
+    yield from _desde_idea(tema)
+
+
+def verificado(hecho):
+    """Sustituye al auditor Gemini: cada cifra/fecha del hecho debe estar en SU cita literal (no solo en la fuente)."""
+    return _digitos(hecho["dato"]) <= _digitos(hecho["cita"])
 
 
 def investigar(modo="largo", tema=None):
@@ -254,8 +260,7 @@ def investigar(modo="largo", tema=None):
         if hit:
             print(f"  Investigación recuperada de caché: {hit.get('tema', tema)}")
             return hit
-    candidatos = _desde_idea(tema) if tema else _candidatos()
-    for c in candidatos:
+    for c in _temas(tema.strip() if tema else None):
         docs = fuentes_de(c["wikipedia_es"], c.get("wikipedia_en"))
         if not docs or len(docs[0]["texto"]) < 4000:
             print(f"  Descarto «{c['tema']}»: artículo inexistente o corto")
@@ -268,16 +273,9 @@ def investigar(modo="largo", tema=None):
         # 1.ª criba mecánica: la cita debe existir en la fuente
         plano = _plano(texto)
         hechos = [h for h in hechos if _plano(h["cita"])[:80] in plano]
-        # 2.ª pasada: auditoría estricta de fechas y cifras
-        lista = "\n".join(f"{i + 1}. HECHO: {h['dato']}\n   CITA: {h['cita']}" for i, h in enumerate(hechos))
-        rev, _, _ = generar(P_AUDITAR.format(hechos=lista), json_mode=True, temperatura=0.0)
-        finales = []
-        for v in extraer_json(rev).get("revision", []):
-            i = int(v.get("n", 0)) - 1
-            if 0 <= i < len(hechos) and v.get("estado") in ("ok", "corregido"):
-                h = {**hechos[i], "dato": v.get("dato") or hechos[i]["dato"], "estado": v["estado"]}
-                if respaldado(h, docs):  # 3.ª: cada número del hecho final está en la fuente
-                    finales.append({**h, "dato": castellano(h["dato"])})  # sin inglés ni abreviaturas para la voz
+        # 2.ª y 3.ª cribas mecánicas (antes un auditor Gemini): cifras dentro de su cita y dentro de la fuente
+        finales = [{**h, "dato": castellano(h["dato"])}  # sin inglés ni abreviaturas para la voz
+                   for h in hechos if verificado(h) and respaldado(h, docs)]
         print(f"  «{c['tema']}»: {len(hechos)} hechos con cita -> {len(finales)} verificados ({modelo})")
         if len(finales) >= MIN_HECHOS[modo]:
             url = {d["titulo"].split(":")[0]: d["url"] for d in docs}
@@ -302,6 +300,8 @@ def _autotest():
     docs = [{"texto": "It opened on 15 August 1914 and is 82 km long."}]
     assert respaldado({"dato": "Abrió en 1914 y mide 82 km"}, docs)
     assert not respaldado({"dato": "Mide 80 km"}, docs)
+    assert verificado({"dato": "Abrió en 1914 con 6.000 obreros", "cita": "opened in 1914 with 6,000 workers"})
+    assert not verificado({"dato": "Abrió en 1915", "cita": "It opened on 15 August 1914"})
 
 
 _autotest()

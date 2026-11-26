@@ -42,7 +42,7 @@ class PipelineSafetyTests(unittest.TestCase):
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
         self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
         self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 3", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertIn("guion_schema\": 4", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
