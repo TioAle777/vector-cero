@@ -1,5 +1,5 @@
-"""Piloto de producción para America/Bogota: Short diario y largo dominical.
-La carga se inicia en la tarde local y programa Shorts a las 19:00 y largos el domingo a las 18:00.
+"""Piloto de producción para America/Bogota: Short diario y largo martes, jueves y domingo.
+La carga se inicia en la tarde local y programa Shorts a las 19:00 y largos (DIAS_LARGO) a las 18:00.
 La publicación del día se consulta en el historial para evitar repetirla.
 """
 import argparse
@@ -12,9 +12,10 @@ from zoneinfo import ZoneInfo
 
 ZONA = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
 HISTORIAL = Path(__file__).parent / "historial.txt"
+DIAS_LARGO = {1, 3, 6}  # martes, jueves, domingo (0=lunes); subir_youtube programa la publicación con estos días
 TAREAS = {  # modo: (días ZONA con 0=lunes, o None = todos; primera hora de generación; hora límite exclusiva)
     "short": (None, 14, 16),
-    "largo": ({6}, 14, 16),  # domingo
+    "largo": (DIAS_LARGO, 14, 16),
 }
 
 

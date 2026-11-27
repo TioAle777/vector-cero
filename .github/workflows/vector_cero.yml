@@ -2,9 +2,9 @@ name: ALESSANDRO · producción
 
 on:
   schedule:
-    # 19 UTC corresponde a las 14:00 en Bogotá; el cron diario prepara el Short y el largo dominical.
+    # 19 UTC corresponde a las 14:00 en Bogotá; el cron diario prepara el Short y, martes/jueves/domingo, el largo.
     # autopiloto.py decide por America/Bogota; los días sin tarea terminan rápidamente.
-    - cron: "0 19 * * *"  # 14:00 America/Bogota; Sunday also prepares the long-form upload.
+    - cron: "0 19 * * *"  # 14:00 America/Bogota; Tue/Thu/Sun also prepare the long-form upload.
   workflow_dispatch:
     inputs:
       modo:

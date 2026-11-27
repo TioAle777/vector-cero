@@ -58,7 +58,7 @@ def _fecha_programada(item: dict, ahora: dt.datetime) -> dt.datetime | None:
     if item.get("tipo") == "short":
         return fecha if (local.hour, local.minute) == (19, 0) else None
     if item.get("tipo") == "largo":
-        return fecha if (local.weekday(), local.hour, local.minute) == (6, 18, 0) else None
+        return fecha if local.weekday() in subir_youtube.DIAS_LARGO and (local.hour, local.minute) == (18, 0) else None
     return None
 
 

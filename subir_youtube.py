@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from autopiloto import DIAS_LARGO
 from dotenv import load_dotenv
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -60,7 +61,7 @@ def proxima_publicacion(ahora=None, hora=None, zona=ZONA, margen_min=15, tipo="s
     h, m = map(int, hora.split(":"))
     cita = ahora.replace(hour=h, minute=m, second=0, microsecond=0)
     if tipo == "largo":
-        while cita.weekday() != 6 or cita - ahora < dt.timedelta(minutes=margen_min):
+        while cita.weekday() not in DIAS_LARGO or cita - ahora < dt.timedelta(minutes=margen_min):
             cita += dt.timedelta(days=1)
             cita = cita.replace(hour=h, minute=m, second=0, microsecond=0)
     elif cita - ahora < dt.timedelta(minutes=margen_min):

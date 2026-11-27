@@ -170,15 +170,16 @@ class PipelineSafetyTests(unittest.TestCase):
                     gemini.generar("prompt", modelos=["unico"])
         urlopen.assert_not_called()
 
-    def test_long_videos_remain_on_sunday_bogota(self):
+    def test_long_videos_go_to_next_long_day_bogota(self):
         bogota = ZoneInfo("America/Bogota")
-        now = datetime(2026, 11, 25, 14, 0, tzinfo=bogota)
         # hermética: el .env local puede fijar otra ZONA_HORARIA u HORA_LARGO
         with patch.dict(subir_youtube.HORAS, {"short": "19:00", "largo": "18:00"}):
-            next_upload = subir_youtube.proxima_publicacion(ahora=now, tipo="largo", zona=bogota)
-        local = next_upload.astimezone(bogota)
-        self.assertEqual((local.weekday(), local.hour, local.minute), (6, 18, 0))
-        self.assertEqual(local.date().isoformat(), "2026-11-29")
+            miercoles = subir_youtube.proxima_publicacion(
+                ahora=datetime(2026, 11, 25, 14, 0, tzinfo=bogota), tipo="largo", zona=bogota)
+            jueves_tarde = subir_youtube.proxima_publicacion(
+                ahora=datetime(2026, 11, 26, 18, 0, tzinfo=bogota), tipo="largo", zona=bogota)
+        self.assertEqual(miercoles.astimezone(bogota).isoformat(), "2026-11-26T18:00:00-05:00")  # jueves
+        self.assertEqual(jueves_tarde.astimezone(bogota).isoformat(), "2026-11-29T18:00:00-05:00")  # domingo
 
     def test_queue_excludes_published_and_delays_retryable_items(self):
         now = datetime.now(timezone.utc)
@@ -263,13 +264,13 @@ class PipelineSafetyTests(unittest.TestCase):
         self.assertIn("#sub{position:absolute;left:6%;width:88%;bottom:21%", template)  # subtítulos abajo
         self.assertNotIn("svg_escena", Path(crear_video.__file__).read_text(encoding="utf-8"))
 
-    def test_autopilot_targets_short_daily_and_long_sunday(self):
+    def test_autopilot_targets_short_daily_and_long_tue_thu_sun(self):
         bogota = ZoneInfo("America/Bogota")
         with patch.object(autopiloto, "publicado", return_value=False), patch.object(autopiloto, "ZONA", bogota):
-            weekday = autopiloto.pendientes(datetime(2026, 11, 25, 14, 0, tzinfo=bogota))
-            sunday = autopiloto.pendientes(datetime(2026, 11, 29, 14, 0, tzinfo=bogota))
-        self.assertEqual(weekday, ["short"])
-        self.assertEqual(sunday, ["short", "largo"])
+            semana = {d: autopiloto.pendientes(datetime(2026, 11, d, 14, 0, tzinfo=bogota)) for d in range(23, 30)}
+        con_largo = {datetime(2026, 11, d).strftime("%a") for d, m in semana.items() if "largo" in m}
+        self.assertEqual(con_largo, {"Tue", "Thu", "Sun"})
+        self.assertTrue(all(m[0] == "short" for m in semana.values()))
 
     def test_factory_process_lock_excludes_second_owner(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(fabrica, "RAIZ", Path(tmp)):
