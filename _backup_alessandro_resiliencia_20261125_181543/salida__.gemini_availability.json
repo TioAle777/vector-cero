@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "modelos": {
+    "gemini-3.8-flash|search=0": {
+      "codigo": 429,
+      "motivo": "fallo temporal",
+      "ocurrido_en": "2026-11-25T22:50:35.332480+00:00",
+      "no_antes_de": "2026-11-25T22:50:44.724102+00:00"
+    },
+    "gemini-3.5-flash|search=0": {
+      "codigo": 503,
+      "motivo": "fallo temporal",
+      "ocurrido_en": "2026-11-25T22:52:44.644737+00:00",
+      "no_antes_de": "2026-11-25T22:52:48.159848+00:00"
+    }
+  },
+  "actualizado_en": "2026-11-25T22:52:44.644737+00:00"
+}

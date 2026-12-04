@@ -42,17 +42,32 @@
       "angulo": "El mito del incendio único y la verdadera decadencia del conocimiento antiguo",
       "fecha_programada_local": "2026-11-25 19:00",
       "fecha_programada_utc": "2026-11-26T00:00:00Z",
-      "archivo_mp4": null,
+      "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-12-02_short_la-herencia-de-alejandria-conocimiento-que-trasciende_short-20261125-la-biblio_r01.mp4",
       "archivo_miniatura": null,
-      "estado_produccion": "error",
-      "estado_render": "pendiente",
-      "estado_calidad": "pendiente",
-      "estado_subida": "pendiente",
+      "estado_produccion": "producido",
+      "estado_render": "renderizado",
+      "estado_calidad": "rechazado",
+      "estado_subida": "revision_requerida",
       "youtube_id": null,
       "youtube_url": null,
-      "error": "SinCuota: Ningún modelo Gemini respondió (sin búsqueda): 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "error": "El control de calidad no aprobó el video; se conserva localmente y no se sube.",
       "creado_en": "2026-11-23T16:08:27.166674-05:00",
-      "actualizado_en": "2026-11-25T11:23:57.376651-05:00"
+      "actualizado_en": "2026-12-02T11:21:56.108966-05:00",
+      "en_proceso_desde": null,
+      "reintentar_en": null,
+      "reintentos": 0,
+      "titulo_final": "La herencia de Alejandría conocimiento que trasciende",
+      "duracion": 25.083,
+      "fuentes": [
+        {
+          "titulo": "Wikipedia (es): Biblioteca de Alejandría",
+          "url": "https://es.wikipedia.org/wiki/Biblioteca_de_Alejandr%C3%ADa"
+        },
+        {
+          "titulo": "Wikipedia (en): Library of Alexandria",
+          "url": "https://en.wikipedia.org/wiki/Library_of_Alexandria"
+        }
+      ]
     },
     {
       "id": "short_20261126_la-tragedia-de-los-comunes",
@@ -62,16 +77,32 @@
       "angulo": "La trampa lógica por la que el beneficio individual destruye los recursos de todos",
       "fecha_programada_local": "2026-11-26 19:00",
       "fecha_programada_utc": "2026-11-27T00:00:00Z",
-      "archivo_mp4": null,
+      "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-12-02_short_por-que-arruinamos-lo-que-es-de-todos_short-20261126-la-traged_r01.mp4",
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
-      "estado_render": "pendiente",
-      "estado_calidad": "pendiente",
-      "estado_subida": "pendiente",
-      "youtube_id": null,
-      "youtube_url": null,
+      "estado_produccion": "producido",
+      "estado_render": "renderizado",
+      "estado_calidad": "aprobado",
+      "estado_subida": "programado",
+      "youtube_id": "ov-2NHH1TMA",
+      "youtube_url": "https://youtu.be/ov-2NHH1TMA",
       "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "en_proceso_desde": null,
+      "actualizado_en": "2026-12-02T11:33:36.066230-05:00",
+      "reintentos": 0,
+      "reintentar_en": null,
+      "titulo_final": "¿Por qué arruinamos lo que es de todos?",
+      "duracion": 28.497,
+      "fuentes": [
+        {
+          "titulo": "Wikipedia (es): Tragedia de los bienes comunales",
+          "url": "https://es.wikipedia.org/wiki/Tragedia_de_los_bienes_comunales"
+        },
+        {
+          "titulo": "Wikipedia (en): Tragedy of the commons",
+          "url": "https://en.wikipedia.org/wiki/Tragedy_of_the_commons"
+        }
+      ]
     },
     {
       "id": "short_20261127_la-dicotomia-del-control",
@@ -81,16 +112,32 @@
       "angulo": "La regla estoica de Epicteto para gobernar las emociones ante el caos",
       "fecha_programada_local": "2026-11-27 19:00",
       "fecha_programada_utc": "2026-11-28T00:00:00Z",
-      "archivo_mp4": null,
+      "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-12-02_short_la-trampa-de-las-falsas-opciones-que-limita-tu-vida_short-20261127-la-dicoto_r01.mp4",
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
-      "estado_render": "pendiente",
-      "estado_calidad": "pendiente",
-      "estado_subida": "pendiente",
-      "youtube_id": null,
-      "youtube_url": null,
+      "estado_produccion": "producido",
+      "estado_render": "renderizado",
+      "estado_calidad": "aprobado",
+      "estado_subida": "programado",
+      "youtube_id": "KgJk81Q28vU",
+      "youtube_url": "https://youtu.be/KgJk81Q28vU",
       "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "en_proceso_desde": null,
+      "actualizado_en": "2026-12-02T11:47:47.915109-05:00",
+      "reintentos": 0,
+      "reintentar_en": null,
+      "titulo_final": "La Trampa de las Falsas Opciones que Limita tu Vida",
+      "duracion": 32.175,
+      "fuentes": [
+        {
+          "titulo": "Wikipedia (es): Dicotomía",
+          "url": "https://es.wikipedia.org/wiki/Dicotom%C3%ADa"
+        },
+        {
+          "titulo": "Wikipedia (en): Dichotomy",
+          "url": "https://en.wikipedia.org/wiki/Dichotomy"
+        }
+      ]
     },
     {
       "id": "short_20261128_el-efecto-dunning-kruger",
@@ -100,16 +147,32 @@
       "angulo": "Por qué la ignorancia engendra más confianza que el conocimiento",
       "fecha_programada_local": "2026-11-28 19:00",
       "fecha_programada_utc": "2026-11-29T00:00:00Z",
-      "archivo_mp4": null,
+      "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-12-02_short_el-peligro-de-creer-que-lo-sabes-todo_short-20261128-el-efecto_r01.mp4",
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
-      "estado_render": "pendiente",
-      "estado_calidad": "pendiente",
-      "estado_subida": "pendiente",
-      "youtube_id": null,
-      "youtube_url": null,
+      "estado_produccion": "producido",
+      "estado_render": "renderizado",
+      "estado_calidad": "aprobado",
+      "estado_subida": "programado",
+      "youtube_id": "UhpePnGkAuk",
+      "youtube_url": "https://youtu.be/UhpePnGkAuk",
       "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "en_proceso_desde": null,
+      "actualizado_en": "2026-12-02T12:05:23.784947-05:00",
+      "reintentos": 0,
+      "reintentar_en": null,
+      "titulo_final": "El peligro de creer que lo sabes todo",
+      "duracion": 31.477,
+      "fuentes": [
+        {
+          "titulo": "Wikipedia (es): Efecto Dunning-Kruger",
+          "url": "https://es.wikipedia.org/wiki/Efecto_Dunning-Kruger"
+        },
+        {
+          "titulo": "Wikipedia (en): Dunning–Kruger effect",
+          "url": "https://en.wikipedia.org/wiki/Dunning%E2%80%93Kruger_effect"
+        }
+      ]
     },
     {
       "id": "largo_20261129_la-psicologia-del-dinero",
@@ -121,14 +184,18 @@
       "fecha_programada_utc": "2026-11-29T23:00:00Z",
       "archivo_mp4": null,
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
+      "estado_produccion": "en_proceso",
       "estado_render": "pendiente",
       "estado_calidad": "pendiente",
       "estado_subida": "pendiente",
       "youtube_id": null,
       "youtube_url": null,
-      "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "error": "ReadTimeout: The read operation timed out",
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "en_proceso_desde": "2026-12-02T17:56:32.469129+00:00",
+      "actualizado_en": "2026-12-02T12:56:32.469918-05:00",
+      "reintentos": 1,
+      "reintentar_en": "2026-12-02T17:43:21.384637+00:00"
     },
     {
       "id": "short_20261129_la-paradoja-del-ahorro",
@@ -138,16 +205,32 @@
       "angulo": "Por qué lo que es prudente para una familia puede colapsar a toda una nación",
       "fecha_programada_local": "2026-11-29 19:00",
       "fecha_programada_utc": "2026-11-30T00:00:00Z",
-      "archivo_mp4": null,
+      "archivo_mp4": "C:\\Users\\Alejandro\\Desktop\\vector-cero\\salida\\short\\2026-12-02_short_ahorrar-de-mas-freno-inesperado-para-tu-bolsillo_short-20261129-la-parado_r01.mp4",
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
-      "estado_render": "pendiente",
-      "estado_calidad": "pendiente",
-      "estado_subida": "pendiente",
-      "youtube_id": null,
-      "youtube_url": null,
+      "estado_produccion": "producido",
+      "estado_render": "renderizado",
+      "estado_calidad": "aprobado",
+      "estado_subida": "programado",
+      "youtube_id": "fSu19FvDZP4",
+      "youtube_url": "https://youtu.be/fSu19FvDZP4",
       "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "en_proceso_desde": null,
+      "actualizado_en": "2026-12-02T12:28:57.968844-05:00",
+      "reintentos": 0,
+      "reintentar_en": null,
+      "titulo_final": "Ahorrar de más: ¿freno inesperado para tu bolsillo?",
+      "duracion": 33.521,
+      "fuentes": [
+        {
+          "titulo": "Wikipedia (es): Paradoja del ahorro",
+          "url": "https://es.wikipedia.org/wiki/Paradoja_del_ahorro"
+        },
+        {
+          "titulo": "Wikipedia (en): Paradox of thrift",
+          "url": "https://en.wikipedia.org/wiki/Paradox_of_thrift"
+        }
+      ]
     },
     {
       "id": "short_20261130_el-colapso-de-la-edad-del-bron",
@@ -159,14 +242,16 @@
       "fecha_programada_utc": "2026-12-01T00:00:00Z",
       "archivo_mp4": null,
       "archivo_miniatura": null,
-      "estado_produccion": "pendiente",
+      "estado_produccion": "en_proceso",
       "estado_render": "pendiente",
       "estado_calidad": "pendiente",
       "estado_subida": "pendiente",
       "youtube_id": null,
       "youtube_url": null,
       "error": null,
-      "creado_en": "2026-11-23T16:08:27.166674-05:00"
+      "creado_en": "2026-11-23T16:08:27.166674-05:00",
+      "en_proceso_desde": "2026-12-02T17:29:58.019779+00:00",
+      "actualizado_en": "2026-12-02T12:29:58.020455-05:00"
     },
     {
       "id": "short_20261201_el-panoptico-moderno",
@@ -334,5 +419,5 @@
       ]
     }
   ],
-  "ultima_actualizacion": "2026-11-25T11:23:15.760721-05:00"
+  "ultima_actualizacion": "2026-12-02T12:56:32.435441-05:00"
 }

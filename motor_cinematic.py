@@ -16,11 +16,14 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+import audio_ambiente
 import media_tools
 import sfx
+import storyboard_alessandro
 
 RAIZ = Path(__file__).parent
 PLANTILLA = RAIZ / "plantillas" / "cinematic_editorial.html"
+PLANTILLA_25D = RAIZ / "plantillas" / "cinematic_alessandro.html"
 FPS = 60
 FORMATOS = {"largo": (1920, 1080), "short": (1080, 1920)}
 ESCENARIOS = {  # lienzo ilustrado (ESC en cinematic.html) -> raíces temáticas de los 5 pilares de ALESSANDRO
@@ -393,6 +396,16 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
         else:
             previa = norm(f["clave"])
     micro_planos(salida)
+    sb = storyboard_alessandro.construir_storyboard(
+        narracion, visuales, palabras, dur, escenario, tiempos_tokens, tema=narracion[:120]
+    )
+    for e in salida:
+        e["estilo"] = "alessandro_25d"
+        e["escenas_25d"] = [
+            sc for sc in sb["escenas"]
+            if e["ini"] <= (sc["ini"] + sc["fin"]) * 0.5 < e["fin"]
+            or (e["acto"] == len(salida) and (sc["ini"] + sc["fin"]) * 0.5 >= e["fin"])
+        ]
     return salida
 
 
@@ -476,21 +489,67 @@ _autotest()
 
 
 # ------------------------------------------------------------------ render
-def _abrir(pw, w, h):
+def _abrir(pw, w, h, plantilla=None):
     options = {"args": ["--disable-gpu-vsync", "--force-color-profile=srgb"]}
     chromium = media_tools.chromium_binario()
     if chromium:
         options["executable_path"] = chromium
     b = pw.chromium.launch(**options)
     pg = b.new_page(viewport={"width": w, "height": h})
-    pg.goto(PLANTILLA.as_uri())
-    pg.wait_for_load_state("networkidle")  # fuentes de Google
+    pg.goto((plantilla or PLANTILLA).as_uri())
+    pg.wait_for_load_state("networkidle")
     pg.evaluate("c => init(c)", {})
     return b, pg
 
 
 def _cuadros(e):
     return round(e["fin"] * FPS) - round(e["ini"] * FPS)  # por instantes absolutos: sin deriva acumulada
+
+
+def _payload_25d(escenas):
+    """Extrae el storyboard global 2.5D y los subtítulos globales desde los actos o dict."""
+    if isinstance(escenas, dict) and escenas.get("estilo") == "alessandro_25d":
+        todas = list(escenas.get("escenas", []))
+    else:
+        todas = [sc for e in escenas for sc in (e.get("escenas_25d") or [])]
+    subs = []
+    for sc in todas:
+        ini = float(sc.get("ini", 0.0))
+        for f in sc.get("frases", []):
+            subs.append({
+                "t": round(ini + float(f.get("t", 0.0)), 3),
+                "palabras": [
+                    {**p, "t": round(ini + float(p["t"]), 3), "fin": round(ini + float(p.get("fin", p["t"] + 0.4)), 3)}
+                    for p in f.get("palabras", [])
+                ],
+            })
+    return {"estilo": "alessandro_25d", "escenas": todas, "subtitulos": subs}
+
+
+def _trozo_25d(tramo, modo, ruta, payload_global):
+    """Renderiza un tramo continuo [ini, fin] del storyboard 2.5D con tiempo global determinista."""
+    w, h = FORMATOS[modo]
+    ff = subprocess.Popen([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg",
+                           "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+                           "-r", str(FPS), "-g", str(FPS), str(ruta)], stdin=subprocess.PIPE)
+    try:
+        with sync_playwright() as pw:
+            b, pg = _abrir(pw, w, h, plantilla=PLANTILLA_25D)
+            pg.evaluate("p => mostrar(p)", payload_global)
+            cdp = pg.context.new_cdp_session(pg)
+            for pieza in tramo:
+                t0 = round(pieza["ini"] * FPS) / FPS
+                for f in range(_cuadros(pieza)):
+                    pg.evaluate("t => setT(t)", max(0.0, t0 + f / FPS))
+                    img = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 92, "optimizeForSpeed": True})
+                    ff.stdin.write(base64.b64decode(img["data"]))
+            b.close()
+    finally:
+        ff.stdin.close()
+        ff.wait()
+    if ff.returncode:
+        raise RuntimeError(f"FFmpeg falló en {ruta}")
+    return ruta
 
 
 def _trozo(escenas, modo, ruta):
@@ -521,13 +580,50 @@ def _trozo(escenas, modo, ruta):
 
 def renderizar(escenas, modo, salida, audio=None, procesos=None):
     """Renderiza las escenas planificadas a MP4 H.264 60 fps en paralelo por tramos (con el audio si se da)."""
-    # el pintado por software de Chromium es el cuello de botella (~110 ms/cuadro): un proceso por cada 2 núcleos
     procesos = procesos or max(1, min(8, (os.cpu_count() or 2) // 2))
-    if not all("cortes" in e for e in escenas):  # planes antiguos (_plan.json previos) sin micro-planos
+    es_25d = (isinstance(escenas, dict) and escenas.get("estilo") == "alessandro_25d") or (
+        isinstance(escenas, list) and any("escenas_25d" in e for e in escenas)
+    )
+    if es_25d and PLANTILLA_25D.exists():
+        payload_global = _payload_25d(escenas)
+        todas_25d = payload_global["escenas"]
+        dur_total = float(todas_25d[-1]["fin"]) if todas_25d else sum(e["fin"] - e["ini"] for e in escenas)
+        cuts = [round(dur_total * j / procesos, 3) for j in range(procesos + 1)]
+        tramos = [[{"ini": a, "fin": b}] for a, b in zip(cuts, cuts[1:]) if round(b * FPS) > round(a * FPS)]
+        total = sum(_cuadros(t[0]) for t in tramos)
+        salida = Path(salida)
+        rutas = [salida.with_name(f"{salida.stem}_t{i:02d}.mp4") for i in range(len(tramos))]
+        t0 = time.time()
+        print(f"  [{modo} 2.5D] {total} cuadros en {len(tramos)} procesos...")
+        with ProcessPoolExecutor(len(tramos)) as ex:
+            list(ex.map(_trozo_25d, tramos, [modo] * len(tramos), rutas, [payload_global] * len(tramos)))
+        print(f"  [{modo} 2.5D] render {time.time() - t0:.0f}s ({(time.time() - t0) / max(1, total) * 1000:.0f} ms/cuadro efectivos)")
+        lista = salida.with_name(salida.stem + "_lista.txt")
+        lista.write_text("".join(f"file '{r.name}'\n" for r in rutas), encoding="utf-8")
+        mudo = salida.with_name(salida.stem + "_mudo.mp4")
+        subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy",
+                        "-movflags", "+faststart", str(mudo)], check=True)
+        for r in rutas + [lista]:
+            r.unlink()
+        if audio:
+            pista = audio_ambiente.generar_pista_cinematic(todas_25d, dur_total, salida.with_name(salida.stem + "_sfx.wav"))
+            subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-i", str(pista),
+                            "-filter_complex", f"[2:a]volume={SFX_VOLUMEN}[s];[1:a][s]amix=inputs=2:duration=first:normalize=0,"
+                                               "alimiter=limit=0.72:level=false[a]",
+                            "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                            "-shortest", "-movflags", "+faststart", str(salida)], check=True)
+            mudo.unlink()
+            pista.unlink()
+        else:
+            mudo.replace(salida)
+        return Path(salida)
+
+    # Respaldo para planes anteriores sin escenas_25d
+    if not all("cortes" in e for e in escenas):
         micro_planos(escenas)
-    eventos = eventos_sfx(escenas)  # antes de partir los actos en piezas
+    eventos = eventos_sfx(escenas)
     largo = sum(e["fin"] - e["ini"] for e in escenas) / procesos
-    piezas = []  # los actos duran 10-20 s: se parten en piezas para repartirlos entre procesos
+    piezas = []
     for e in escenas:
         n = max(1, round((e["fin"] - e["ini"]) / largo))
         cuts = [round(e["ini"] + (e["fin"] - e["ini"]) * j / n, 3) for j in range(n + 1)]
@@ -535,7 +631,7 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     escenas = piezas
     total = sum(_cuadros(e) for e in escenas)
     tramos, actual, acum = [], [], 0
-    for e in escenas:  # tramos contiguos de ~igual número de cuadros
+    for e in escenas:
         actual.append(e)
         acum += _cuadros(e)
         if acum >= total * (len(tramos) + 1) / procesos and len(tramos) < procesos - 1:
@@ -557,7 +653,6 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     for r in rutas + [lista]:
         r.unlink()
     if audio:
-        # SFX sintetizados bajo la locución; el limitador deja el pico por debajo de -1 dBTP (revisar_calidad)
         pista = sfx.pista(eventos, sum(e["fin"] - e["ini"] for e in escenas), salida.with_name(salida.stem + "_sfx.wav"))
         subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-i", str(pista),
                         "-filter_complex", f"[2:a]volume={SFX_VOLUMEN}[s];[1:a][s]amix=inputs=2:duration=first:normalize=0,"
@@ -572,9 +667,10 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
 
 
 def miniatura(datos, salida):
-    """Miniatura 1280x720: plano general de la obra completa {escenario} + {texto, resaltar} gigantes. JPEG < 2 MB."""
+    """Miniatura 1280x720: plano 2.5D con Alessandro y tipografía monumental. JPEG < 2 MB."""
+    plantilla = PLANTILLA_25D if PLANTILLA_25D.exists() else PLANTILLA
     with sync_playwright() as pw:
-        b, pg = _abrir(pw, 1280, 720)
+        b, pg = _abrir(pw, 1280, 720, plantilla=plantilla)
         pg.evaluate("d => miniatura(d)", datos)
         pg.screenshot(path=str(salida), type="jpeg", quality=92)
         b.close()

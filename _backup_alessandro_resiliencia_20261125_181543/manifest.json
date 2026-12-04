@@ -1,0 +1,52 @@
+﻿[
+    {
+        "path":  "gemini.py",
+        "sha256":  "AB340CD299C829FEA1348779FE0DFC7D796E9BC52F085997C7A5105D42AEBA3E",
+        "length":  12793
+    },
+    {
+        "path":  "investigar.py",
+        "sha256":  "509DFA91B5A73C5F879C035E09A62887FD237DD1E7491968A4C160E0F79671F4",
+        "length":  19968
+    },
+    {
+        "path":  "fabrica.py",
+        "sha256":  "5277C1BB4BA8C75FC7FFC37DB9A22D9D511A01A09568BCF0122BBDD203DC2B8A",
+        "length":  14745
+    },
+    {
+        "path":  "calendario.py",
+        "sha256":  "B1630B50A8A26964D62845244D7452DA3CF45885BB20359F8697AD7374802EF4",
+        "length":  16350
+    },
+    {
+        "path":  "tests/test_pipeline_safety.py",
+        "sha256":  "3B6D0E8EF4F6CF17F7F33ED01BF6B5A30A904FCB5A9810FFB51056333A2BF1D7",
+        "length":  12103
+    },
+    {
+        "path":  "calendario.json",
+        "sha256":  "52DCA7C6D13301055C918F69E6D6653B2589B4E82E044E20D9C5E0F3E2304A20",
+        "length":  13587
+    },
+    {
+        "path":  "historial.txt",
+        "sha256":  "F15839E248DFF5F5686AF22095962D0DE9C88485C06015E00335F2FE1025B2E8",
+        "length":  9401
+    },
+    {
+        "path":  "salida/.gemini_availability.json",
+        "sha256":  "FDC456C1275886512D053673856CB04CA74406D21E96EE41DAA1283A0CF8407F",
+        "length":  530
+    },
+    {
+        "path":  "fabrica.log",
+        "sha256":  "91D9E09E9D6534BEB408B0472ECAAFD8F074E5C7EE65B6084773625E78496066",
+        "length":  3073
+    },
+    {
+        "path":  "fabrica_error.log",
+        "sha256":  "9C6F31A0F374AC09B16BE444C6B94CC52C9BA6A535D9119F1F6612295DE135F5",
+        "length":  3357
+    }
+]

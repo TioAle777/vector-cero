@@ -1,0 +1,103 @@
+[1mdiff --git a/historial.txt b/historial.txt[m
+[1mindex 3e2911e..07f9870 100644[m
+[1m--- a/historial.txt[m
+[1m+++ b/historial.txt[m
+[36m@@ -52,3 +52,28 @@[m
+     · Cada incremento de una desviación estándar en la puntuación de CI a los 11 años eleva las posibilidades de movilidad social ascendente en un 69%.  [Wikipedia (es)][m
+     · Dinamarca, Noruega, Finlandia y Canadá registraron menos del 20 % de transmisión intergeneracional de las ventajas económicas de los padres hacia sus hijos.  [Wikipedia (es)][m
+ 2026-11-24 | short | Movilidad social | La trampa invisible de la movilidad social | https://youtu.be/tRmkGT9HqIA[m
+[32m+[m[32m2026-11-26 | largo | Indefensión aprendida | Indefensión aprendida: el enigma del control perdido | https://youtu.be/Enxge8Ff3PI[m
+[32m+[m[32m    · se formalizó en 1967 por Martin Seligman  [Wikipedia (es)][m
+[32m+[m[32m    · cura requería mover patas de perros al menos dos veces  [Wikipedia (en)][m
+[32m+[m[32m    · reformulación 1978 de Abramson, Seligman, Paul y Teasdale sobre atribuciones  [Wikipedia (en)][m
+[32m+[m[32m    · teoría de Weiner 1986 sobre atribuciones  [Wikipedia (en)][m
+[32m+[m[32m    · animales con control sobre estímulos estresantes exhibían cambios en la excitabilidad de ciertas neuronas  [Wikipedia (en)][m
+[32m+[m[32m    · factor en depresión por prejuicio inescapable (2012)  [Wikipedia (en)][m
+[32m+[m[32m    · modelo NIH 2021 de ayuda aprendida y depresión  [Wikipedia (en)][m
+[32m+[m[32m    · estudio de 1992 sobre ajedrez y ayuda aprendida  [Wikipedia (en)][m
+[32m+[m[32m    · estudio 1985 sobre ayuda en situaciones sociales  [Wikipedia (en)][m
+[32m+[m[32m    · castigo continuo induce indefensión aprendida  [Wikipedia (es)][m
+[32m+[m[32m2026-12-01 | short | Disonancia cognitiva | El autoengaño de tu mente y el verdadero cambio | https://youtu.be/ibrOXor1jU4[m
+[32m+[m[32m    · El psicólogo Leon Festinger formuló el concepto de disonancia cognitiva por primera vez en 1957 en su obra A Theory of Cognitive Dissonance.  [Wikipedia (es)][m
+[32m+[m[32m    · En un artículo de la American Psychological Association de 2002, Leon Festinger figuró como el quinto psicólogo más eminente del siglo XX.  [Wikipedia (en)][m
+[32m+[m[32m    · Leon Festinger se graduó en el City College de Nueva York en 1939 antes de cursar su doctorado en la Universidad de Iowa.  [Wikipedia (en)][m
+[32m+[m[32m    · Leon Festinger planteó en 1956 y 1957 que los seres humanos se esfuerzan por mantener la coherencia psicológica interna para funcionar en el mundo real.  [Wikipedia (en)][m
+[32m+[m[32m    · Elliot Aronson y Judson Mills llevaron a cabo en 1959 un experimento sobre justificación del esfuerzo empleando una muestra de 63 estudiantes universitarias.  [Wikipedia (es)][m
+[32m+[m[32m    · La condición de iniciación severa ideada por Aronson y Mills obligaba a leer en voz alta material con 12 palabras de carácter obsceno.  [Wikipedia (es)][m
+[32m+[m[32m    · La muerte de Menachem Mendel Schneerson en 1994 provocó una marcada indiferencia ante la realidad en parte de sus seguidores para evitar la disonancia.  [Wikipedia (en)][m
+[32m+[m[32m    · El estudio de 1959 de Festinger y Carlsmith sobre las consecuencias de la complacencia forzada contó con la participación de setenta y un estudiantes masculinos de la Universidad de Stanford.  [Wikipedia (en)][m
+[32m+[m[32m    · En el experimento clásico de Festinger se ofreció 1 dólar a los sujetos del segundo grupo y 20 dólares a los del tercer grupo por mentir sobre una tarea aburrida.  [Wikipedia (es)][m
+[32m+[m[32m    · Un experimento realizado en 1956 analizó la valoración de electrodomésticos en una muestra de 225 estudiantes femeninas expuestas a una elección.  [Wikipedia (en)][m
+[32m+[m[32m    · Un trabajo científico desarrollado en 2017 intentó replicar sin éxito los hallazgos de Aronson y Mills sobre la identidad grupal.  [Wikipedia (es)][m
+[32m+[m[32m    · Una investigación efectuada en 1992 dentro de una residencia de ancianos examinó las decisiones de consumo mediático de los residentes más solitarios.  [Wikipedia (en)][m
+[32m+[m[32m    · Un estudio publicado en 2011 sobre las bases cerebrales de la racionalización solicitó a los participantes evaluar 80 nombres y 80 pinturas.  [Wikipedia (en)][m
+[1mdiff --git a/subir_youtube.py b/subir_youtube.py[m
+[1mindex b11a1ec..627ebcc 100644[m
+[1m--- a/subir_youtube.py[m
+[1m+++ b/subir_youtube.py[m
+[36m@@ -111,7 +111,7 @@[m [mdef lista_archivo(yt, crear_si_falta=True):[m
+         for p in r.get("items", []):[m
+             if p["snippet"]["title"] == LISTA:[m
+                 return p["id"][m
+[31m-        pagina = r.get("nextPageToken")[m
+[32m+[m[32m        access_type="offline"[m
+         if not pagina:[m
+             break[m
+     if not crear_si_falta:[m
+[36m@@ -124,10 +124,53 @@[m [mdef lista_archivo(yt, crear_si_falta=True):[m
+     return nueva["id"][m
+ [m
+ [m
+[32m+[m
+ def autorizar():[m
+[31m-    yt = build("youtube", "v3", credentials=credenciales(forzar=True))[m
+[31m-    canal = yt.channels().list(part="snippet", mine=True).execute()["items"][0]["snippet"]["title"][m
+[31m-    print(f"Autorizado en el canal: {canal}\nLista: {LISTA} ({lista_archivo(yt)})\ntoken.json guardado en {TOKEN}")[m
+[32m+[m[32m    """Inicia OAuth nuevo y guarda el token solo si coincide el canal esperado."""[m
+[32m+[m[32m    if not SECRETO.exists():[m
+[32m+[m[32m        raise FileNotFoundError(f"No se encuentra el cliente OAuth: {SECRETO}")[m
+[32m+[m
+[32m+[m[32m    print(f"Iniciando autorización para el token: {TOKEN.name}")[m
+[32m+[m
+[32m+[m[32m    flow = InstalledAppFlow.from_client_secrets_file([m
+[32m+[m[32m        str(SECRETO),[m
+[32m+[m[32m        SCOPES[m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    creds = flow.run_local_server([m
+[32m+[m[32m        port=0,[m
+[32m+[m[32m        prompt="consent",[m
+[32m+[m[32m       access_type="offline"[m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    yt = build("youtube", "v3", credentials=creds)[m
+[32m+[m[32m    respuesta = yt.channels().list([m
+[32m+[m[32m        part="snippet",[m
+[32m+[m[32m        mine=True[m
+[32m+[m[32m    ).execute()[m
+[32m+[m
+[32m+[m[32m    canales = respuesta.get("items", [])[m
+[32m+[m[32m    if not canales:[m
+[32m+[m[32m        raise RuntimeError("Google no devolvió ningún canal de YouTube.")[m
+[32m+[m
+[32m+[m[32m    canal = canales[0][m
+[32m+[m[32m    canal_id = canal["id"][m
+[32m+[m[32m    canal_nombre = canal["snippet"]["title"][m
+[32m+[m
+[32m+[m[32m    esperado = "UCTdd9F7WYb1yz8XLJazh-Dw"[m
+[32m+[m
+[32m+[m[32m    if canal_id != esperado:[m
+[32m+[m[32m        raise RuntimeError([m
+[32m+[m[32m            f"Canal incorrecto: {canal_nombre} ({canal_id}). "[m
+[32m+[m[32m            "No se guardó el token."[m
+[32m+[m[32m        )[m
+[32m+[m
+[32m+[m[32m    # Guardar únicamente después de verificar la identidad del canal.[m
+[32m+[m[32m    TOKEN.write_text(creds.to_json(), encoding="utf-8")[m
+[32m+[m
+[32m+[m[32m    print(f"Autorización correcta: {canal_nombre}")[m
+[32m+[m[32m    print(f"ID verificado: {canal_id}")[m
+[32m+[m[32m    print(f"Token guardado en: {TOKEN}")[m
+ [m
+ [m
+ def subir(video, meta=None, publicar_en=None, crear_lista_si_falta=True):[m

@@ -112,7 +112,7 @@ def lista_archivo(yt, crear_si_falta=True):
         for p in r.get("items", []):
             if p["snippet"]["title"] == LISTA:
                 return p["id"]
-        pagina = r.get("nextPageToken")
+        access_type="offline"
         if not pagina:
             break
     if not crear_si_falta:
@@ -125,10 +125,53 @@ def lista_archivo(yt, crear_si_falta=True):
     return nueva["id"]
 
 
+
 def autorizar():
-    yt = build("youtube", "v3", credentials=credenciales(forzar=True))
-    canal = yt.channels().list(part="snippet", mine=True).execute()["items"][0]["snippet"]["title"]
-    print(f"Autorizado en el canal: {canal}\nLista: {LISTA} ({lista_archivo(yt)})\ntoken.json guardado en {TOKEN}")
+    """Inicia OAuth nuevo y guarda el token solo si coincide el canal esperado."""
+    if not SECRETO.exists():
+        raise FileNotFoundError(f"No se encuentra el cliente OAuth: {SECRETO}")
+
+    print(f"Iniciando autorización para el token: {TOKEN.name}")
+
+    flow = InstalledAppFlow.from_client_secrets_file(
+        str(SECRETO),
+        SCOPES
+    )
+
+    creds = flow.run_local_server(
+        port=0,
+        prompt="consent",
+       access_type="offline"
+    )
+
+    yt = build("youtube", "v3", credentials=creds)
+    respuesta = yt.channels().list(
+        part="snippet",
+        mine=True
+    ).execute()
+
+    canales = respuesta.get("items", [])
+    if not canales:
+        raise RuntimeError("Google no devolvió ningún canal de YouTube.")
+
+    canal = canales[0]
+    canal_id = canal["id"]
+    canal_nombre = canal["snippet"]["title"]
+
+    esperado = "UCTdd9F7WYb1yz8XLJazh-Dw"
+
+    if canal_id != esperado:
+        raise RuntimeError(
+            f"Canal incorrecto: {canal_nombre} ({canal_id}). "
+            "No se guardó el token."
+        )
+
+    # Guardar únicamente después de verificar la identidad del canal.
+    TOKEN.write_text(creds.to_json(), encoding="utf-8")
+
+    print(f"Autorización correcta: {canal_nombre}")
+    print(f"ID verificado: {canal_id}")
+    print(f"Token guardado en: {TOKEN}")
 
 
 def subir(video, meta=None, publicar_en=None, crear_lista_si_falta=True):
