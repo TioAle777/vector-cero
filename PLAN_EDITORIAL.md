@@ -7,7 +7,7 @@ Este documento define la planificación editorial de ALESSANDRO, la distribució
 ## 1. CALENDARIO Y CADENCIA DE PUBLICACIÓN
 
 Para mantener un estándar de calidad artesanal y permitir revisión y aprobación humana:
-- **Documentales largos:** 3 por semana (martes, jueves y domingo) a las 18:00 hora de Bogotá.
+- **Documentales largos:** 1 por semana (domingo) a las 18:00 hora de Bogotá.
 - **Shorts verticales:** 1 diario a las 19:00 hora de Bogotá.
 - **Rotación de Pilares:** Cada semana rota obligatoriamente entre diferentes pilares para evitar la fatiga temática y atraer audiencias diversas con intereses complementarios.
 

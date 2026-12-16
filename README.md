@@ -89,7 +89,7 @@ Alessandro prioriza la calidad cinematográfica sobre la cantidad masiva. Cada v
 
 - Gemini usa reintentos finitos, espera `Retry-After`, backoff con jitter y circuito local por modelo. El estado se guarda en `salida/.gemini_availability.json`, sin almacenar prompts ni claves.
 - Investigación, guiones validados y locución se reutilizan desde `salida/.cache/` cuando coinciden tema, hechos, voz y parámetros.
-- Los largos se programan martes, jueves y domingo a las 18:00 y los Shorts a las 19:00, hora de `America/Bogota`.
+- Los largos se programan los domingos a las 18:00 y los Shorts a las 19:00, hora de `America/Bogota`.
 - Un fallo grave de calidad detiene la subida. Los reintentos de producción tienen espera y límite; cada intento conserva una ruta de salida propia.
 - Verificaciones offline: `python -m unittest discover -s tests -v`. No contactan Gemini, Edge TTS ni YouTube.
 - El render requiere FFmpeg y Chromium instalados localmente. No se ejecuta una publicación de prueba.

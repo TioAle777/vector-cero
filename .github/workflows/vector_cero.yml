@@ -2,9 +2,11 @@ name: ALESSANDRO · producción
 
 on:
   schedule:
-    # 19 UTC corresponde a las 14:00 en Bogotá; el cron diario prepara el Short y, martes/jueves/domingo, el largo.
+    # 19 UTC corresponde a las 14:00 en Bogotá; el cron diario prepara el Short y, los domingos, el largo.
     # autopiloto.py decide por America/Bogota; los días sin tarea terminan rápidamente.
-    - cron: "0 19 * * *"  # 14:00 America/Bogota; Tue/Thu/Sun also prepare the long-form upload.
+    # Tres intentos (14:17, 15:17, 16:17 Bogotá): GitHub retrasa o pierde ejecuciones programadas, y más en hora en punto.
+    # Si una ya publicó, las demás ven el historial y terminan en segundos.
+    - cron: "17 19,20,21 * * *"
   workflow_dispatch:
     inputs:
       modo:
@@ -42,6 +44,8 @@ jobs:
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # el último historial, no el commit del momento en que se encoló (evita duplicar si dos ejecuciones se juntan)
 
       - uses: actions/setup-python@v5
         with:
