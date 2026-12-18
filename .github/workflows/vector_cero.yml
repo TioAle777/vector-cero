@@ -4,9 +4,9 @@ on:
   schedule:
     # 19 UTC corresponde a las 14:00 en Bogotá; el cron diario prepara el Short y, los domingos, el largo.
     # autopiloto.py decide por America/Bogota; los días sin tarea terminan rápidamente.
-    # Tres intentos (14:17, 15:17, 16:17 Bogotá): GitHub retrasa o pierde ejecuciones programadas, y más en hora en punto.
-    # Si una ya publicó, las demás ven el historial y terminan en segundos.
-    - cron: "17 19,20,21 * * *"
+    # Un intento cada 20 min de 14:07 a 17:47 Bogotá: GitHub retrasa horas o pierde muchas ejecuciones programadas
+    # (14-17/12 ninguna llegó dentro de la franja). Si una ya publicó, las demás ven el historial y terminan en segundos.
+    - cron: "7,27,47 19-22 * * *"
   workflow_dispatch:
     inputs:
       modo:
@@ -15,7 +15,7 @@ on:
         options: [auto, short, largo]
         default: auto
       subir:
-        description: "Publicar en YouTube (desmarcado = ensayo sin subir)"
+        description: "Publicar en YouTube (desmarcado = prueba: genera el video como artefacto, sin subir ni tocar el historial)"
         type: boolean
         default: true
 
@@ -86,7 +86,7 @@ jobs:
         if: steps.decidir.outputs.modos != ''
         run: >
           python autopiloto.py --ejecutar ${{ steps.decidir.outputs.modos }}
-          ${{ (github.event_name == 'workflow_dispatch' && !inputs.subir) && '--sin-subir' || '' }}
+          ${{ (github.event_name == 'workflow_dispatch' && !inputs.subir) && '--prueba' || '' }}
 
       - name: Guardar historial en el repositorio
         if: always() && steps.decidir.outputs.modos != ''

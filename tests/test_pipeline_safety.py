@@ -271,6 +271,11 @@ class PipelineSafetyTests(unittest.TestCase):
         con_largo = {datetime(2026, 11, d).strftime("%a") for d, m in semana.items() if "largo" in m}
         self.assertEqual(con_largo, {"Sun"})
         self.assertTrue(all(m[0] == "short" for m in semana.values()))
+        with patch.object(autopiloto, "publicado", return_value=False), patch.object(autopiloto, "ZONA", bogota):
+            # 17/12 el cron llegó a las 17:50: el Short aún llega a las 19:00; el largo del domingo ya no a las 18:00
+            self.assertEqual(autopiloto.pendientes(datetime(2026, 12, 17, 17, 50, tzinfo=bogota)), ["short"])
+            self.assertEqual(autopiloto.pendientes(datetime(2026, 12, 20, 17, 50, tzinfo=bogota)), ["short"])
+            self.assertEqual(autopiloto.pendientes(datetime(2026, 12, 17, 19, 57, tzinfo=bogota)), [])
 
     def test_factory_process_lock_excludes_second_owner(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(fabrica, "RAIZ", Path(tmp)):

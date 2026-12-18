@@ -14,8 +14,8 @@ ZONA = ZoneInfo(os.getenv("ZONA_HORARIA", "America/Bogota"))
 HISTORIAL = Path(__file__).parent / "historial.txt"
 DIAS_LARGO = {6}  # domingo (0=lunes); subir_youtube programa la publicación con estos días
 TAREAS = {  # modo: (días ZONA con 0=lunes, o None = todos; primera hora de generación; hora límite exclusiva)
-    # hasta las 17: GitHub retrasa los cron; un render de ~20 min aún llega a la cita de las 18:00 del mismo día
-    "short": (None, 14, 17),
+    # hasta las 17 (largo) y 18 (Short): un render de ~20 min aún llega a su cita de las 18:00 / 19:00 del mismo día
+    "short": (None, 14, 18),
     "largo": (DIAS_LARGO, 14, 17),
 }
 
