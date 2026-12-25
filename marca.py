@@ -15,7 +15,7 @@ import observador
 
 RAIZ = Path(__file__).parent
 DIR = RAIZ / "marca"
-FUENTES = '<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet">'
+FUENTES = '<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">'
 
 
 def _simbolo():
@@ -145,7 +145,7 @@ def banner():
       height: {h}px;
       overflow: hidden;
       background: #090909;
-      font-family: 'Oswald', sans-serif;
+      font-family: 'Oswald', 'Liberation Sans Narrow', 'DejaVu Sans Condensed', sans-serif;
     }}
     .segura {{
       position: absolute;
@@ -200,12 +200,12 @@ def banner():
       </div>
 
       <!-- Declaración editorial -->
-      <div style="margin-top:16px;font-family:'Inter',sans-serif;font-weight:700;font-size:18px;letter-spacing:0.18em;color:#EDE8DC;text-shadow:0 2px 10px #000;white-space:nowrap">
+      <div style="margin-top:16px;font-family:'Inter','Liberation Sans','DejaVu Sans',sans-serif;font-weight:700;font-size:18px;letter-spacing:0.18em;color:#EDE8DC;text-shadow:0 2px 10px #000;white-space:nowrap">
         DOCUMENTALES ANIMADOS <span style="color:#F5C400;margin:0 8px">·</span> EL MUNDO, LA MENTE Y EL PODER
       </div>
 
       <!-- Cinco pilares editoriales -->
-      <div style="margin-top:14px;font-family:'Inter',sans-serif;font-weight:700;font-size:14px;letter-spacing:0.18em;color:#F5C400;text-shadow:0 2px 8px rgba(0,0,0,0.9);white-space:nowrap">
+      <div style="margin-top:14px;font-family:'Inter','Liberation Sans','DejaVu Sans',sans-serif;font-weight:700;font-size:14px;letter-spacing:0.18em;color:#F5C400;text-shadow:0 2px 8px rgba(0,0,0,0.9);white-space:nowrap">
         DINERO <span style="opacity:0.6;color:#FFF">·</span> PSICOLOGÍA <span style="opacity:0.6;color:#FFF">·</span> HISTORIA <span style="opacity:0.6;color:#FFF">·</span> SOCIEDAD <span style="opacity:0.6;color:#FFF">·</span> FILOSOFÍA
       </div>
     </div>

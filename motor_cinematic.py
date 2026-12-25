@@ -731,11 +731,12 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
 
 
 def miniatura(datos, salida):
-    """Miniatura 1280x720: plano 2.5D con Alessandro y tipografía monumental. JPEG < 2 MB."""
-    plantilla = PLANTILLA_25D if PLANTILLA_25D.exists() else PLANTILLA
+    """Miniatura temática 1280x720, con tipografía local y JPEG < 2 MB."""
+    plantilla = RAIZ / "plantillas" / "miniatura_cinematic.html"
     with sync_playwright() as pw:
         b, pg = _abrir(pw, 1280, 720, plantilla=plantilla)
         pg.evaluate("d => miniatura(d)", datos)
+        pg.evaluate("document.fonts.ready")
         pg.screenshot(path=str(salida), type="jpeg", quality=92)
         b.close()
     assert Path(salida).stat().st_size < 2_000_000, "YouTube rechaza miniaturas de más de 2 MB"

@@ -36,11 +36,12 @@ Bitácora de relevo de la migración V2. Sin tocar `subir_youtube.py`, sin leer 
   - CLI local documentada en `voz.py` (`--listar-perfiles`, `--listar-voces`, `--probar`).
 
 ## Bloque 3 · Miniaturas y control de calidad (Relevo C · Codex)
-**Estado: PENDIENTE**
-- Sin tocar en este relevo. Queda pendiente para Bloque 3 (Codex):
-  - Miniatura consciente del escenario (`plantillas/miniatura_cinematic.html` frente a `motor_cinematic.miniatura`).
-  - Tipografía en Linux (`ubuntu-latest`) para miniaturas y revisión de fuentes disponibles en runner Linux.
-  - Corrección de mojibake en `revisar_calidad.py:30` y verificación de `calidad_visual._muestrear_frames_stats` (en FFmpeg 9.1 local `signalstats` sin `metadata=print` devolvió lista vacía `[]` en `FramesNoVacios` sobre los MP4 del demo).
+**Estado: COMPLETADO**
+- `plantillas/miniatura_cinematic.html` ahora toma el escenario real recibido por `motor_cinematic.miniatura`, lo asocia con su pilar temático, actualiza distintivo y bajada, destaca de forma segura el texto indicado y ajusta el tamaño del titular. `motor_cinematic.miniatura` usa esta plantilla dedicada.
+- Miniaturas y marca usan `display=swap` para Google Fonts y pilas de respaldo explícitas (`Liberation Sans`, `DejaVu Sans` y variantes condensadas) para Linux. El fallback mantiene legibilidad cuando el runner no tiene Oswald/Inter disponibles.
+- `revisar_calidad.ABREVIATURAS` expresa el ordinal español con escape Unicode limpio y mantiene sus otras detecciones.
+- `calidad_visual._muestrear_frames_stats` usa `signalstats,metadata=print` y analiza tanto las claves `lavfi.signalstats.YAVG/YMAX` emitidas por FFmpeg 9.x como el formato corto antiguo. Se agregó prueba unitaria de la salida FFmpeg 9.x.
+- Sin cambios en las condiciones de auditoría: los largos menores de 600 s siguen bloqueados y la comprobación de cierre completo sigue activa.
 
 ## Cierre de relevo (Bloque 2)
 - **Archivos modificados**: `PROGRESO_V2.md`, `media_tools.py`, `motor_cinematic.py`, `plantillas/cinematic_alessandro.html`, `storyboard_alessandro.py`, `tests/test_visual_evolution.py`, `voz.py`. `subir_youtube.py` e `historial.txt` intactos.
@@ -65,4 +66,29 @@ Bitácora de relevo de la migración V2. Sin tocar `subir_youtube.py`, sin leer 
    M storyboard_alessandro.py
    M tests/test_visual_evolution.py
    M voz.py
+  ```
+
+## Cierre final de migración V2 · Bloque 3
+- **Archivos del Bloque 3**: `PROGRESO_V2.md`, `calidad_visual.py`, `marca.py`, `motor_cinematic.py`, `plantillas/miniatura_cinematic.html`, `revisar_calidad.py`, `tests/test_visual_evolution.py`. `subir_youtube.py` no fue editado ni abierto; no se leyeron secretos ni se activaron subidas.
+- **Prueba en seco**: el CLI de `crear_video.py` no define una opción `--sin-subir`; la opción implementada y documentada para generar sin publicar ni escribir `historial.txt` es `--prueba` (incompatible con `--subir`). Comandos exactos:
+  ```bash
+  python crear_video.py --modo short --tema "Marco Aurelio" --prueba
+  python crear_video.py --modo largo --tema "Trampa de la pobreza" --prueba
+  ```
+- **Verificaciones ejecutadas**:
+  ```bash
+  python -B -m unittest discover -s tests -v
+  python -B -m py_compile calidad_visual.py marca.py motor_cinematic.py revisar_calidad.py tests/test_visual_evolution.py
+  ```
+  Resultado: **42/42 pruebas OK** y `py_compile` OK en los cinco `.py` modificados.
+- **Riesgos pendientes**: no se ejecutó un render de miniatura en `ubuntu-latest`; la disponibilidad de Google Fonts depende de red y el runner usa los respaldos del sistema si no puede cargarlas. No se validó una captura visual de producción.
+- **`git status --short` al cierre**:
+  ```text
+   M PROGRESO_V2.md
+   M calidad_visual.py
+   M marca.py
+   M motor_cinematic.py
+   M plantillas/miniatura_cinematic.html
+   M revisar_calidad.py
+   M tests/test_visual_evolution.py
   ```

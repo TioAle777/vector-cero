@@ -1,5 +1,6 @@
 """Pruebas unitarias offline de la evolución visual 2.5D de ALESSANDRO."""
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,34 @@ import voz
 
 
 class VisualEvolutionTests(unittest.TestCase):
+    def test_signalstats_metadata_is_parsed_on_ffmpeg_9(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "clip.mp4"
+            video.write_bytes(b"video")
+            completed = subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stderr="[Parsed_metadata_1] lavfi.signalstats.YAVG=41.5\n"
+                       "[Parsed_metadata_1] lavfi.signalstats.YMAX=235\n",
+                stdout="",
+            )
+            with patch("calidad_visual.subprocess.run", return_value=completed) as run:
+                stats = calidad_visual._muestrear_frames_stats(video, 10)
+            self.assertEqual(len(stats), 5)
+            self.assertEqual(stats[0]["yavg"], 41.5)
+            self.assertEqual(stats[0]["ymax"], 235.0)
+            self.assertIn("signalstats,metadata=print", run.call_args.args[0])
+
+    def test_thumbnail_renderer_uses_scenario_aware_template(self):
+        template = (motor_cinematic.RAIZ / "plantillas" / "miniatura_cinematic.html").read_text(encoding="utf-8")
+        self.assertIn("plantillas\" / \"miniatura_cinematic.html", __import__("inspect").getsource(motor_cinematic.miniatura))
+        self.assertIn("datos.escenario", template)
+        self.assertIn("bg-' + pilar", template)
+        self.assertIn("Liberation Sans", template)
+
+    def test_abbreviation_regex_keeps_spanish_ordinal_and_units(self):
+        import revisar_calidad
+        self.assertEqual(revisar_calidad.ABREVIATURAS.findall("n.º 4, 12 km² y 8 m³"), ["n.º", "km²", "m³"])
+
     def test_alessandro_character_consistency_locked(self):
         p1 = identidad_alessandro.validar_personaje({"pose": "despertando", "expresion": "ansioso"})
         p2 = identidad_alessandro.validar_personaje({"pose": "inventada", "expresion": "rara"})

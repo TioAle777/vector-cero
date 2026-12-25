@@ -30,7 +30,7 @@ ESCENARIOS = {
     "presa", "puente", "tunel", "tren", "esclusa", "geotermica"
 }
 INGLES = {"the", "of", "and", "in", "on", "at", "to", "with", "from", "by", "approx", "million", "billion", "works", "bridge", "tower"}
-ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GBP)\b|US\$|[$€£]|km²|km2\b|m²|m³|n\.º")
+ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GBP)\b|US\$|[$€£]|km(?:²|2)\b|m²|m³|n\.\u00ba")
 TERMINAL = re.compile(r"[.!?]$")
 COLGANTE = {"y", "o", "u", "pero", "porque", "cuando", "si", "que", "de", "del", "en", "con", "para",
             "sin", "a", "al", "por", "como", "mientras", "aunque", "hasta", "tras", "antes", "entonces", "asi", "ni"}

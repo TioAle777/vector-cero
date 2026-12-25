@@ -35,11 +35,13 @@ def _muestrear_frames_stats(video_path: Path, dur: float) -> list[dict]:
         cmd = [
             media_tools.binario("ffmpeg"),
             "-hide_banner", "-ss", f"{t:.2f}", "-i", str(video_path),
-            "-frames:v", "1", "-vf", "signalstats", "-f", "null", "-",
+            "-frames:v", "1", "-vf", "signalstats,metadata=print", "-f", "null", "-",
         ]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore")
-        yavg = re.findall(r"YAVG:([\d.]+)", r.stderr)
-        ydif = re.findall(r"YMAX:([\d.]+)", r.stderr)
+        # metadata=print emits lavfi.signalstats.YAVG=<value> in FFmpeg 9.x.
+        # Keep compatibility with older builds that wrote the short YAVG:/YMAX: form.
+        yavg = re.findall(r"(?:lavfi\.signalstats\.)?YAVG[:=]([\d.]+)", r.stderr)
+        ydif = re.findall(r"(?:lavfi\.signalstats\.)?YMAX[:=]([\d.]+)", r.stderr)
         if yavg:
             stats.append({"t": round(t, 2), "yavg": float(yavg[-1]), "ymax": float(ydif[-1]) if ydif else 0.0})
     return stats
