@@ -18,30 +18,51 @@ Bitácora de relevo de la migración V2. Sin tocar `subir_youtube.py`, sin leer 
   - `.github/workflows/vector_cero.yml:40`: `GEMINI_TOPE_VIDEO` de `"4"` a `"8"` para dar margen a los reajustes del guion de 10+ min tras la investigación.
 - **Pruebas offline** (`tests/test_pipeline_safety.py`): actualizadas las 3 pruebas de configuración/caché/auditoría corta y añadidas 4 pruebas nuevas de estructura, cierre, capítulos, reajuste descartado y aprobación de largo de 660 s con 5 capítulos. **36/36 OK**.
 
-## Bloque 2 · Animación y voz (Relevo B · Antigravity)
-**Estado: PENDIENTE**
-- Sin tocar en este relevo. Queda para Antigravity: revisar que `motor_cinematic.planificar` (4 actos, `ACTOS`) y `motor_cinematic.renderizar` escalen con solvencia a largos de 600-720 s (más fotogramas y planos que el formato anterior de 7-9 min) dentro del `timeout-minutes: 120` del workflow, y validar voz/ritmo de `voz.py` en esa duración.
+## Bloque 2 · Animación y voz (Relevo B · Antigravity) · COMPLETADO
+- **Compatibilidad multiplataforma y flags de Chromium (`media_tools.py`)**:
+  - `chromium_binario()` y `binario()` ahora resuelven rutas locales tanto en Windows como en Linux (`ubuntu-latest`, `~/.cache/ms-playwright`, `PLAYWRIGHT_BROWSERS_PATH` y `/usr/bin`).
+  - `chromium_args()` centraliza flags seguros para ambos sistemas: `--disable-gpu-vsync`, `--force-color-profile=srgb`, `--disable-gpu` (opt-in con `ALESSANDRO_CHROMIUM_GPU=1`), ahorro de throttling en segundo plano y `--no-sandbox` / `--disable-setuid-sandbox` / `--disable-dev-shm-usage` solo en Linux.
+- **Escala de planificación y renderizado para 600–720 s (`motor_cinematic.py`)**:
+  - En `planificar()`, el balanceo de `tipo_visual` usa presupuesto relativo al mínimo de usos + ventana de últimos 3 focos (`recientes[-3:]`), manteniendo diversidad en 250+ focos de documentales de 10–12 min sin colapsar tras las primeras 18 apariciones.
+  - En `renderizar()`, `_trozo_25d()` y `_trozo()`: recorte de payload por tramo (`_payload_tramo` con escena predecesora para transiciones), reciclaje de pestaña Chromium cada `MAX_CUADROS_PAGINA = 2400` cuadros (40 s a 60 fps) para mantener la RAM acotada, `JPEG_CALIDAD = 85`, `-preset veryfast` (`ALESSANDRO_X264_PRESET`), `-threads` repartido por worker y paralelismo acotado a `min(3, (cpu_count // 2))` (evita contención de rasterización por software; en el demo 1080p bajó de ~217 ms/cuadro a 94 ms/cuadro efectivos).
+- **Variedad visual 2D/editorial, planos de apoyo y subtítulos activos (`storyboard_alessandro.py`, `plantillas/cinematic_alessandro.html`)**:
+  - `segmentar_narracion()` ajusta el ritmo a escenas cortas (1.8–5.2 s, mínimo >= 1.25 s) y `construir_subtitulos()` evita huecos entre palabras consecutivas.
+  - Nuevo catálogo `PLANOS_APOYO` (`cenital_nota`, `diagrama_flujo`, `diagrama_curva`, `ficha_editorial`) con `apoyo_datos` extraídos de la narración, dibujados por `drawSupportingShot()` en `cinematic_alessandro.html` junto a micro-movimiento sutil en personaje (inclinación de cabeza, deriva de mirada y brazos) y fondos.
+  - Subtítulos centrados en banda inferior segura (vertical y horizontal) con resaltado sincronizado de la palabra activa (`.word.speaking` / `.word.active-box`), nodos DOM cacheados y scrim/viñeta pre-renderizados en `init()`.
+- **Adaptador de voz intercambiable y respiración para 10+ min (`voz.py`)**:
+  - Arquitectura limpia `AdaptadorTTS` con registro `PROVEEDORES_TTS` (`edge` vía `AdaptadorEdgeTTS` y `comando` local vía `AdaptadorComandoTTS` + `registrar_proveedor()` / `obtener_adaptador()`).
+  - Perfiles configurables `PERFILES_VOZ` (`documental`, `narrativo`, `short`, `pausado`): el perfil `documental` usa cadencia natural (`rate="-1%"`, `pitch="-1Hz"`) en lugar del ajuste acelerado/agudo anterior (`+4% / +3Hz`).
+  - `segmentar_locucion()` y `_unir_segmentos_ffmpeg()` dividen locuciones extensas (10+ min) por párrafos/capítulos u oraciones con pausas de respiración (`pausa_parrafo=0.45s`, `pausa_capitulo=0.72s`) ensambladas en PCM 24 kHz para desplazar `WordBoundary` sin deriva.
+  - CLI local documentada en `voz.py` (`--listar-perfiles`, `--listar-voces`, `--probar`).
 
-## Bloque 3 · Miniaturas y control de calidad (Relevo C)
+## Bloque 3 · Miniaturas y control de calidad (Relevo C · Codex)
 **Estado: PENDIENTE**
-- Sin tocar en este relevo salvo el umbral de duración/capítulos/cierre en `revisar_calidad.py` exigido por el Bloque 1. Queda pendiente: miniatura consciente del escenario (`plantillas/miniatura_cinematic.html` frente a `motor_cinematic.miniatura`), tipografía en Linux (`ubuntu-latest`) y mojibake en `revisar_calidad.py:30`.
+- Sin tocar en este relevo. Queda pendiente para Bloque 3 (Codex):
+  - Miniatura consciente del escenario (`plantillas/miniatura_cinematic.html` frente a `motor_cinematic.miniatura`).
+  - Tipografía en Linux (`ubuntu-latest`) para miniaturas y revisión de fuentes disponibles en runner Linux.
+  - Corrección de mojibake en `revisar_calidad.py:30` y verificación de `calidad_visual._muestrear_frames_stats` (en FFmpeg 9.1 local `signalstats` sin `metadata=print` devolvió lista vacía `[]` en `FramesNoVacios` sobre los MP4 del demo).
 
-## Cierre de relevo (Bloque 1)
-- **Archivos modificados**: `PROGRESO_V2.md` (nuevo), `crear_video.py`, `revisar_calidad.py`, `tests/test_pipeline_safety.py`, `.github/workflows/vector_cero.yml` (Fase 1 + `GEMINI_TOPE_VIDEO`). `subir_youtube.py` intacto.
+## Cierre de relevo (Bloque 2)
+- **Archivos modificados**: `PROGRESO_V2.md`, `media_tools.py`, `motor_cinematic.py`, `plantillas/cinematic_alessandro.html`, `storyboard_alessandro.py`, `tests/test_visual_evolution.py`, `voz.py`. `subir_youtube.py` e `historial.txt` intactos.
 - **Comandos exactos de prueba (local, sin publicar)**:
   ```bash
+  python -m py_compile media_tools.py voz.py storyboard_alessandro.py motor_cinematic.py tests/test_visual_evolution.py
   python -B -m unittest discover -s tests -v
-  python -B autopiloto.py --decidir
-  python crear_video.py --modo short --prueba
-  python crear_video.py --modo largo --prueba
+  python voz.py --listar-perfiles
+  python motor_cinematic.py --demo
   ```
-  `--prueba` no sube ni escribe `historial.txt`; requiere `GEMINI_API_KEY` local. Sin Gemini: `python motor_cinematic.py --demo`.
-- **Verificaciones ejecutadas**: 36 tests offline OK; `py_compile` OK en `crear_video.py`, `revisar_calidad.py`, `tests/test_pipeline_safety.py`, `autopiloto.py`; formateo de `P_GUION`, `CUERPO["largo"]` y `CUERPO["short"]` verificado sin errores.
+  `--demo` genera voz real vía Edge-TTS + `demo_largo.mp4` (1920x1080), `demo_short.mp4` (1080x1920) y `miniatura.jpg` en `salida/demo/` sin subir a YouTube ni escribir `historial.txt`. Para probar voces alternativas en local: `TTS_PERFIL=narrativo TTS_VOZ=<voz_de_listar_voces> python voz.py --probar "Texto de prueba."`.
+- **Verificaciones ejecutadas**:
+  - `py_compile` OK en los 5 archivos `.py` modificados.
+  - `python -B -m unittest discover -s tests -v`: **39/39 tests OK** (incluye 3 nuevas pruebas del Bloque 2 en `tests/test_visual_evolution.py`).
+  - `python motor_cinematic.py --demo`: OK (`Voz: 25.83s, -14.2 LUFS`, `[largo 2.5D] 1550 cuadros en 3 procesos -> 146s (94 ms/cuadro efectivos)`, `[short 2.5D] 1550 cuadros en 3 procesos -> 132s (85 ms/cuadro efectivos)`, `miniatura.jpg`).
 - **`git status --short`**:
   ```
-   M .github/workflows/vector_cero.yml
-   M crear_video.py
-   M revisar_calidad.py
-   M tests/test_pipeline_safety.py
-  ?? PROGRESO_V2.md
+   M PROGRESO_V2.md
+   M media_tools.py
+   M motor_cinematic.py
+   M plantillas/cinematic_alessandro.html
+   M storyboard_alessandro.py
+   M tests/test_visual_evolution.py
+   M voz.py
   ```

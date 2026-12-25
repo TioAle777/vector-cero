@@ -54,6 +54,9 @@ MICRO_MAX = 2.2                # ritmo viral: ningún micro-plano dura más de 2
 MICRO_MIN = 0.9                # ni menos de 0,9 s: un corte más corto se ve como un parpadeo
 CAMARAS = ("general", "primer_plano", "detalle", "contrapicado")  # ángulos que alternan en cada corte (cinematic_editorial.html)
 SFX_VOLUMEN = 0.16             # efectos muy por debajo de la locución (-16 dB aprox.)
+MAX_CUADROS_PAGINA = max(600, int(os.getenv("ALESSANDRO_CUADROS_POR_PAGINA", "2400")))
+JPEG_CALIDAD = max(70, min(95, int(os.getenv("ALESSANDRO_JPEG_CALIDAD", "85"))))
+X264_PRESET = os.getenv("ALESSANDRO_X264_PRESET", "veryfast")
 
 # Dibujo de cada plano (ICONOS / FIGURAS_EXTRA en cinematic_editorial.html) -> raíces de los sustantivos que lo piden.
 # Raíces de 3 letras o menos solo cuentan como palabra exacta («red» no casa con «reducir»).
@@ -359,15 +362,18 @@ def planificar(narracion, visuales, palabras, dur, escenario="acueducto"):
             "frases": _frases([(toks[m], tt[m] - a, m in claves or bool(re.search(r"\d", toks[m])))
                                for m in range(len(toks)) if a <= tt[m] < b or (n == 3 and tt[m] >= b)]),
         })
-    # Cada acto cambia de ambiente según su fragmento narrativo; se conserva el anterior
-    # solo si el texto no aporta una alternativa temática con señal suficiente.
+    # Cada foco mantiene diversidad de tipo_visual incluso en documentales de 10-12 min (~250+ focos)
     recientes, usos = [], {}
     for escena in salida:
         for foco in escena["focos"]:
             tipo = foco["tipo_visual"]
-            if tipo in recientes[-3:] or usos.get(tipo, 0) >= 2:
-                opciones = ALTERNATIVAS_VISUALES.get(tipo, TIPOS_VISUALES)
-                tipo = next((x for x in opciones if x not in recientes[-3:] and usos.get(x, 0) < 2), tipo)
+            min_uso = min((usos.get(t, 0) for t in TIPOS_VISUALES), default=0)
+            if tipo in recientes[-3:] or usos.get(tipo, 0) >= min_uso + 2:
+                preferidas = list(ALTERNATIVAS_VISUALES.get(tipo, TIPOS_VISUALES))
+                opciones = preferidas + [t for t in TIPOS_VISUALES if t not in preferidas]
+                candidatos = [x for x in opciones if x not in recientes[-3:]]
+                if candidatos:
+                    tipo = min(candidatos, key=lambda x: usos.get(x, 0))
                 foco["tipo_visual"] = tipo
             recientes.append(tipo)
             usos[tipo] = usos.get(tipo, 0) + 1
@@ -489,21 +495,41 @@ _autotest()
 
 
 # ------------------------------------------------------------------ render
-def _abrir(pw, w, h, plantilla=None):
-    options = {"args": ["--disable-gpu-vsync", "--force-color-profile=srgb"]}
+def _lanzar_chromium(pw):
+    options = {"args": media_tools.chromium_args()}
     chromium = media_tools.chromium_binario()
     if chromium:
         options["executable_path"] = chromium
-    b = pw.chromium.launch(**options)
+    return pw.chromium.launch(**options)
+
+
+def _nueva_pagina(b, w, h, plantilla=None):
     pg = b.new_page(viewport={"width": w, "height": h})
     pg.goto((plantilla or PLANTILLA).as_uri())
     pg.wait_for_load_state("networkidle")
     pg.evaluate("c => init(c)", {})
-    return b, pg
+    return pg
+
+
+def _abrir(pw, w, h, plantilla=None):
+    b = _lanzar_chromium(pw)
+    return b, _nueva_pagina(b, w, h, plantilla=plantilla)
 
 
 def _cuadros(e):
     return round(e["fin"] * FPS) - round(e["ini"] * FPS)  # por instantes absolutos: sin deriva acumulada
+
+
+def _ffmpeg_pipe(ruta, threads=1):
+    return subprocess.Popen(
+        [
+            media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "image2pipe",
+            "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
+            "-c:v", "libx264", "-preset", X264_PRESET, "-crf", "18", "-pix_fmt", "yuv420p",
+            "-threads", str(max(1, int(threads))), "-r", str(FPS), "-g", str(FPS), str(ruta),
+        ],
+        stdin=subprocess.PIPE,
+    )
 
 
 def _payload_25d(escenas):
@@ -526,61 +552,131 @@ def _payload_25d(escenas):
     return {"estilo": "alessandro_25d", "escenas": todas, "subtitulos": subs}
 
 
-def _trozo_25d(tramo, modo, ruta, payload_global):
-    """Renderiza un tramo continuo [ini, fin] del storyboard 2.5D con tiempo global determinista."""
+def _payload_tramo(payload_global, ini, fin):
+    """Recorta escenas y subtítulos al tramo [ini, fin] (+ escena previa) para acotar RAM en videos de 10-12 min."""
+    todas = payload_global.get("escenas", [])
+    indices = [i for i, sc in enumerate(todas) if float(sc.get("fin", 0.0)) >= ini - 1.5 and float(sc.get("ini", 0.0)) <= fin + 1.5]
+    if indices and indices[0] > 0:
+        indices.insert(0, indices[0] - 1)
+    escenas_local = [todas[i] for i in indices] if indices else list(todas)
+    subs_local = [
+        c for c in payload_global.get("subtitulos", [])
+        if ini - 6.0 <= float(c.get("t", 0.0)) <= fin + 1.5
+    ]
+    return {"estilo": "alessandro_25d", "escenas": escenas_local, "subtitulos": subs_local}
+
+
+def _trozo_25d(tramo, modo, ruta, payload_global, ff_threads=1):
+    """Renderiza un tramo continuo [ini, fin] del storyboard 2.5D reciclando pestañas para acotar memoria."""
     w, h = FORMATOS[modo]
-    ff = subprocess.Popen([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg",
-                           "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-                           "-r", str(FPS), "-g", str(FPS), str(ruta)], stdin=subprocess.PIPE)
+    ini_tramo = float(tramo[0]["ini"])
+    fin_tramo = float(tramo[-1]["fin"])
+    payload_local = _payload_tramo(payload_global, ini_tramo, fin_tramo)
+    ff = _ffmpeg_pipe(ruta, threads=ff_threads)
     try:
         with sync_playwright() as pw:
-            b, pg = _abrir(pw, w, h, plantilla=PLANTILLA_25D)
-            pg.evaluate("p => mostrar(p)", payload_global)
-            cdp = pg.context.new_cdp_session(pg)
-            for pieza in tramo:
-                t0 = round(pieza["ini"] * FPS) / FPS
-                for f in range(_cuadros(pieza)):
-                    pg.evaluate("t => setT(t)", max(0.0, t0 + f / FPS))
-                    img = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 92, "optimizeForSpeed": True})
-                    ff.stdin.write(base64.b64decode(img["data"]))
-            b.close()
+            b = _lanzar_chromium(pw)
+            pg = None
+            cdp = None
+            cuadros_pag = 0
+            try:
+                for pieza in tramo:
+                    t0 = round(pieza["ini"] * FPS) / FPS
+                    for f in range(_cuadros(pieza)):
+                        if pg is None or cuadros_pag >= MAX_CUADROS_PAGINA:
+                            if pg is not None:
+                                pg.close()
+                            pg = _nueva_pagina(b, w, h, plantilla=PLANTILLA_25D)
+                            pg.evaluate("p => mostrar(p)", payload_local)
+                            cdp = pg.context.new_cdp_session(pg)
+                            cuadros_pag = 0
+                        pg.evaluate("t => setT(t)", max(0.0, t0 + f / FPS))
+                        img = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": JPEG_CALIDAD, "optimizeForSpeed": True})
+                        ff.stdin.write(base64.b64decode(img["data"]))
+                        cuadros_pag += 1
+            finally:
+                b.close()
     finally:
-        ff.stdin.close()
+        if ff.stdin:
+            ff.stdin.close()
         ff.wait()
     if ff.returncode:
         raise RuntimeError(f"FFmpeg falló en {ruta}")
     return ruta
 
 
-def _trozo(escenas, modo, ruta):
+def _trozo(escenas, modo, ruta, ff_threads=1):
     """Un proceso: su propio Chromium + FFmpeg para un tramo contiguo de escenas (solo video)."""
     w, h = FORMATOS[modo]
-    ff = subprocess.Popen([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg",
-                           "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-                           "-r", str(FPS), "-g", str(FPS), str(ruta)], stdin=subprocess.PIPE)
+    ff = _ffmpeg_pipe(ruta, threads=ff_threads)
     try:
         with sync_playwright() as pw:
-            b, pg = _abrir(pw, w, h)
-            cdp = pg.context.new_cdp_session(pg)
-            for e in escenas:  # pieza de un acto: e["off"] = segundos del acto ya renderizados por otra pieza
-                pg.evaluate("e => mostrar(e)", e)
-                t0 = round(e["ini"] * FPS) / FPS - (e["ini"] - e.get("off", 0))
-                for f in range(_cuadros(e)):
-                    pg.evaluate("t => setT(t)", max(0.0, t0 + f / FPS))
-                    img = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 92, "optimizeForSpeed": True})
-                    ff.stdin.write(base64.b64decode(img["data"]))
-            b.close()
+            b = _lanzar_chromium(pw)
+            pg = None
+            cdp = None
+            cuadros_pag = 0
+            try:
+                for e in escenas:  # pieza de un acto: e["off"] = segundos del acto ya renderizados por otra pieza
+                    if pg is None or cuadros_pag >= MAX_CUADROS_PAGINA:
+                        if pg is not None:
+                            pg.close()
+                        pg = _nueva_pagina(b, w, h)
+                        cdp = pg.context.new_cdp_session(pg)
+                        cuadros_pag = 0
+                    pg.evaluate("e => mostrar(e)", e)
+                    t0 = round(e["ini"] * FPS) / FPS - (e["ini"] - e.get("off", 0))
+                    for f in range(_cuadros(e)):
+                        pg.evaluate("t => setT(t)", max(0.0, t0 + f / FPS))
+                        img = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": JPEG_CALIDAD, "optimizeForSpeed": True})
+                        ff.stdin.write(base64.b64decode(img["data"]))
+                        cuadros_pag += 1
+            finally:
+                b.close()
     finally:
-        ff.stdin.close()
+        if ff.stdin:
+            ff.stdin.close()
         ff.wait()
     if ff.returncode:
         raise RuntimeError(f"FFmpeg falló en {ruta}")
     return ruta
+
+
+def _unir_y_mezclar(rutas, salida, audio=None, pista_sfx=None, limiter=0.72):
+    """Concatena los tramos MP4 sin recodificar y mezcla audio + pista SFX si aplica."""
+    salida = Path(salida)
+    lista = salida.with_name(salida.stem + "_lista.txt")
+    lista.write_text("".join(f"file '{r.name}'\n" for r in rutas), encoding="utf-8")
+    mudo = salida.with_name(salida.stem + "_mudo.mp4")
+    subprocess.run(
+        [media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+         "-i", str(lista), "-c", "copy", "-movflags", "+faststart", str(mudo)],
+        check=True,
+    )
+    for r in rutas + [lista]:
+        r.unlink()
+    if audio and pista_sfx:
+        subprocess.run(
+            [
+                media_tools.binario("ffmpeg"), "-y", "-loglevel", "error",
+                "-i", str(mudo), "-i", str(audio), "-i", str(pista_sfx),
+                "-filter_complex",
+                f"[2:a]volume={SFX_VOLUMEN}[s];[1:a][s]amix=inputs=2:duration=first:normalize=0,"
+                f"alimiter=limit={limiter}:level=false[a]",
+                "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                "-shortest", "-movflags", "+faststart", str(salida),
+            ],
+            check=True,
+        )
+        mudo.unlink()
+        Path(pista_sfx).unlink()
+    else:
+        mudo.replace(salida)
+    return Path(salida)
 
 
 def renderizar(escenas, modo, salida, audio=None, procesos=None):
     """Renderiza las escenas planificadas a MP4 H.264 60 fps en paralelo por tramos (con el audio si se da)."""
-    procesos = procesos or max(1, min(8, (os.cpu_count() or 2) // 2))
+    procesos = procesos or int(os.getenv("ALESSANDRO_RENDER_PROCESOS") or 0) or max(1, min(3, (os.cpu_count() or 2) // 2))
     es_25d = (isinstance(escenas, dict) and escenas.get("estilo") == "alessandro_25d") or (
         isinstance(escenas, list) and any("escenas_25d" in e for e in escenas)
     )
@@ -593,30 +689,14 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
         total = sum(_cuadros(t[0]) for t in tramos)
         salida = Path(salida)
         rutas = [salida.with_name(f"{salida.stem}_t{i:02d}.mp4") for i in range(len(tramos))]
+        ff_threads = max(1, (os.cpu_count() or 2) // max(1, len(tramos)))
         t0 = time.time()
-        print(f"  [{modo} 2.5D] {total} cuadros en {len(tramos)} procesos...")
+        print(f"  [{modo} 2.5D] {total} cuadros en {len(tramos)} procesos (preset={X264_PRESET}, q={JPEG_CALIDAD})...")
         with ProcessPoolExecutor(len(tramos)) as ex:
-            list(ex.map(_trozo_25d, tramos, [modo] * len(tramos), rutas, [payload_global] * len(tramos)))
+            list(ex.map(_trozo_25d, tramos, [modo] * len(tramos), rutas, [payload_global] * len(tramos), [ff_threads] * len(tramos)))
         print(f"  [{modo} 2.5D] render {time.time() - t0:.0f}s ({(time.time() - t0) / max(1, total) * 1000:.0f} ms/cuadro efectivos)")
-        lista = salida.with_name(salida.stem + "_lista.txt")
-        lista.write_text("".join(f"file '{r.name}'\n" for r in rutas), encoding="utf-8")
-        mudo = salida.with_name(salida.stem + "_mudo.mp4")
-        subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy",
-                        "-movflags", "+faststart", str(mudo)], check=True)
-        for r in rutas + [lista]:
-            r.unlink()
-        if audio:
-            pista = audio_ambiente.generar_pista_cinematic(todas_25d, dur_total, salida.with_name(salida.stem + "_sfx.wav"))
-            subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-i", str(pista),
-                            "-filter_complex", f"[2:a]volume={SFX_VOLUMEN}[s];[1:a][s]amix=inputs=2:duration=first:normalize=0,"
-                                               "alimiter=limit=0.72:level=false[a]",
-                            "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-                            "-shortest", "-movflags", "+faststart", str(salida)], check=True)
-            mudo.unlink()
-            pista.unlink()
-        else:
-            mudo.replace(salida)
-        return Path(salida)
+        pista = audio_ambiente.generar_pista_cinematic(todas_25d, dur_total, salida.with_name(salida.stem + "_sfx.wav")) if audio else None
+        return _unir_y_mezclar(rutas, salida, audio=audio, pista_sfx=pista, limiter=0.72)
 
     # Respaldo para planes anteriores sin escenas_25d
     if not all("cortes" in e for e in escenas):
@@ -640,30 +720,14 @@ def renderizar(escenas, modo, salida, audio=None, procesos=None):
     tramos = [t for t in tramos + [actual] if t]
     salida = Path(salida)
     rutas = [salida.with_name(f"{salida.stem}_t{i:02d}.mp4") for i in range(len(tramos))]
+    ff_threads = max(1, (os.cpu_count() or 2) // max(1, len(tramos)))
     t0 = time.time()
     print(f"  [{modo}] {total} cuadros en {len(tramos)} procesos...")
     with ProcessPoolExecutor(len(tramos)) as ex:
-        list(ex.map(_trozo, tramos, [modo] * len(tramos), rutas))
-    print(f"  [{modo}] render {time.time() - t0:.0f}s ({(time.time() - t0) / total * 1000:.0f} ms/cuadro efectivos)")
-    lista = salida.with_name(salida.stem + "_lista.txt")
-    lista.write_text("".join(f"file '{r.name}'\n" for r in rutas), encoding="utf-8")
-    mudo = salida.with_name(salida.stem + "_mudo.mp4")
-    subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy",
-                    "-movflags", "+faststart", str(mudo)], check=True)
-    for r in rutas + [lista]:
-        r.unlink()
-    if audio:
-        pista = sfx.pista(eventos, sum(e["fin"] - e["ini"] for e in escenas), salida.with_name(salida.stem + "_sfx.wav"))
-        subprocess.run([media_tools.binario("ffmpeg"), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(audio), "-i", str(pista),
-                        "-filter_complex", f"[2:a]volume={SFX_VOLUMEN}[s];[1:a][s]amix=inputs=2:duration=first:normalize=0,"
-                                           "alimiter=limit=0.75:level=false[a]",
-                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-                        "-shortest", "-movflags", "+faststart", str(salida)], check=True)
-        mudo.unlink()
-        pista.unlink()
-    else:
-        mudo.replace(salida)
-    return Path(salida)
+        list(ex.map(_trozo, tramos, [modo] * len(tramos), rutas, [ff_threads] * len(tramos)))
+    print(f"  [{modo}] render {time.time() - t0:.0f}s ({(time.time() - t0) / max(1, total) * 1000:.0f} ms/cuadro efectivos)")
+    pista = sfx.pista(eventos, sum(e["fin"] - e["ini"] for e in escenas), salida.with_name(salida.stem + "_sfx.wav")) if audio else None
+    return _unir_y_mezclar(rutas, salida, audio=audio, pista_sfx=pista, limiter=0.75)
 
 
 def miniatura(datos, salida):

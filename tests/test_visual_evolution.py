@@ -1,14 +1,18 @@
 """Pruebas unitarias offline de la evolución visual 2.5D de ALESSANDRO."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import audio_ambiente
 import calidad_visual
 import escenarios_alessandro
 import identidad_alessandro
+import media_tools
 import motor_cinematic
 import storyboard_alessandro
+import voz
 
 
 class VisualEvolutionTests(unittest.TestCase):
@@ -53,6 +57,83 @@ class VisualEvolutionTests(unittest.TestCase):
             ]
             audio_ambiente.generar_pista_cinematic(escenas, 6.0, wav)
             self.assertTrue(wav.exists() and wav.stat().st_size > 1000)
+
+    def test_chromium_args_linux_vs_windows_compatibility(self):
+        linux_args = media_tools.chromium_args(platform="linux")
+        win_args = media_tools.chromium_args(platform="win32")
+        self.assertIn("--no-sandbox", linux_args)
+        self.assertIn("--disable-dev-shm-usage", linux_args)
+        self.assertNotIn("--no-sandbox", win_args)
+        self.assertNotIn("--disable-dev-shm-usage", win_args)
+        for base_flag in ("--disable-gpu-vsync", "--force-color-profile=srgb"):
+            self.assertIn(base_flag, linux_args)
+            self.assertIn(base_flag, win_args)
+
+    def test_long_660s_plan_scales_with_supporting_shots_and_tramo_slicing(self):
+        oraciones = [
+            "Cada mañana prometes cambiar tus hábitos pero miras la pantalla del teléfono.",
+            "Cuando anotas en tu diario un paso concreto, el sistema trabaja a tu favor.",
+            "Un crecimiento del 12 por ciento mensual multiplica el resultado con el tiempo.",
+            "La disciplina silenciosa supera la recompensa inmediata en la bifurcación final.",
+        ]
+        texto = " ".join(oraciones * 30)  # ~1440 palabras
+        pal = [(i * 0.45, i * 0.45 + 0.36, w) for i, w in enumerate(texto.split())]
+        dur = pal[-1][1] + 0.6
+        self.assertGreaterEqual(dur, 600.0)
+        plan = motor_cinematic.planificar(texto, [], pal, dur, "tunel")
+        self.assertEqual(len(plan), 4)
+        qa = calidad_visual.auditar_visual(plan, dur=dur)
+        self.assertTrue(qa["aprobado"], qa)
+        escenas_25d = [s for a in plan for s in a["escenas_25d"]]
+        apoyos = [s.get("plano_apoyo") for s in escenas_25d if s.get("plano_apoyo")]
+        self.assertGreaterEqual(len(apoyos), 5)
+        self.assertTrue(set(apoyos).issubset(set(storyboard_alessandro.PLANOS_APOYO)))
+        self.assertTrue(all(a != b for a, b in zip(apoyos, apoyos[1:])))
+        motifs = [f["tipo_visual"] for a in plan for f in a["focos"]]
+        self.assertTrue(all(motifs[i] not in motifs[max(0, i - 3):i] for i in range(len(motifs))))
+
+        payload = motor_cinematic._payload_25d(plan)
+        tramo = motor_cinematic._payload_tramo(payload, dur * 0.4, dur * 0.6)
+        self.assertLess(len(tramo["escenas"]), len(payload["escenas"]))
+        self.assertGreater(len(tramo["escenas"]), 2)
+        self.assertLess(len(tramo["subtitulos"]), len(payload["subtitulos"]))
+
+        tpl = motor_cinematic.PLANTILLA_25D.read_text(encoding="utf-8")
+        self.assertIn("drawSupportingShot", tpl)
+        self.assertIn(".word.speaking", tpl)
+
+    def test_voz_adapter_profiles_and_long_pauses(self):
+        class FakeAdapter(voz.AdaptadorTTS):
+            nombre = "fake"
+
+            def sintetizar(self, texto, salida_audio, perfil):
+                Path(salida_audio).write_bytes(b"fake-audio")
+                return [(0.0, 0.2, w) for w in texto.split()]
+
+        perfil_doc = voz.resolver_perfil(voz.VOZ_LARGO)
+        self.assertEqual(perfil_doc.nombre, "documental")
+        self.assertNotEqual((perfil_doc.rate, perfil_doc.pitch), ("+4%", "+3Hz"))
+        with patch.dict(os.environ, {"TTS_RATE": "-3%", "TTS_PITCH": "-2Hz"}):
+            custom = voz.resolver_perfil(perfil="narrativo")
+        self.assertEqual((custom.rate, custom.pitch), ("-3%", "-2Hz"))
+
+        largo = " ".join(["Esta oración completa explica cómo funciona la disciplina diaria."] * 140)
+        segs = voz.segmentar_locucion(largo, max_chars=1350, pausa_parrafo=0.45, pausa_capitulo=0.72)
+        self.assertGreaterEqual(len(segs), 5)
+        self.assertEqual(segs[-1][1], 0.0)
+        self.assertTrue(any(p == 0.72 for _, p in segs[:-1]))
+        self.assertTrue(any(p == 0.45 for _, p in segs[:-1]))
+
+        voz.registrar_proveedor("fake_unit", FakeAdapter)
+        try:
+            with tempfile.TemporaryDirectory() as tmp, \
+                 patch.object(voz.cache_local, "CACHE", Path(tmp) / "cache"):
+                out = Path(tmp) / "voz.mp3"
+                pal = voz.narrar("Prueba de adaptador limpio.", out, proveedor="fake_unit")
+                self.assertTrue(out.exists())
+                self.assertEqual([w for _, _, w in pal], ["Prueba", "de", "adaptador", "limpio."])
+        finally:
+            voz.PROVEEDORES_TTS.pop("fake_unit", None)
 
 
 if __name__ == "__main__":

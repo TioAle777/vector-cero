@@ -60,6 +60,7 @@ ACCIONES_POR_ESCENARIO = {
 ENCUADRES = ("plano_general", "plano_medio", "primer_plano", "detalle", "cenital", "over_shoulder")
 CAMARAS_SUAVES = ("push_in", "pull_back", "pan_der", "pan_izq", "tilt_up", "seguimiento")
 TRANSICIONES = ("crossfade", "pan_slide", "luz_revelacion", "rack_focus")
+PLANOS_APOYO = ("cenital_nota", "diagrama_flujo", "diagrama_curva", "ficha_editorial")
 
 
 def normalizar(texto: str) -> str:
@@ -242,8 +243,50 @@ def _elegir_sfx(emocion: str, escenario: str, objetos: list[str], idx: int, es_g
     return "whoosh_suave"
 
 
+def _elegir_plano_apoyo(
+    texto: str,
+    escenario: str,
+    tarjeta: dict | None,
+    idx: int,
+    ultimo_apoyo_idx: int,
+    ultimo_apoyo_tipo: str | None,
+) -> tuple[str | None, dict | None]:
+    """Inserta planos de apoyo editoriales (cenitales, notas, diagramas) con ritmo limpio sin repetirse."""
+    if escenario == "escritorio_cenital" and idx - ultimo_apoyo_idx >= 2:
+        tipo = "cenital_nota"
+    elif idx < 1 or idx - ultimo_apoyo_idx < 3:
+        return None, None
+    else:
+        n = normalizar(texto)
+        if any(k in n for k in ("diario", "nota", "cuaderno", "escrib", "anotar", "plan", "paso", "regla")):
+            tipo = "cenital_nota"
+        elif tarjeta or any(k in n for k in ("crec", "caida", "porcentaje", "cifra", "resultado", "escala", "nivel", "datos")):
+            tipo = "diagrama_curva"
+        elif any(k in n for k in ("porque", "entonces", "causa", "efecto", "sistema", "habito", "circuito", "decision", "elegir")):
+            tipo = "diagrama_flujo"
+        elif idx - ultimo_apoyo_idx >= 4:
+            tipo = "ficha_editorial"
+        else:
+            return None, None
+
+    if tipo == ultimo_apoyo_tipo:
+        alternos = [p for p in PLANOS_APOYO if p != ultimo_apoyo_tipo]
+        tipo = alternos[idx % len(alternos)]
+
+    claves_seg = [
+        _limpiar_token(t).upper()
+        for t in texto.split()
+        if _es_palabra_clave(t)
+    ]
+    claves_unicas = list(dict.fromkeys(claves_seg))
+    titulo = (tarjeta or {}).get("titulo") or (claves_unicas[0] if claves_unicas else "IDEA CLAVE")
+    etiquetas = claves_unicas[:3] if len(claves_unicas) >= 2 else (claves_unicas + ["ENFOQUE", "ACCIÓN"])[:3]
+    tendencia = "baja" if any(k in normalizar(texto) for k in ("caida", "pierd", "desperdici", "menos", "error")) else "sube"
+    return tipo, {"titulo": titulo[:24], "etiquetas": [e[:14] for e in etiquetas], "tendencia": tendencia}
+
+
 def segmentar_narracion(toks: list[str], tt: list[float], palabras: list[tuple[float, float, str]], dur: float) -> list[dict]:
-    """Divide el guion continuo en fragmentos narrativos sincronizados (2.4s - 5.6s aprox)."""
+    """Divide el guion continuo en fragmentos narrativos cortos y dinámicos (1.8s - 5.2s aprox)."""
     if not toks:
         return [{"ini": 0.0, "fin": round(dur, 3), "texto": "", "i0": 0, "i1": 0}]
 
@@ -254,26 +297,25 @@ def segmentar_narracion(toks: list[str], tt: list[float], palabras: list[tuple[f
         dt_bloque = tt[i] - tt[cortes_naturales[-1]]
         es_punto = bool(re.search(r"[.!?]$", prev))
         es_coma = bool(re.search(r"[,;:]$", prev))
-        if es_punto and dt_bloque >= 2.2:
+        if es_punto and dt_bloque >= 2.0:
             cortes_naturales.append(i)
-        elif es_coma and dt_bloque >= 3.4:
+        elif es_coma and dt_bloque >= 2.7:
             cortes_naturales.append(i)
-        elif dt_bloque >= 5.2 and _es_palabra_clave(toks[i]):
+        elif dt_bloque >= 4.4 and _es_palabra_clave(toks[i]):
             cortes_naturales.append(i)
 
-    # Fusionar último fragmento si quedó demasiado corto (< 1.8s)
-    if len(cortes_naturales) >= 2 and dur - tt[cortes_naturales[-1]] < 1.8:
+    # Fusionar último fragmento si quedó demasiado corto (< 1.6s)
+    if len(cortes_naturales) >= 2 and dur - tt[cortes_naturales[-1]] < 1.6:
         cortes_naturales.pop()
 
-    # Si un video muy corto/largo quedó con un bloque > 6.2s sin coma, partirlo por la mitad
+    # Si un bloque quedó > 5.2s sin coma, partirlo por la mitad en una palabra clave
     expandidos = []
     for idx, i0 in enumerate(cortes_naturales):
         i1 = cortes_naturales[idx + 1] if idx + 1 < len(cortes_naturales) else len(toks)
         t0 = 0.0 if idx == 0 else max(0.0, tt[i0] - 0.12)
         t1 = dur if idx + 1 == len(cortes_naturales) else max(t0 + 0.5, tt[i1] - 0.12)
-        if t1 - t0 > 6.2 and i1 - i0 >= 8:
+        if t1 - t0 > 5.2 and i1 - i0 >= 8:
             mid = (i0 + i1) // 2
-            # Buscar token fuerte cercano al centro
             cands = [k for k in range(max(i0 + 3, mid - 3), min(i1 - 3, mid + 4)) if _es_palabra_clave(toks[k])]
             split_k = cands[0] if cands else mid
             expandidos.append((i0, split_k))
@@ -284,7 +326,13 @@ def segmentar_narracion(toks: list[str], tt: list[float], palabras: list[tuple[f
     segmentos = []
     for idx, (i0, i1) in enumerate(expandidos):
         ini = 0.0 if idx == 0 else round(max(0.0, tt[i0] - 0.12), 3)
-        fin = round(dur, 3) if idx + 1 == len(expandidos) else round(max(ini + 0.8, tt[i1] - 0.12), 3)
+        fin = round(dur, 3) if idx + 1 == len(expandidos) else round(max(ini + 1.25, tt[i1] - 0.12), 3)
+        if segmentos and fin - ini < 1.25:
+            prev_seg = segmentos[-1]
+            prev_seg["fin"] = fin
+            prev_seg["i1"] = i1
+            prev_seg["texto"] = " ".join(toks[prev_seg["i0"]:i1])
+            continue
         segmentos.append({
             "ini": ini,
             "fin": fin,
@@ -300,12 +348,12 @@ def construir_subtitulos(toks: list[str], tt: list[float], palabras: list[tuple[
     indices = [m for m in range(len(toks)) if ini <= tt[m] < fin or (es_ultimo and tt[m] >= fin)]
     if not indices:
         return []
-    # Mapear fin aproximado de cada palabra
+    # Mapear fin de cada palabra sin huecos bruscos para resaltar la palabra activa de forma fluida
     fines = {}
     for m in indices:
         t_ini = tt[m]
         t_sig = tt[m + 1] if m + 1 < len(tt) else fin
-        fines[m] = round(max(t_ini + 0.12, min(t_sig, t_ini + 0.65)), 3)
+        fines[m] = round(max(t_ini + 0.14, min(t_sig, t_ini + 0.85)), 3)
 
     cartelas, cur = [], []
     for m in indices:
@@ -360,13 +408,18 @@ def construir_storyboard(
     usos: dict[str, int] = {}
     previo_enc = None
     previo_cam = None
+    ultimo_apoyo_idx = -3
+    ultimo_apoyo_tipo = None
     escenas = []
 
     for idx, seg in enumerate(segmentos):
         progreso = (seg["ini"] + seg["fin"]) * 0.5 / max(1.0, dur)
-        # Buscar hint de Gemini que caiga cerca de este segmento
+        seg_norm = normalizar(seg["texto"])
+        # Buscar hint de Gemini por palabra completa dentro del segmento
         hint = next(
-            (v for v in (visuales or []) if str(v.get("clave", "")).lower() in seg["texto"].lower()),
+            (v for v in (visuales or [])
+             if (cl := normalizar(str(v.get("clave", ""))).strip())
+             and re.search(rf"\b{re.escape(cl)}\b", seg_norm)),
             {},
         )
         emocion = detectar_emocion(seg["texto"], progreso, hint.get("color", ""))
@@ -375,7 +428,15 @@ def construir_storyboard(
         usos[escenario] = usos.get(escenario, 0) + 1
 
         objetos = detectar_objetos(seg["texto"], escenario)
-        encuadre = _elegir_encuadre(escenario, emocion, objetos, previo_enc, idx)
+        tarjeta = _extraer_tarjeta(seg["texto"])
+        plano_apoyo, apoyo_datos = _elegir_plano_apoyo(
+            seg["texto"], escenario, tarjeta, idx, ultimo_apoyo_idx, ultimo_apoyo_tipo
+        )
+        if plano_apoyo:
+            ultimo_apoyo_idx = idx
+            ultimo_apoyo_tipo = plano_apoyo
+
+        encuadre = "cenital" if plano_apoyo == "cenital_nota" else _elegir_encuadre(escenario, emocion, objetos, previo_enc, idx)
         camara = _elegir_camara(encuadre, emocion, idx, previo_cam)
         previo_enc, previo_cam = encuadre, camara
 
@@ -417,10 +478,12 @@ def construir_storyboard(
             "objetos": objetos,
             "encuadre": encuadre,
             "camara": camara,
+            "plano_apoyo": plano_apoyo,
+            "apoyo_datos": apoyo_datos,
             "transicion": transicion,
             "transicion_dur": 0.42 if idx > 0 else 0.0,
             "personaje": personaje,
-            "tarjeta": _extraer_tarjeta(seg["texto"]),
+            "tarjeta": tarjeta,
             "sfx": _elegir_sfx(emocion, escenario, objetos, idx, es_giro),
             "frases": construir_subtitulos(toks, tt, palabras, seg["ini"], seg["fin"], idx + 1 == len(segmentos)),
         })
