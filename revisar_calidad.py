@@ -3,7 +3,7 @@
 Audita de forma exhaustiva:
 1. Integridad técnica de video (resolución 9:16/16:9, codec h264, 60 fps, duración).
 2. Calidad de audio (loudness -14 LUFS, pico <= -1.0 dBTP, sin silencios anómalos).
-3. Calidad editorial (gancho <2s en Shorts, sin inglés, sin abreviaturas, metadatos YouTube).
+3. Calidad editorial (gancho <4s, sin inglés, sin abreviaturas, capítulos con objetivo, cierre completo y valor práctico).
 4. Sincronización visual y presencia de miniatura.
 
 Uso:
@@ -16,11 +16,14 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 import media_tools
 
 RAIZ = Path(__file__).parent
-MIN_DOCUMENTAL_SECONDS = 300.0
+MIN_DOCUMENTAL_SECONDS = 600.0  # V2: los largos de domingo duran mínimo 10 minutos reales
+MIN_CAPITULOS_LARGO = 5
+MIN_PALABRAS_CAPITULO_LARGO = 180
 FPS_OBJETIVO = 60.0
 ESCENARIOS = {
     "rascacielos", "red", "cable", "puerto", "gravedad", "acueducto",
@@ -28,6 +31,29 @@ ESCENARIOS = {
 }
 INGLES = {"the", "of", "and", "in", "on", "at", "to", "with", "from", "by", "approx", "million", "billion", "works", "bridge", "tower"}
 ABREVIATURAS = re.compile(r"\b(?:ca|c|approx|aprox|etc|vs)\.|\b(?:CHF|USD|EUR|GBP)\b|US\$|[$€£]|km²|km2\b|m²|m³|n\.º")
+TERMINAL = re.compile(r"[.!?]$")
+COLGANTE = {"y", "o", "u", "pero", "porque", "cuando", "si", "que", "de", "del", "en", "con", "para",
+            "sin", "a", "al", "por", "como", "mientras", "aunque", "hasta", "tras", "antes", "entonces", "asi", "ni"}
+ACCIONABLE = re.compile(r"\b(tu|tuya|tuyo|tuyas|puedes|prueba|pruebalo|empieza|haz|mira|piensa|elige|anota|revisa|"
+                        r"preguntate|observa|busca|compara|aplica|recuerda|por ejemplo|imagina|como cuando|date cuenta)\b")
+
+
+def _ascii(t):
+    return unicodedata.normalize("NFKD", str(t).lower()).encode("ascii", "ignore").decode()
+
+
+def cierre_editorial(narracion, minimo=8):
+    """None si todas las frases están completas y la última cierra el relato; si no, el motivo del rechazo."""
+    fs = [f.strip() for f in re.split(r"(?<=[.!?])\s+", str(narracion).strip()) if f.strip()]
+    if not fs:
+        return "sin narración"
+    for i, f in enumerate(fs):
+        if not TERMINAL.search(f) or f.endswith(("...", "…")):
+            return f"frase {i + 1} cortada a mitad"
+    ultima = _ascii(fs[-1]).rstrip(".!?").split()
+    if len(ultima) < minimo or ultima[-1] in COLGANTE:
+        return "conclusión truncada o colgada"
+    return None
 
 
 def ffprobe_info(ruta):
@@ -172,10 +198,10 @@ def auditar(video_mp4, meta_json=None):
         # Target Shorts: micro-ensayo de 28-35 s (margen 26-62 s para no rechazar Shorts más largos ya producidos)
         check("Duracion", 26.0 <= dur <= 62.0, f"{dur:.1f}s dentro del objetivo Shorts (28-60s)", f"{dur:.1f}s fuera de rango Shorts (esperado 28-60s)")
     else:
-        # Largo corto (guion del respaldo gratuito): solo avisa, no bloquea la subida
+        # V2: un largo por debajo de 10 minutos no cumple el formato y bloquea la subida
         check("Duracion", dur >= MIN_DOCUMENTAL_SECONDS,
               f"{dur / 60:.1f} min de documental (mínimo {MIN_DOCUMENTAL_SECONDS / 60:.0f} min)",
-              f"{dur / 60:.1f} min; más corto que un documental normal ({MIN_DOCUMENTAL_SECONDS / 60:.0f} min)", critico=False)
+              f"{dur / 60:.1f} min; por debajo del mínimo de {MIN_DOCUMENTAL_SECONDS / 60:.0f} min para largos")
 
     # 4. Calidad de Audio (LUFS)
     lufs_val, tp_val = medir_lufs(video)
@@ -206,8 +232,9 @@ def auditar(video_mp4, meta_json=None):
                 gancho = frases[0]
                 palabras_gancho = len(gancho.split())
                 max_palabras_g = 10 if modo == "short" else 12
-                check("Gancho", palabras_gancho <= max_palabras_g, f"Gancho conciso de {palabras_gancho} palabras (máx {max_palabras_g}): «{gancho}»",
-                      f"Gancho demasiado largo ({palabras_gancho} palabras, máx {max_palabras_g})")
+                check("Gancho", palabras_gancho <= max_palabras_g and bool(TERMINAL.search(gancho)),
+                      f"Gancho conciso y completo de {palabras_gancho} palabras (máx {max_palabras_g}): «{gancho}»",
+                      f"Gancho demasiado largo o incompleto ({palabras_gancho} palabras, máx {max_palabras_g})")
 
             # Palabras en inglés
             palabras_texto = set(re.findall(r"[A-Za-z]+", narracion.lower()))
@@ -217,6 +244,35 @@ def auditar(video_mp4, meta_json=None):
             # Abreviaturas
             abr_hallado = ABREVIATURAS.findall(narracion)
             check("SinAbreviaturas", len(abr_hallado) == 0, "Sin abreviaturas técnicas", f"Abreviaturas no permitidas: {abr_hallado}", critico=False)
+
+            # Cierre completo y valor práctico (sin cortes a mitad de frase)
+            cierre = cierre_editorial(narracion)
+            check("Cierre", cierre is None, "Frases completas y conclusión cerrada",
+                  f"Cierre o frase incompleta: {cierre}")
+            capitulos = [c for c in (meta_json.get("capitulos") or []) if isinstance(c, dict)]
+            clave_accionable = "practico" if modo == "largo" else "impacto"
+            texto_accionable = next((str(c.get("texto", "")) for c in capitulos
+                                     if c.get("clave") == clave_accionable), "")
+            if ACCIONABLE.search(_ascii(texto_accionable or (frases[-1] if frases else ""))):
+                informe["checks"].append("[ValorPractico] OK: cierre con consejo o ejemplo accionable")
+            else:
+                informe["alertas"].append("[ValorPractico] AVISO: falta un consejo o ejemplo accionable en el cierre")
+
+        # Capítulos con objetivos propios (largos V2, mínimo 10 min)
+        if modo == "largo":
+            capitulos = [c for c in (meta_json.get("capitulos") or []) if isinstance(c, dict)]
+            if not capitulos:
+                informe["alertas"].append("[Capitulos] AVISO: faltan capítulos en los metadatos del largo")
+            else:
+                cortos = [c.get("clave", "?") for c in capitulos
+                          if len(str(c.get("texto", "")).split()) < MIN_PALABRAS_CAPITULO_LARGO]
+                incompletos = [c.get("clave", "?") for c in capitulos
+                               if cierre_editorial(c.get("texto", ""), minimo=5)]
+                sin_objetivo = [c.get("clave", "?") for c in capitulos if not str(c.get("objetivo", "")).strip()]
+                check("Capitulos",
+                      len(capitulos) >= MIN_CAPITULOS_LARGO and not (cortos or incompletos or sin_objetivo),
+                      f"{len(capitulos)} capítulos con objetivo, frases completas y extensión suficiente",
+                      f"capítulos insuficientes ({len(capitulos)}), cortos {cortos}, incompletos {incompletos}, sin objetivo {sin_objetivo}")
 
         # Escenario
         escenario = meta_json.get("escenario", "")

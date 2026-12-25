@@ -43,12 +43,23 @@ class PipelineSafetyTests(unittest.TestCase):
                 self.assertEqual(Path(media_tools.binario("ffprobe")), folder / "ffprobe.exe")
 
     def test_documentary_config_and_cache_schema_reject_old_short_form(self):
-        self.assertEqual(crear_video.CONFIG["largo"]["dur"], (420.0, 540.0))
-        self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (880, 1180))
-        self.assertIn("guion_schema\": 11", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertEqual(crear_video.CONFIG["largo"]["dur"], (600.0, 720.0))
+        self.assertEqual(crear_video.CONFIG["largo"]["palabras"], (1320, 1680))
+        self.assertEqual(crear_video.CONFIG["largo"]["tope"], 780.0)
+        self.assertEqual([c["clave"] for c in crear_video.CAPITULOS["largo"]],
+                         ["planteamiento", "obstaculo", "solucion", "impacto", "practico"])
+        self.assertIn("guion_schema\": 12", Path(crear_video.__file__).read_text(encoding="utf-8"))
+        self.assertEqual(revisar_calidad.MIN_DOCUMENTAL_SECONDS, 600.0)
 
     def test_too_short_script_from_free_fallback_is_used_but_not_cached(self):
-        relato = {f: "Una frase de relleno bastante corta para esta fase del relato." for f in investigar.FASES}
+        textos = {
+            "planteamiento": "El enigma abre una pregunta clara sobre el tema central.",
+            "obstaculo": "La trampa esconde el coste detrás de una idea sencilla.",
+            "solucion": "El mecanismo explica el giro con un hecho verificado.",
+            "impacto": "El efecto cambió la forma de decidir de mucha gente.",
+            "practico": "Prueba a revisar tus supuestos antes de decidir cada paso.",
+        }
+        relato = {f: textos[f] for f in crear_video.FASES_GUION["largo"]}
         corto = json.dumps({"titulo": "T", "ganchos": ["Gancho breve."], "relato": relato, "visuales": []})
         inv = {"tema": "Prueba", "hechos": [], "arco": {}}
         with patch.object(crear_video, "generar", return_value=(corto, [], "openrouter:x")), \
@@ -56,7 +67,57 @@ class PipelineSafetyTests(unittest.TestCase):
              patch.object(crear_video.cache_local, "guardar") as guardar:
             g = crear_video.escribir_guion(inv, "largo")
             self.assertEqual(g["titulo"], "T")
+            self.assertEqual(len(g["capitulos"]), 5)
             guardar.assert_not_called()
+
+    def test_guion_structure_flags_truncated_closure_and_missing_chapters(self):
+        g = crear_video.componer({}, "¿Quién decidio por ti?", [
+            "Crees que eliges libremente cada día sin notar la presión del entorno.",
+            "Pero la costumbre repite caminos antes de que tú los evalúes.",
+            "Un experimento mostró cómo el grupo cambia la respuesta de alguien.",
+            "Eso explica por qué tantas decisiones se parecen sin haberlas comparado.",
+            "La decisión cambia cuando el grupo entra y",
+        ], crear_video.CAPITULOS["largo"])
+        problemas = crear_video.problemas_estructura(g, "largo")
+        self.assertTrue(any("frase" in p and "mitad" in p for p in problemas))
+        self.assertTrue(any("capítulo" in p and "demasiado breve" in p for p in problemas))
+        self.assertTrue(any("accionable" in p for p in problemas))
+        sin_capitulos = dict(g, capitulos=[])
+        self.assertTrue(any("faltan capítulos" in p for p in crear_video.problemas_estructura(sin_capitulos, "largo")))
+        self.assertIn("colgada", crear_video.cierre_incompleto("El canal se inauguró tras décadas de obras y."))
+
+    def test_guion_structure_accepts_complete_hook_chapters_and_actionable_closure(self):
+        cap = [{**c, "min_palabras": 5} for c in crear_video.CAPITULOS["largo"]]
+        textos = [
+            "La ciudad entera dependía de un canal que parecía imposible de construir.",
+            "Cada intento terminaba en inundaciones, deudas y discusiones interminables.",
+            "En 1914 los ingenieros abrieron las compuertas y el nivel del agua bajo.",
+            "El comercio se reordenó y la región dejó de temer a las crecidas.",
+            "Prueba a revisar tus supuestos antes de comprometerte con un plan grande.",
+        ]
+        especificacion = [{**c, "texto": t, "palabras": len(t.split())} for c, t in zip(cap, textos)]
+        g = crear_video.componer({}, "¿Quién se atrevió a domar el mar?", textos, cap)
+        self.assertEqual(crear_video.problemas_estructura(g, "largo"), [])
+        self.assertEqual(len(g["capitulos"]), 5)
+        g_gancho_largo = crear_video.componer(
+            {}, "Esta introducción larguísima no plantea ningún choque intelectual ni dilema ni abre una pregunta útil.", textos, cap)
+        self.assertTrue(any("gancho" in p for p in crear_video.problemas_estructura(g_gancho_largo, "largo")))
+
+    def test_reajustar_discards_truncated_chapter(self):
+        cap = [{**c, "min_palabras": 5} for c in crear_video.CAPITULOS["largo"]]
+        textos = [
+            "La ciudad entera dependía de un canal que parecía imposible de construir.",
+            "Cada intento terminaba en inundaciones, deudas y discusiones interminables.",
+            "En 1914 los ingenieros abrieron las compuertas y el nivel del agua bajo.",
+            "El comercio se reordenó y la región dejó de temer a las crecidas.",
+            "Prueba a revisar tus supuestos antes de comprometerte con un plan grande.",
+        ]
+        g = crear_video.componer({"visuales": []}, "¿Quién se atrevió a domar el mar?", textos, cap)
+        j = {"relato": {**{c["clave"]: t for c, t in zip(cap, textos[:-1])},
+                        "practico": "Prueba a revisar tus supuestos antes de comprometerte y"}}
+        with patch.object(crear_video, "generar", return_value=(json.dumps(j), [], "modelo-x")):
+            self.assertFalse(crear_video.reajustar(g, {"hechos": []}, 200, "largo"))
+        self.assertIn("plan grande.", g["narracion"])
 
     def test_long_audit_rejects_short_sample_and_handles_scene_continuity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -80,9 +141,57 @@ class PipelineSafetyTests(unittest.TestCase):
                  patch.object(revisar_calidad, "medir_lufs", return_value=(-14.0, -1.5)), \
                  patch.object(revisar_calidad, "_decodificar_completo", return_value=(True, "")):
                 result = revisar_calidad.auditar(video, metadata)
-            self.assertFalse(any("Duracion" in error for error in result["errores"]))
-            self.assertTrue(any("Duracion" in alerta for alerta in result["alertas"]))
+            self.assertFalse(result["aprobado"])
+            self.assertTrue(any("Duracion" in error for error in result["errores"]))
             self.assertTrue(any("ContinuidadVisual" in check for check in result["checks"]))
+
+    def test_long_audit_approves_ten_minute_video_with_chapters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "documental_10min.mp4"
+            video.write_bytes(b"offline test")
+            dur = 660.0
+            plan = [{"ini": i * (dur / 4), "fin": (i + 1) * (dur / 4), "escenario": f"s{i}",
+                     "focos": [{"clave": f"idea{i}"}],
+                     "frases": [{"palabras": [{"w": "uno"}]}]} for i in range(4)]
+            video.with_name(video.stem + "_plan.json").write_text(json.dumps(plan), encoding="utf-8")
+            base = [
+                "La ciudad entera dependía de un canal que parecía imposible de construir y todos dudaban de su éxito.",
+                "Cada intento terminaba en inundaciones, deudas y discusiones interminables durante varias décadas.",
+                "En 1914 los ingenieros abrieron las compuertas y el nivel del agua bajo sin causar nuevo daño.",
+                "El comercio se reordenó y la región dejó de temer a las crecidas que antes paralizaban el puerto.",
+                "Prueba a revisar tus supuestos antes de comprometerte con un plan grande y observa cada consecuencia.",
+            ]
+            textos = [" ".join([frase] * 16) for frase in base]  # más de 180 palabras por capítulo
+            capitulos = [
+                {"clave": c["clave"], "titulo": c["titulo"], "objetivo": c["objetivo"],
+                 "texto": t, "palabras": len(t.split())}
+                for c, t in zip(crear_video.CAPITULOS["largo"], textos)
+            ]
+            narracion = "¿Quién se atrevió a domar el mar? " + " ".join(textos)
+            metadata = {"modo": "largo", "titulo": "Documental de validación local de diez minutos",
+                        "descripcion": "ALESSANDRO · prueba de calidad local sin publicación.",
+                        "narracion": narracion, "capitulos": capitulos, "escenario": "esclusa"}
+            mini = video.with_name(video.stem + "_miniatura.jpg")
+            mini.write_bytes(b"x" * 6000)
+            info = {"streams": [
+                {"codec_type": "video", "width": 1920, "height": 1080, "codec_name": "h264", "avg_frame_rate": "60/1"},
+                {"codec_type": "audio", "codec_name": "aac", "duration": str(dur)}],
+                "format": {"duration": str(dur)}}
+
+            def _ffprobe(ruta):
+                if Path(ruta) == mini:
+                    return {"streams": [{"codec_type": "video", "width": 1280, "height": 720}]}
+                return info
+
+            with patch.object(revisar_calidad, "ffprobe_info", side_effect=_ffprobe), \
+                 patch.object(revisar_calidad, "medir_lufs", return_value=(-14.0, -1.5)), \
+                 patch.object(revisar_calidad, "_decodificar_completo", return_value=(True, "")):
+                result = revisar_calidad.auditar(video, metadata)
+            self.assertEqual(result["errores"], [])
+            self.assertTrue(result["aprobado"])
+            self.assertTrue(any("Capitulos" in check for check in result["checks"]))
+            self.assertTrue(any("Cierre" in check for check in result["checks"]))
+            self.assertTrue(any("ValorPractico" in check for check in result["checks"]))
 
     def test_retry_after_supports_seconds_and_http_date(self):
         self.assertEqual(gemini._retry_after(FakeAPIError(429, {"Retry-After": "17"})), 17)
